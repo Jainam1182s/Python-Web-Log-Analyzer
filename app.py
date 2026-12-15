@@ -1,83 +1,53 @@
-# app.py
+from pathlib import Path
+
 import streamlit as st
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
 
-# Import our custom modules
+from analyzer import detect
 from parser import parse_log_file
-from analyzer import (
-    get_basic_metrics, 
-    get_top_n, 
-    get_status_code_distribution, 
-    get_traffic_over_time
-)
 
-# --- Streamlit Page Configuration ---
-st.set_page_config(page_title="Web Log Analyzer", layout="wide")
-st.title("🚀 Web Log Analyzer")
-
-# --- File Uploader ---
-st.sidebar.header("Upload Log File")
-uploaded_file = st.sidebar.file_uploader("Choose an access.log file", type=['log'])
-
-if uploaded_file is not None:
-    # To read file as string
-    with open("data/uploaded_log.log", "wb") as f:
-        f.write(uploaded_file.getbuffer())
-    
-    # Parse the uploaded log file
-    df = parse_log_file("data/uploaded_log.log")
-
-    if df.empty:
-        st.error("The uploaded log file is empty or in an unrecognized format.")
-    else:
-        st.success("Log file successfully parsed!")
-        st.dataframe(df.head())
-
-        # --- Analysis and Visualization ---
-        st.header("📊 Dashboard")
-
-        # Basic Metrics
-        total_requests, unique_visitors = get_basic_metrics(df)
-        col1, col2 = st.columns(2)
-        col1.metric("Total Requests", total_requests)
-        col2.metric("Unique Visitors", unique_visitors)
-        
-        # Top Requested URLs and Visitors
-        col1, col2 = st.columns(2)
-        with col1:
-            st.subheader("Top 10 Requested URLs")
-            top_urls = get_top_n(df, 'url', 10)
-            st.dataframe(top_urls)
-        
-        with col2:
-            st.subheader("Top 10 Visitors (IPs)")
-            top_ips = get_top_n(df, 'ip', 10)
-            st.dataframe(top_ips)
-        
-        # Status Code Distribution
-        st.subheader("HTTP Status Code Distribution")
-        status_codes = get_status_code_distribution(df)
-        fig, ax = plt.subplots()
-        sns.barplot(x=status_codes.index, y=status_codes.values, ax=ax)
-        ax.set_title("Status Code Distribution")
-        ax.set_xlabel("Status Code")
-        ax.set_ylabel("Count")
-        st.pyplot(fig)
-
-        # Traffic Over Time
-        st.subheader("Traffic Over Time (by hour)")
-        traffic = get_traffic_over_time(df, freq='H')
-        if not traffic.empty:
-            fig, ax = plt.subplots(figsize=(12, 6))
-            traffic.plot(kind='line', ax=ax)
-            ax.set_title("Requests per Hour")
-            ax.set_xlabel("Time")
-            ax.set_ylabel("Number of Requests")
-            st.pyplot(fig)
-        else:
-            st.warning("Not enough data to plot traffic over time.")
-
+st.set_page_config(page_title="Access log triage", layout="wide")
+st.title("Access log triage")
+upload = st.sidebar.file_uploader("Common or Combined access log", type=["log", "txt"])
+st.sidebar.caption("Use sanitized data. IPs and paths remain visible.")
+sample = Path(__file__).parent / "sample.log"
+if upload is None:
+    st.info("Synthetic incident  /  Investigate the response after five denials from 192.0.2.42.")
 else:
-    st.info("Please upload a log file to begin analysis.")
+    upload.seek(0)
+df = parse_log_file(upload if upload is not None else sample)
+st.caption(f"UTC  /  {len(df):,} valid requests  /  {df.attrs['skipped']:,} lines skipped")
+if df.empty:
+    st.warning("No valid requests. Check the timestamp and HTTP request format.")
+    st.stop()
+
+alerts = detect(df)
+for col, label, value in zip(st.columns(4),
+        ["Source IPs", "Client errors", "Server errors", "Findings"],
+        [df.ip.nunique(), df.status.between(400, 499).sum(), (df.status >= 500).sum(), len(alerts)]):
+    col.metric(label, int(value))
+
+st.subheader("Findings")
+st.caption("Per IP in five minutes, flag 5+ denials (401/403) or 8+ missing paths (404). "
+           "Only the busiest window per rule is shown. Repeated paths count.")
+if alerts.empty:
+    st.success("No threshold reached.")
+else:
+    st.dataframe(alerts, hide_index=True, width="stretch")
+    st.download_button("Export findings", alerts.to_json(orient="records", date_format="iso"),
+                       "findings.json", "application/json")
+
+source = st.selectbox("Investigate a source", ["All"] + sorted(df.ip.unique()))
+view = df if source == "All" else df[df.ip == source]
+st.caption("Check authentication logs before inferring login success from HTTP 200.")
+events, trends = st.tabs(["Request timeline", "Traffic profile"])
+with events:
+    codes = st.multiselect("HTTP status", sorted(view.status.unique()))
+    rows = view[view.status.isin(codes)] if codes else view
+    st.dataframe(rows, hide_index=True, width="stretch")
+with trends:
+    st.write("Requests by active minute (UTC)")
+    st.bar_chart(view.timestamp.dt.floor("min").value_counts().sort_index())
+    for col, name, key in zip(st.columns(3), ["Status", "Top paths", "Top IPs"], ["status", "url", "ip"]):
+        col.write(name)
+        col.dataframe(view[key].value_counts().head(10).rename("Requests"))
+
