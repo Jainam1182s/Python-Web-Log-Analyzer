@@ -1,8 +1,9 @@
-"""Compile the public simulator from synthetic fixtures and rule definitions."""
+"""Build the synthetic investigation and historical traffic replay."""
 import json
 from pathlib import Path
 import pandas as pd
 
+from historical import datasets
 from analyzer import RULES
 from parser import parse_log_file
 
@@ -19,3 +20,7 @@ if __name__ == "__main__":
     script = Path("demo.js").read_text(encoding="utf8")
     Path("index.html").write_text(html.replace("/*ENGINE*/", script).replace("/*DATA*/", payload),
                                   encoding="utf8")
+
+    history = Path("history.html").read_text(encoding="utf8")
+    data = json.dumps(datasets(), ensure_ascii=True, separators=(",", ":"))
+    Path("replay.html").write_text(history.replace("/*HISTORY*/", data), encoding="utf8")

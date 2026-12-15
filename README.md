@@ -4,7 +4,13 @@
 
 Three failed sign-ins across two IPs precede a successful authentication for the same account. Would you see the sequence if you grouped everything by IP? This project correlates access, authentication, firewall and application events with Python, Pandas, SQLite and Streamlit.
 
-## Try the investigation in 60 seconds
+## [Replay real historical traffic](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html)
+
+Choose the [Polish shop](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html#shop), [OpenCitations](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html#oc), [Charles University](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html#sis) or [NASA Kennedy](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html#nasa). Press **Replay** to watch historical minute totals accumulate. **Peak errors** jumps to the minute with the most 4xx and 5xx responses. Compare that minute with overall volume before drawing conclusions.
+
+The local dashboard offers the same samples under **Historical replay**. Both versions use UTC status counts from excerpts. No individual historical requests are distributed. This independent portfolio has no institutional endorsement. [Dataset authors, licenses, sampling and modifications](DATA_SOURCES.md).
+
+## Try the synthetic investigation in 60 seconds
 
 1. Open the lab and select **Success after failures**. The highlighted events show three failures for `user-17` and an authentication success at 09:01:30 UTC. Verify who signed in using MFA and device records before concluding that the account was compromised.
 2. Set the detection window to one minute. The first failure now falls outside the window and the finding disappears. Reset and replay to see when each rule first fires.
@@ -86,6 +92,6 @@ The analyzer returns the strongest qualifying window for each rule and entity, k
 .\.venv\Scripts\python.exe build_demo.py
 ```
 
-Node.js enables the optional replay parity test. It compares the browser and Python findings at every replay step and with alternative settings. The builder embeds only the synthetic fixtures and rules into `index.html`. Publish that generated file on the `gh-pages` branch to update the lab. Keep both sample fixtures synthetic.
+Node.js enables the optional replay parity test. It compares the browser and Python findings at every replay step and with alternative settings. The builder writes the synthetic investigation to `index.html` and the validated historical counts to `replay.html`. Publish both files together on `gh-pages`. Keep both sign-in fixtures synthetic and preserve [source credits](DATA_SOURCES.md).
 
 This is a local investigation tool. Database growth, line delivery, rotation handling and retention depend on the deployment. Uploaded files are processed in memory, and an investigation spanning more than the live view limit can have incomplete context.

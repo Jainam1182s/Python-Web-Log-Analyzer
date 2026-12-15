@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Historical traffic replay · Jainam Shah</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1100px;padding:30px 4%;color:#eff6fd;background:#09131f;font:16px/1.55 system-ui}
+a,small{color:#61dfc8}small{letter-spacing:1.5px;font-weight:700}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin:32px 0 10px}
+p,footer{color:#b6c8d9;margin:10px 0 20px}
+.row,header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+section{background:#102134;border:1px solid #2c435a;border-radius:16px;margin:18px 0;padding:20px}
+button,select{font:inherit;color:inherit;border:1px solid #43637b;background:#172e45;padding:9px 14px;border-radius:8px;cursor:pointer;max-width:100%}
+button:hover,button[aria-pressed=true]{border-color:#61dfc8;background:#143d46}
+#play{background:#64e3c9;color:#072524;font-weight:bold;min-width:105px}
+input{accent-color:#64e3c9;flex:1;min-width:90px}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0;color:#bdcddd}
+strong{display:block;font-size:clamp(23px,3vw,36px);color:#fff;font-variant-numeric:tabular-nums}
+#graph{display:flex;height:180px;gap:1px;align-items:end;margin-top:18px;background:repeating-linear-gradient(#20344a 0 1px,transparent 1px 25%)}
+#graph i{flex:1;background:#53d5be;min-width:0;display:flex;align-items:end}
+#graph b{background:#ffad71;width:100%}
+#graph i.future{opacity:.13}
+#graph i.selected{outline:1px solid white}
+#reading{padding:12px;background:#0a1929;border-radius:8px;margin:16px 0;color:#ffe0bf}
+footer,.axis{font-size:14px;color:#a8bed1}
+@media(max-width:660px){#metrics{grid-template-columns:1fr 1fr}#seek{flex-basis:100%}#graph{gap:0}section{padding:12px}nav button{flex:1 1 45%;padding:8px}}
+</style>
+<header><small>JAINAM SHAH / SOC LAB</small><a href="./">Synthetic investigation ↗</a></header>
+<h1>Replay historical web traffic</h1>
+<p>Watch request volume and HTTP errors change minute by minute. These are recorded samples from four archives. All times are UTC.</p>
+<nav class="row" aria-label="Historical dataset">
+<button data-key="shop">Polish online shop</button><button data-key="oc">OpenCitations</button>
+<button data-key="sis">Charles University</button><button data-key="nasa">NASA Kennedy</button>
+</nav>
+<section>
+<div class="row"><small id="stamp"></small><span id="position"></span></div>
+<div id="metrics"><div>Requests<strong id="total"></strong></div><div>4xx responses<strong id="client"></strong></div><div>5xx responses<strong id="server"></strong></div><div>Error share<strong id="rate"></strong></div></div>
+<div class="row"><span>Requests per minute</span><span style="color:#ffad71">Orange · 4xx + 5xx</span></div>
+<div id="graph" aria-hidden="true"></div>
+<div class="row axis"><span id="first"></span><span id="peak"></span><span id="last"></span></div>
+<div id="reading"></div>
+<div class="row"><button id="play">Replay</button><input id="seek" type="range" min="1" aria-label="Replay minute">
+<select id="speed" aria-label="Playback speed"><option value="1">1 min/sec</option><option selected value="5">5 min/sec</option><option value="15">15 min/sec</option></select>
+<button id="jump">Peak errors</button><button id="end">Full sample</button></div>
+</section>
+<p>Use <b>Peak errors</b> to inspect the minute with the most 4xx and 5xx responses. Compare its error share with the cumulative rate above. Errors alone cannot establish an attack.</p>
+<footer><div id="credit"></div>
+Samples grouped by UTC minute and HTTP status class. Empty minutes within the excerpt show zero observed requests. No client or request identifiers are included. Independent educational project without institutional endorsement.
+<a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/DATA_SOURCES.md">Credits, licenses and sampling details</a></footer>
+<script>
+const datasets=/*HISTORY*/;
+const $=id=>document.getElementById(id);
+const keys=[...document.querySelectorAll("nav button")];
+const fmt=n=>n.toLocaleString("en-US");
+const pct=(errors,n)=>n?(100*errors/n).toFixed(1)+"%":"—";
+let active, rows, timer, bars, high;
+function time(i){return new Date((active.start+i)*60000).toISOString().slice(0,16).replace("T"," ")}
+function stop(){clearInterval(timer);timer=null;$("play").textContent=+$("seek").value===rows.length?"Replay":"Play"}
+function draw(){
+  const n=+$("seek").value, point=rows[n-1];
+  let total=0,c=0,s=0;
+  rows.slice(0,n).forEach(r=>{total+=r.total;c+=r.c;s+=r.s});
+  $("total").textContent=fmt(total);
+  $("client").textContent=fmt(c);
+  $("server").textContent=fmt(s);
+  $("rate").textContent=pct(c+s,total);
+  $("stamp").textContent=time(n-1)+" UTC";
+  $("position").textContent="Minute "+n+" of "+rows.length;
+  $("reading").textContent=time(n-1).slice(11)+" · "+fmt(point.total)+" requests this minute · "+fmt(point.c)+" client errors · "+fmt(point.s)+" server errors · "+pct(point.err,point.total)+" error share";
+  bars.forEach((bar,i)=>bar.className=i>=n?"future":i===n-1?"selected":"");
+}
+function move(n){$("seek").value=n;stop();draw()}
+function choose(key){
+  active=datasets[key];
+  keys.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.key===key)));
+  rows=active.rows.map(r=>({total:r.reduce((a,b)=>a+b,0),c:r[3],s:r[4],err:r[3]+r[4]}));
+  high=Math.max(...rows.map(r=>r.total));
+  $("seek").max=rows.length;
+  $("first").textContent=time(0).slice(11);
+  $("last").textContent=time(rows.length-1).slice(11);
+  $("peak").textContent="Peak volume · "+fmt(high)+"/min";
+  $("credit").textContent=active.credit+" · "+active.license+" · "+active.note;
+  bars=rows.map((r,i)=>{
+    const bar=document.createElement("i"), part=document.createElement("b");
+    bar.style.height=(100*r.total/high)+"%";
+    part.style.height=(100*r.err/(r.total||1))+"%";
+    bar.title=time(i)+" UTC · "+r.total+" requests · "+r.err+" errors";
+    bar.onclick=()=>move(i+1);
+    bar.append(part);
+    return bar;
+  });
+  $("graph").replaceChildren(...bars);
+  move(rows.length);
+}
+keys.forEach(b=>b.onclick=()=>{choose(b.dataset.key);location.hash=b.dataset.key});
+function route(){choose(keys.find(b=>b.dataset.key===location.hash.slice(1))?.dataset.key||"shop")}
+window.onhashchange=()=>{if(datasets[location.hash.slice(1)]!==active)route()};
+$("seek").oninput=()=>move($("seek").value);
+$("end").onclick=()=>move(rows.length);
+$("jump").onclick=()=>move(1+rows.findIndex(r=>r.err===Math.max(...rows.map(x=>x.err))));
+$("play").onclick=()=>{
+  if(timer)return stop();
+  if(+$("seek").value===rows.length)move(1);
+  $("play").textContent="Pause";
+  timer=setInterval(()=>{
+    $("seek").value=+$("seek").value+1;
+    draw();
+    if(+$("seek").value===rows.length)stop();
+  },1000/+$("speed").value);
+};
+$("speed").onchange=()=>{if(timer){stop();$("play").click()}};
+route();
+</script>
+</html>
