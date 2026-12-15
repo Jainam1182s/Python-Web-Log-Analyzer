@@ -44,6 +44,7 @@ function start({events, rules, cases}) {
   const cursor = el("cursor");
   cursor.max = cursor.value = events.length;
   cursor.value = events.length;
+  let report;
   let timer, selected, findings, origin, visible, minutes = 5, limits = {};
   function control(label, value, min, max, update) {
     const wrap = node("label",label);
@@ -58,7 +59,7 @@ function start({events, rules, cases}) {
     wrap.append(input);
     el("settings").append(wrap);
   }
-  control("Window (minutes)",5,1,60,n=>minutes=n);
+  control("Rolling window (minutes)",5,1,60,n=>minutes=n);
   for (const [name,,,,value] of rules)
     control(name,value,name==="Session IP changes"?2:1,100,n=>limits[name]=n);
 
@@ -67,16 +68,35 @@ function start({events, rules, cases}) {
     findings = analyze(visible,rules,minutes,limits);
     el("window").textContent = minutes+" min window";
     el("stats").textContent = visible.length+" / "+events.length+" events · "+findings.length+" findings";
-    el("chart").replaceChildren(...events.map((e,i)=>{
-      const bar = node("i","");
-      const error = e.status>=400 || ["deny","failure","error"].includes(e.action);
-      bar.style.height = error ? "100%" : "48%";
-      if (i<visible.length) bar.className = error?"error":"seen";
-      bar.title = clock(e.timestamp)+" "+e.source+" "+(e.status||e.action);
+    const counts = [new Set(visible.filter(e=>e.ip!=="This browser").map(e=>e.ip)).size,
+      visible.filter(e=>e.status>=400&&e.status<500).length,
+      visible.filter(e=>e.status>=500).length,findings.length];
+    if(visible[0]?.ip==="This browser") counts[0]="—";
+    ["sources","clients","servers","count"].forEach((key,i)=>el(key).textContent=counts[i]);
+    const bins=new Map();
+    for(const e of visible){
+      const key=clock(e.timestamp).slice(0,16);
+      if(!bins.has(key)) bins.set(key,[0,0]);
+      const bucket=bins.get(key);
+      bucket[0]++;
+      if(e.status>=400) bucket[1]++;
+    }
+    const peak=Math.max(1,...Array.from(bins.values(),v=>v[0]));
+    el("chart").replaceChildren(...Array.from(bins,([time,[n,errors]])=>{
+      const bar=node("i",""), part=node("b","");
+      bar.style.height=100*n/peak+"%";
+      part.style.height=100*errors/n+"%";
+      bar.title=time+" UTC · "+n+" events · "+errors+" HTTP errors";
+      bar.append(part);
       return bar;
     }));
+    const times=[...bins.keys()];
+    el("axis").replaceChildren(...(times.length?[times[0],"Peak "+peak+" / min",times.at(-1)]:[]).map(t=>node("div",t)));
     const id = a => a.rule+"|"+a.entity;
     const chosen = findings.find(a=>id(a)===selected) || findings[0];
+    el("review").replaceChildren(...findings.map(a=>new Option(a.rule+" / "+a.entity,id(a),false,a===chosen)));
+    el("review").disabled=!chosen;
+    el("review").onchange=()=>{selected=el("review").value;render()};
     el("list").replaceChildren(...findings.map(a=>{
       const btn = node("button",a.rule);
       const priority = node("b",a.priority);
@@ -95,14 +115,25 @@ function start({events, rules, cases}) {
       " · "+new Set(chosen.hits.map(x=>x.ip)).size+" source IP(s)" : "Waiting for a matching window.";
     el("advice").textContent = chosen ? chosen.advice : "Move the slider or adjust the detection settings.";
     let rows = visible;
-    if (chosen && !el("all").checked) {
+    if (chosen) {
       const nearby = visible.filter(e=>Date.parse(e.timestamp)>=Date.parse(chosen.start)-minutes*60000 &&
         Date.parse(e.timestamp)<=Date.parse(chosen.end)+minutes*60000);
       const direct = nearby.filter(e=>e[chosen.group]===chosen.entity);
       rows = nearby.filter(e=>direct.includes(e) || direct.some(d=>
         (d.account && e.account===d.account) || (d.session_id && e.session_id===d.session_id)));
     }
-    el("rows").replaceChildren(...rows.map(e=>{
+    const clean = a => {
+      const {hits,advice,...fields}=a;
+      return {...fields,next_check:advice,ips:new Set(hits.map(e=>e.ip)).size,
+        paths:new Set(hits.map(e=>e.url).filter(Boolean)).size,
+        sources:[...new Set(hits.map(e=>e.source))].sort().join(", ")};
+    };
+    report={source:origin,window_minutes:minutes,
+      thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),
+      finding:chosen?clean(chosen):null,context:rows};
+    el("download").disabled=el("exportContext").disabled=el("exportFindings").disabled=!chosen;
+    el("exportFindings").onclick=()=>save("findings",findings.map(a=>({...clean(a),window_minutes:minutes})));
+    el("rows").replaceChildren(...(el("all").checked?visible:rows).map(e=>{
       const row = node("tr","");
       if (chosen?.hits.includes(e)) row.className = "hit";
       for (const v of [clock(e.timestamp),e.source,e.status||e.action,e.ip,e.account,e.session_id,e.url])
@@ -136,11 +167,12 @@ function start({events, rules, cases}) {
   };
   cursor.oninput = () => {stop(); render();};
   el("all").onchange = render;
-  el("download").onclick = () => {
-    const link = node("a","");
-    link.href=URL.createObjectURL(new Blob([JSON.stringify({origin,minutes,thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),findings,events:visible},null,2)],
-      {type:"application/json"}));
-    link.download="triage-report.json";
+  el("download").onclick=()=>save("investigation",report);
+  el("exportContext").onclick=()=>save("context",report.context);
+  function save(name,data) {
+    const link=node("a","");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+    link.download=name+".json";
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
