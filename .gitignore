@@ -1,9 +1,11 @@
-# Virtual environment
 venv/
-
-# Python cache
+.venv/
 __pycache__/
 *.pyc
-
-# Uploaded data
-data/uploaded_log.log
+data/
+*.sqlite*
+*.log
+!sample.log
+*.jsonl
+!sample.jsonl
+index.html

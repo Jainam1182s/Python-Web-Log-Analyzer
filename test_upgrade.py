@@ -1,0 +1,99 @@
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from streamlit.testing.v1 import AppTest
+
+from analyzer import RULES, context, detect
+from build_demo import sample
+from collector import collect, recent
+from events import parse_log_line
+from parser import parse_log_file
+
+
+class UpgradeTests(unittest.TestCase):
+    def test_mixed(self):
+        df = sample()
+        findings = detect(df)
+        self.assertEqual(len(df), 34)
+        self.assertEqual(set(findings.rule), {r[0] for r in RULES})
+        alert = findings.iloc[0]
+        self.assertEqual((alert.entity, alert.events, alert.ips), ("user-17", 4, 2))
+        linked = context(df, alert, 5)
+        self.assertEqual(set(linked.source), {"auth", "app", "access"})
+        self.assertEqual(set(linked.account), {"user-17"})
+
+    def test_settings(self):
+        df = sample()
+        self.assertNotIn("Success after failures", detect(df, 1).rule.values)
+        self.assertTrue(detect(df, thresholds={r[0]: 20 for r in RULES}).empty)
+        with self.assertRaises(ValueError):
+            detect(df, 0)
+
+    def test_sequence_isolation(self):
+        auth = sample().query("source == 'auth'").copy()
+        auth.loc[auth.action == "success", "account"] = "someone-else"
+        self.assertNotIn("Success after failures", detect(auth).rule.values)
+        auth["account"] = "user-17"
+        auth.iloc[1, auth.columns.get_loc("action")] = "success"
+        self.assertNotIn("Success after failures", detect(auth).rule.values)
+        auth["session_id"] = ""
+        self.assertNotIn("Session IP changes", detect(auth).rule.values)
+
+    def test_stream(self):
+        lines = Path("sample.jsonl").read_text().splitlines()
+        with TemporaryDirectory() as folder:
+            db = Path(folder) / "events.sqlite3"
+
+            def stream():
+                yield lines[0]
+                self.assertEqual(len(recent(db)), 1)
+                yield "not a log"
+                yield from lines[1:]
+
+            self.assertEqual(collect(stream(), db), (14, 1))
+            self.assertEqual(len(recent(db)), 14)
+            self.assertEqual(len(detect(recent(db))), 6)
+
+    def test_privacy_and_validation(self):
+        item = json.loads(Path("sample.jsonl").read_text().splitlines()[-1])
+        item.update(url="/ok?key=secret", password="secret", cookie="secret")
+        self.assertNotIn("secret", str(parse_log_line(json.dumps(item))))
+        for changes in [dict(timestamp="2026-01-01"), dict(status=600),
+                        dict(source="unknown"), dict(session_id=[]), dict(ip="bad")]:
+            self.assertIsNone(parse_log_line(json.dumps(item | changes)))
+
+    def test_dashboard_modes(self):
+        app = AppTest.from_file("app.py", default_timeout=30).run()
+        app.radio[0].set_value("Mixed sample").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.dataframe[0].value), 8)
+        app.slider[0].set_value(1).run()
+        self.assertNotIn("Success after failures", app.dataframe[0].value.rule.values)
+        with patch("collector.recent", return_value=parse_log_file("sample.jsonl")):
+            app.radio[0].set_value("Live SQLite").run()
+            self.assertFalse(app.exception)
+            self.assertEqual(int(app.metric[0].value), 3)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js required for browser engine parity")
+    def test_demo_parity(self):
+        df = sample()
+        cases = [(i, 5, {}) for i in range(1, len(df)+1)] + [
+            (34, 1, {"Repeated denials": 2}), (34, 10, {"Session IP changes": 3})]
+        script = Path("demo.js").read_text(encoding="utf8") + """
+const {rules,events,cases}=JSON.parse(require('fs').readFileSync(0,'utf8'));
+console.log(JSON.stringify(cases.map(([n,m,l])=>analyze(events.slice(0,n),rules,m,l)
+  .map(a=>[a.rule,a.entity,a.events,a.score,a.start,a.end]))));
+"""
+        data = dict(rules=RULES, events=json.loads(df.to_json(orient="records", date_format="iso")),
+                    cases=cases)
+        actual = json.loads(subprocess.check_output(["node", "-e", script],
+                            input=json.dumps(data), text=True, encoding="utf8"))
+        for (n, minutes, limits), result in zip(cases, actual):
+            found = detect(df.iloc[:n], minutes, limits)
+            expected = found[["rule","entity","events","score","start","end"]]
+            self.assertEqual(result, json.loads(expected.to_json(orient="values", date_format="iso")))

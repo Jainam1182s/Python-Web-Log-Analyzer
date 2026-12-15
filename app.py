@@ -1,53 +1,109 @@
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
-from analyzer import detect
+from analyzer import RULES, context, detect
+from collector import LIMIT, recent
 from parser import parse_log_file
 
-st.set_page_config(page_title="Access log triage", layout="wide")
-st.title("Access log triage")
-upload = st.sidebar.file_uploader("Common or Combined access log", type=["log", "txt"])
-st.sidebar.caption("Use sanitized data. IPs and paths remain visible.")
-sample = Path(__file__).parent / "sample.log"
-if upload is None:
-    st.info("Synthetic incident  /  Investigate the response after five denials from 192.0.2.42.")
-else:
-    upload.seek(0)
-df = parse_log_file(upload if upload is not None else sample)
-st.caption(f"UTC  /  {len(df):,} valid requests  /  {df.attrs['skipped']:,} lines skipped")
-if df.empty:
-    st.warning("No valid requests. Check the timestamp and HTTP request format.")
-    st.stop()
+ROOT = Path(__file__).resolve().parent
+st.set_page_config(page_title="Log triage", layout="wide")
+st.title("Security event triage")
+mode = st.sidebar.radio("Data source", ["Mixed sample", "Access sample", "Upload", "Live SQLite"])
+upload = None
+if mode == "Upload":
+    upload = st.sidebar.file_uploader("Access logs or JSON Lines", type=["log", "txt", "jsonl"],
+                                      accept_multiple_files=True)
+    st.sidebar.caption("Processed in memory. Use sanitized records only.")
+if mode == "Live SQLite":
+    st.sidebar.caption(f"Refresh every 3 seconds. Last {LIMIT:,} arrivals. Collector data persists on disk.")
+minutes = st.sidebar.slider("Rolling window (minutes)", 1, 60, 5)
+limits = {}
+with st.sidebar.expander("Rule thresholds"):
+    st.caption("Session IP changes counts distinct IPs. Success after failures counts preceding failures.")
+    for name, _, _, _, default, *_ in RULES:
+        limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100, default)
 
-alerts = detect(df)
-for col, label, value in zip(st.columns(4),
-        ["Source IPs", "Client errors", "Server errors", "Findings"],
-        [df.ip.nunique(), df.status.between(400, 499).sum(), (df.status >= 500).sum(), len(alerts)]):
-    col.metric(label, int(value))
 
-st.subheader("Findings")
-st.caption("Per IP in five minutes, flag 5+ denials (401/403) or 8+ missing paths (404). "
-           "Only the busiest window per rule is shown. Repeated paths count.")
-if alerts.empty:
-    st.success("No threshold reached.")
-else:
-    st.dataframe(alerts, hide_index=True, width="stretch")
-    st.download_button("Export findings", alerts.to_json(orient="records", date_format="iso"),
-                       "findings.json", "application/json")
+def load():
+    if mode == "Live SQLite":
+        return recent(), 0
+    if mode == "Upload":
+        if not upload:
+            return None, 0
+        streams = upload
+        for stream in streams:
+            stream.seek(0)
+    else:
+        streams = [ROOT / "sample.log"]
+        if mode == "Mixed sample":
+            streams.append(ROOT / "sample.jsonl")
+    parts = [parse_log_file(s) for s in streams]
+    return (pd.concat(parts, ignore_index=True).sort_values("timestamp", kind="stable"),
+            sum(part.attrs["skipped"] for part in parts))
 
-source = st.selectbox("Investigate a source", ["All"] + sorted(df.ip.unique()))
-view = df if source == "All" else df[df.ip == source]
-st.caption("Check authentication logs before inferring login success from HTTP 200.")
-events, trends = st.tabs(["Request timeline", "Traffic profile"])
-with events:
-    codes = st.multiselect("HTTP status", sorted(view.status.unique()))
-    rows = view[view.status.isin(codes)] if codes else view
-    st.dataframe(rows, hide_index=True, width="stretch")
-with trends:
-    st.write("Requests by active minute (UTC)")
-    st.bar_chart(view.timestamp.dt.floor("min").value_counts().sort_index())
-    for col, name, key in zip(st.columns(3), ["Status", "Top paths", "Top IPs"], ["status", "url", "ip"]):
-        col.write(name)
-        col.dataframe(view[key].value_counts().head(10).rename("Requests"))
+
+@st.fragment(run_every=3 if mode == "Live SQLite" else None)
+def dashboard():
+    df, skipped = load()
+    if df is None:
+        st.info("Select one or more log files in the sidebar.")
+        return
+    st.caption(f"{mode}  /  UTC  /  {len(df):,} events  /  " +
+               ("See collector for rejected lines" if mode == "Live SQLite" else f"{skipped:,} lines skipped"))
+    if df.empty:
+        st.info("Waiting for collector.py to receive events." if mode == "Live SQLite"
+                else "No valid records. Check the format and timezone.")
+        return
+    alerts = detect(df, minutes, limits)
+    for col, label, value in zip(st.columns(4),
+            ["Source IPs", "HTTP client errors", "HTTP server errors", "Findings"],
+            [df.ip.nunique(), df.status.between(400, 499).sum(), (df.status >= 500).sum(), len(alerts)]):
+        col.metric(label, int(value))
+
+    st.subheader("Findings")
+    st.caption("Strongest window per rule and entity. Score counts matches, distinct session IPs or "
+               "failures preceding a successful sign-in. Priority guides review.")
+    if alerts.empty:
+        st.info("No threshold reached.")
+    else:
+        st.dataframe(alerts, hide_index=True, width="stretch")
+        st.download_button("Export findings", alerts.assign(window_minutes=minutes).to_json(
+            orient="records", date_format="iso"), "findings.json", "application/json")
+
+    ip = st.selectbox("Investigate a source IP", ["All"] + sorted(df.ip.unique()))
+    view = df if ip == "All" else df[df.ip == ip]
+    case, timeline, profile = st.tabs(["Automatic investigation", "Event explorer", "Traffic profile"])
+    with case:
+        st.caption("All findings. Explorer filters apply only to the other two tabs.")
+        if not alerts.empty:
+            options = {f"{a.rule} / {a.entity}": a for a in alerts.itertuples()}
+            alert = options[st.selectbox("Review finding", list(options))]
+            related = context(df, alert, minutes)
+            st.write(f"{alert.priority} priority · {alert.events} matching events · "
+                     f"{alert.ips} IPs · {alert.sources}")
+            st.info(alert.next_check)
+            st.caption("Context includes the same entity and associated accounts or sessions "
+                       "within one window before and after the finding. Related events may be benign.")
+            st.dataframe(related, hide_index=True, width="stretch")
+            st.download_button("Export context", related.to_json(orient="records", date_format="iso"),
+                               "context.json", "application/json")
+    with timeline:
+        for col, field in zip(st.columns(4), ["source", "account", "session_id", "status"]):
+            selected = col.multiselect(field, sorted(x for x in view[field].unique() if x))
+            if selected:
+                view = view[view[field].isin(selected)]
+        st.dataframe(view, hide_index=True, width="stretch")
+    with profile:
+        st.write("Events by active minute (UTC)")
+        if not view.empty:
+            st.bar_chart(view.timestamp.dt.floor("min").value_counts().sort_index())
+            for col, label, key in zip(st.columns(3), ["HTTP status", "Top paths", "Top IPs"],
+                                       ["status", "url", "ip"]):
+                col.write(label)
+                col.dataframe(view.loc[view[key].astype(bool), key].value_counts().head(10).rename("Events"))
+
+
+dashboard()
 
