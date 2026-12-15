@@ -1,9 +1,12 @@
 """Build the synthetic investigation and historical traffic replay."""
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
 
 from historical import datasets
+from shop import PAGES, page
+from scenarios import CASES, generate
 from analyzer import RULES
 from parser import parse_log_file
 
@@ -14,10 +17,19 @@ def sample():
 
 
 if __name__ == "__main__":
-    payload = json.dumps(dict(rules=RULES, events=json.loads(sample().to_json(
+    stamp = datetime(2026, 10, 10, 9, 3, tzinfo=timezone.utc)
+    cases = {name: json.loads(generate(name, now=stamp, ref="sample").to_json(orient="records", date_format="iso"))
+             for name in CASES}
+    for route in PAGES:
+        target = "store.html" if route == "/" else route[1:]
+        html = page(route).decode().replace('href="./"', 'href="store.html"')
+        html = html.replace('<a href="retired.html">Retired item</a>', '<a href="./">SOC lab</a>')
+        html = html.replace("Each page visit makes a real HTTP request. Check the monitoring dashboard for its status.", "Training storefront. Use the SOC lab to measure HTTP responses.")
+        Path(target).write_text(html, encoding="utf8")
+    payload = json.dumps(dict(rules=RULES, cases=cases, events=json.loads(sample().to_json(
         orient="records", date_format="iso"))), ensure_ascii=True).replace("<", r"\u003c")
     html = Path("demo.html").read_text(encoding="utf8")
-    script = Path("demo.js").read_text(encoding="utf8")
+    script = Path("preview.js").read_text(encoding="utf8") + "\n" + Path("demo.js").read_text(encoding="utf8")
     Path("index.html").write_text(html.replace("/*ENGINE*/", script).replace("/*DATA*/", payload),
                                   encoding="utf8")
 

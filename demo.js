@@ -33,18 +33,18 @@ function analyze(events, rules, minutes, limits) {
   return findings.sort((a,b)=>rank[a.priority]-rank[b.priority]);
 }
 
-function start({events, rules}) {
+function start({events, rules, cases}) {
   const el = id => document.getElementById(id);
   const node = (tag,text) => {
     const item = document.createElement(tag);
     item.textContent = text;
     return item;
   };
-  const clock = stamp => stamp.slice(11,19);
+  const clock = stamp => stamp.slice(0,19).replace('T',' ');
   const cursor = el("cursor");
   cursor.max = cursor.value = events.length;
   cursor.value = events.length;
-  let timer, selected, findings, minutes = 5, limits = {};
+  let timer, selected, findings, origin, visible, minutes = 5, limits = {};
   function control(label, value, min, max, update) {
     const wrap = node("label",label);
     wrap.className = "row";
@@ -63,7 +63,7 @@ function start({events, rules}) {
     control(name,value,name==="Session IP changes"?2:1,100,n=>limits[name]=n);
 
   function render() {
-    const visible = events.slice(0,+cursor.value);
+    visible = events.slice(0,+cursor.value);
     findings = analyze(visible,rules,minutes,limits);
     el("window").textContent = minutes+" min window";
     el("stats").textContent = visible.length+" / "+events.length+" events · "+findings.length+" findings";
@@ -87,7 +87,7 @@ function start({events, rules}) {
       btn.onclick = () => { selected=id(a); render(); };
       return btn;
     }));
-    if (!chosen) el("list").textContent = "No threshold reached.";
+    if (!chosen) el("list").textContent = visible.length ? "No threshold reached." : "Waiting for events.";
     el("badge").textContent = chosen ? chosen.priority.toUpperCase()+" PRIORITY" : "OBSERVING";
     el("title").textContent = chosen ? chosen.rule+" · "+chosen.entity : "Incoming events";
     el("summary").textContent = chosen ?
@@ -138,11 +138,21 @@ function start({events, rules}) {
   el("all").onchange = render;
   el("download").onclick = () => {
     const link = node("a","");
-    link.href=URL.createObjectURL(new Blob([JSON.stringify({minutes,limits,findings},null,2)],
+    link.href=URL.createObjectURL(new Blob([JSON.stringify({origin,minutes,thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),findings,events:visible},null,2)],
       {type:"application/json"}));
-    link.download="synthetic-triage.json";
+    link.download="triage-report.json";
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
-  render();
+  intake(el,events,cases,(rows,label)=>{
+    events=rows;
+    origin=label;
+    selected=null;
+    el("origin").textContent=label+" · UTC";
+    cursor.max=Math.max(1,rows.length);
+    cursor.value=cursor.max;
+    cursor.disabled=el("play").disabled=el("download").disabled=!rows.length;
+    stop();
+    render();
+  });
 }
