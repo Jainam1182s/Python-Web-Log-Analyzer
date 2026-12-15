@@ -1,26 +1,213 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Access log triage | Incident 01</title>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log triage lab · Jainam Shah</title>
 <style>
-body{margin:5vw auto;padding:0 5%;max-width:960px;background:#091522;color:#ecf4fa;font:16px/1.55 system-ui}
-small,a{color:#50e4be;letter-spacing:.06em}h1{font-size:clamp(32px,6vw,56px);margin:10px 0}
-p{color:#b0c4d7}section,details{background:#112439;border:1px solid #27425c;border-radius:14px;padding:18px;margin:16px 0}
-section{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-around}
-strong{font-size:28px;display:block}summary{cursor:pointer;font-weight:600}
-div{overflow:auto}table{width:100%;text-align:left;font:14px/2 monospace;white-space:nowrap}
-td,th{padding:4px 10px;border-bottom:1px solid #294056}th{color:#abc2d8}
-.warn{color:#ffbc78}.ok{color:#50e4be}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1210px;padding:28px 4%;color:#ebf4fc;background:#09131f;font:15px/1.5 system-ui}
+a,small,.label{color:#61dfc8}
+small,.label{letter-spacing:1.5px;font:600 12px ui-monospace,monospace}
+h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.045em;line-height:1.1;margin:26px 0 12px}
+h2{font-size:19px;margin:0 0 12px}p{color:#b6c8d9;margin:8px 0 20px}
+header,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+section,article,details{background:#102134;border:1px solid #263d54;border-radius:14px;padding:18px;min-width:0}
+section,details{margin:14px 0}
+button,select,input[type=number]{font:inherit;color:inherit;border:1px solid #38536d;background:#172e45;padding:8px 12px;border-radius:8px}
+button,summary,select{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#193c4b;border-color:#61dfc8}
+#play{background:#64e3c9;color:#072524;font-weight:bold;min-width:112px}
+input{accent-color:#64e3c9;min-width:70px}input[type=range]{flex:1}
+.grid{display:grid;grid-template-columns:minmax(270px,34%) 1fr;gap:16px}
+#settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+input[type=number]{width:70px}
+#list button{display:block;text-align:left;width:100%;margin:7px 0}
+#list span{display:block;font-size:13px;color:#b6c8d9}
+#list b{float:right;color:#61dfc8;font:600 12px system-ui}#list .High{color:#ffaf82}
+#case{background:#0f1e30}
+.scroll{overflow:auto;max-height:490px}
+table{width:100%;border-collapse:collapse;text-align:left;font:13px/1.5 ui-monospace,monospace;white-space:nowrap}
+td,th{padding:10px 8px;border-bottom:1px solid #253c51}
+th{color:#a4bdd5;background:#102134;position:sticky;top:0}
+.hit{color:#ffca90;background:#1d2c3a}
+#chart{display:flex;height:42px;align-items:flex-end;gap:3px;margin:16px 0}
+#chart i{flex:1;background:#29415a;border-radius:3px}
+#chart .seen{background:#50cfba}
+#chart .error{background:#efaf71}
+@media(max-width:780px){.grid{grid-template-columns:1fr}#list{max-height:230px;overflow:auto}body{padding:18px 3%}article,section,details{padding:13px}#cursor{flex-basis:100%}}
 </style>
-<small>SECURITY OPERATIONS &nbsp; / &nbsp; SYNTHETIC CASE 01</small>
-<h1>Access log triage</h1>
-<p>10 October 2026 &nbsp; / &nbsp; UTC &nbsp; / &nbsp; Apache access log</p>
-<section><span><strong>20</strong>Requests</span>
-<span><strong>3</strong>Source IPs</span>
-<span><strong>13</strong>Errors</span>
-<span><strong>2</strong>Findings</span></section>
-<h2>Which source needs attention first?</h2>
-<p>Expand each finding to inspect all requests from that source, including responses outside the alert window.</p><details open>
-    <summary>Repeated denials &nbsp; / &nbsp; 192.0.2.42 &nbsp; / &nbsp; 5 matches</summary>
-    <p>Prioritize this source. A 200 follows five denials on /login. Check the authentication outcome and session creation records before concluding that access was granted.</p><div><table><tr><th>UTC<th>Method<th>Path<th>Status</tr><tr><td>09:00:00<td>POST<td>/login<td class=warn>401</tr><tr><td>09:00:30<td>POST<td>/login<td class=warn>401</tr><tr><td>09:01:00<td>POST<td>/login<td class=warn>401</tr><tr><td>09:01:30<td>POST<td>/login<td class=warn>401</tr><tr><td>09:02:00<td>POST<td>/login<td class=warn>401</tr><tr><td>09:02:30<td>POST<td>/login<td class=ok>200</tr></table></div></details><details >
-    <summary>Missing paths &nbsp; / &nbsp; 198.51.100.8 &nbsp; / &nbsp; 8 matches</summary>
-    <p>Eight different paths return 404. Compare with recent site changes and known crawlers. A broken link index can produce the same pattern.</p><div><table><tr><th>UTC<th>Method<th>Path<th>Status</tr><tr><td>09:00:10<td>GET<td>/archive/1<td class=warn>404</tr><tr><td>09:00:50<td>GET<td>/archive/5<td class=warn>404</tr><tr><td>09:01:10<td>GET<td>/archive/7<td class=warn>404</tr><tr><td>09:01:50<td>GET<td>/archive/11<td class=warn>404</tr><tr><td>09:02:10<td>GET<td>/archive/13<td class=warn>404</tr><tr><td>09:02:40<td>GET<td>/archive/16<td class=warn>404</tr><tr><td>09:02:50<td>GET<td>/archive/17<td class=warn>404</tr><tr><td>09:03:00<td>GET<td>/archive/18<td class=warn>404</tr></table></div></details><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer">View Python source and detection rules on GitHub</a></html>
+<header><small>JAINAM SHAH &nbsp; / &nbsp; SOC LAB</small>
+<a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer">Python source ↗</a></header>
+<h1>Investigate a sign-in</h1>
+<p>Replay synthetic access, authentication, firewall and application events. Which evidence confirms a successful sign-in? Select a finding to trace it across sources.</p>
+<section>
+<div class="row"><strong id="stats"></strong><span class="label">10 OCT 2026 · UTC</span></div>
+<div id="chart" aria-hidden="true"></div>
+<div class="row"><button id="play">Replay</button><input type="range" min="1" id="cursor" aria-label="Events visible">
+<button id="reset">Reset</button><button id="download">Export JSON</button></div>
+</section>
+<details><summary>Detection settings · <span id="window"></span></summary>
+<div id="settings"></div>
+<p>Thresholds count matching events, except for distinct IPs per session and failures before an authentication success. Adjust a value to recalculate findings.</p></details>
+<div class="grid">
+<article><h2>Findings</h2><div id="list"></div></article>
+<article id="case"><small id="badge"></small><h2 id="title"></h2><p id="summary"></p>
+<h2>What to check next</h2><p id="advice"></p>
+<div class="row"><strong>Evidence timeline</strong><label><input id="all" type="checkbox"> All events</label></div>
+<p>Highlighted rows triggered this finding. Other rows provide context.</p>
+<div class="scroll"><table><thead><tr><th>UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
+</article></div>
+<p>Simulation only. Events stay in your browser. Use the local Python dashboard for your own sanitized logs.</p>
+<script>
+// Small-fixture implementation. Python parity is checked by test_upgrade.py.
+function analyze(events, rules, minutes, limits) {
+  const findings = [];
+  for (const [name, source, values, key, fallback, priority, advice] of rules) {
+    const minimum = limits[name] ?? fallback;
+    const groups = new Map();
+    for (const e of events) {
+      const id = e[key];
+      if (!id || (source !== "*" && e.source !== source)) continue;
+      if (values.length && !values.includes(source === "access" ? e.status : e.action)) continue;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(e);
+    }
+    for (const [entity, group] of groups) {
+      let bucket = [], best = null;
+      for (const e of group) {
+        bucket = bucket.filter(x => Date.parse(e.timestamp)-Date.parse(x.timestamp) <= minutes*60000);
+        bucket.push(e);
+        const sequence = name === "Success after failures";
+        if (sequence && e.action !== "success") continue;
+        const score = name === "Session IP changes" ? new Set(bucket.map(x=>x.ip)).size :
+          bucket.length - Number(sequence);
+        if (score >= minimum && (!best || score > best.score)) {
+          best = {rule:name, priority, group:key, entity, score, threshold:minimum,
+            start:bucket[0].timestamp, end:e.timestamp, events:bucket.length, advice, hits:[...bucket]};
+        }
+        if (sequence) bucket = [];
+      }
+      if (best) findings.push(best);
+    }
+  }
+  const rank = {High:0, Medium:1, Low:2};
+  return findings.sort((a,b)=>rank[a.priority]-rank[b.priority]);
+}
+
+function start({events, rules}) {
+  const el = id => document.getElementById(id);
+  const node = (tag,text) => {
+    const item = document.createElement(tag);
+    item.textContent = text;
+    return item;
+  };
+  const clock = stamp => stamp.slice(11,19);
+  const cursor = el("cursor");
+  cursor.max = cursor.value = events.length;
+  cursor.value = events.length;
+  let timer, selected, findings, minutes = 5, limits = {};
+  function control(label, value, min, max, update) {
+    const wrap = node("label",label);
+    wrap.className = "row";
+    const input = document.createElement("input");
+    Object.assign(input, {type:"number", min, max, defaultValue:value, value});
+    input.onchange = () => {
+      input.value = Math.max(min, Math.min(max, Math.round(+input.value || value)));
+      update(+input.value);
+      render();
+    };
+    wrap.append(input);
+    el("settings").append(wrap);
+  }
+  control("Window (minutes)",5,1,60,n=>minutes=n);
+  for (const [name,,,,value] of rules)
+    control(name,value,name==="Session IP changes"?2:1,100,n=>limits[name]=n);
+
+  function render() {
+    const visible = events.slice(0,+cursor.value);
+    findings = analyze(visible,rules,minutes,limits);
+    el("window").textContent = minutes+" min window";
+    el("stats").textContent = visible.length+" / "+events.length+" events · "+findings.length+" findings";
+    el("chart").replaceChildren(...events.map((e,i)=>{
+      const bar = node("i","");
+      const error = e.status>=400 || ["deny","failure","error"].includes(e.action);
+      bar.style.height = error ? "100%" : "48%";
+      if (i<visible.length) bar.className = error?"error":"seen";
+      bar.title = clock(e.timestamp)+" "+e.source+" "+(e.status||e.action);
+      return bar;
+    }));
+    const id = a => a.rule+"|"+a.entity;
+    const chosen = findings.find(a=>id(a)===selected) || findings[0];
+    el("list").replaceChildren(...findings.map(a=>{
+      const btn = node("button",a.rule);
+      const priority = node("b",a.priority);
+      priority.className = a.priority;
+      btn.prepend(priority);
+      btn.append(node("span",a.entity+" · "+a.events+" events"));
+      btn.setAttribute("aria-pressed",String(a===chosen));
+      btn.onclick = () => { selected=id(a); render(); };
+      return btn;
+    }));
+    if (!chosen) el("list").textContent = "No threshold reached.";
+    el("badge").textContent = chosen ? chosen.priority.toUpperCase()+" PRIORITY" : "OBSERVING";
+    el("title").textContent = chosen ? chosen.rule+" · "+chosen.entity : "Incoming events";
+    el("summary").textContent = chosen ?
+      clock(chosen.start)+" – "+clock(chosen.end)+" UTC · Score "+chosen.score+" / threshold "+chosen.threshold+
+      " · "+new Set(chosen.hits.map(x=>x.ip)).size+" source IP(s)" : "Waiting for a matching window.";
+    el("advice").textContent = chosen ? chosen.advice : "Move the slider or adjust the detection settings.";
+    let rows = visible;
+    if (chosen && !el("all").checked) {
+      const nearby = visible.filter(e=>Date.parse(e.timestamp)>=Date.parse(chosen.start)-minutes*60000 &&
+        Date.parse(e.timestamp)<=Date.parse(chosen.end)+minutes*60000);
+      const direct = nearby.filter(e=>e[chosen.group]===chosen.entity);
+      rows = nearby.filter(e=>direct.includes(e) || direct.some(d=>
+        (d.account && e.account===d.account) || (d.session_id && e.session_id===d.session_id)));
+    }
+    el("rows").replaceChildren(...rows.map(e=>{
+      const row = node("tr","");
+      if (chosen?.hits.includes(e)) row.className = "hit";
+      for (const v of [clock(e.timestamp),e.source,e.status||e.action,e.ip,e.account,e.session_id,e.url])
+        row.append(node("td",v||"—"));
+      return row;
+    }));
+  }
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    el("play").textContent = +cursor.value===events.length?"Replay":"Play";
+  }
+  el("play").onclick = () => {
+    if (timer) return stop();
+    if (+cursor.value===events.length) { cursor.value=1; selected=null; }
+    el("play").textContent="Pause";
+    render();
+    timer=setInterval(()=>{
+      cursor.value=+cursor.value+1;
+      render();
+      if (+cursor.value===events.length) stop();
+    },450);
+  };
+  el("reset").onclick = () => {
+    cursor.value=events.length;
+    stop();
+    selected=null; minutes=5; limits={};
+    el("all").checked=false;
+    document.querySelectorAll("#settings input").forEach(x=>x.value=x.defaultValue);
+    render();
+  };
+  cursor.oninput = () => {stop(); render();};
+  el("all").onchange = render;
+  el("download").onclick = () => {
+    const link = node("a","");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify({minutes,limits,findings},null,2)],
+      {type:"application/json"}));
+    link.download="synthetic-triage.json";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  render();
+}
+
+start({"rules": [["Repeated denials", "access", [401, 403], "ip", 5, "Medium", "Check the identity provider and application logs. HTTP 200 alone cannot confirm a login."], ["Missing paths", "access", [404], "ip", 8, "Low", "Compare requested paths with broken links and crawler activity."], ["Server errors", "access", [500, 502, 503, 504], "url", 3, "Medium", "Check the service error log and recent releases for this path."], ["Account failures", "auth", ["failure"], "account", 3, "Medium", "Compare the source addresses with the account's usual activity."], ["Success after failures", "auth", ["failure", "success"], "account", 3, "High", "Verify the successful sign-in with the account owner and check MFA and session records."], ["Firewall denials", "firewall", ["deny"], "ip", 4, "Medium", "Review the matching policy and confirm whether this client should have access."], ["Application errors", "app", ["error"], "session_id", 3, "Medium", "Trace the session through application logs and check for a service regression."], ["Session IP changes", "*", [], "session_id", 2, "Medium", "Verify device continuity. Mobile network changes and proxies can change a client IP."]], "events": [{"timestamp": "2026-10-10T09:00:00.000Z", "source": "access", "ip": "192.0.2.42", "account": "", "session_id": "", "action": "request", "method": "POST", "url": "/login", "status": 401, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:00:00.000Z", "source": "auth", "ip": "192.0.2.42", "account": "user-17", "session_id": "case-7", "action": "failure", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:00:10.000Z", "source": "access", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/archive/1", "status": 404, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:00:20.000Z", "source": "access", "ip": "203.0.113.7", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/home", "status": 200, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:00:30.000Z", "source": "access", "ip": "192.0.2.42", "account": "", "session_id": "", "action": "request", "method": "POST", "url": "/login", "status": 401, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:00:30.000Z", "source": "auth", "ip": "192.0.2.42", "account": "user-17", "session_id": "case-7", "action": "failure", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:00:40.000Z", "source": "access", "ip": "203.0.113.7", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/home", "status": 200, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:00:50.000Z", "source": "access", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/archive/5", "status": 404, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:01:00.000Z", "source": "access", "ip": "192.0.2.42", "account": "", "session_id": "", "action": "request", "method": "POST", "url": "/login", "status": 401, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:01:00.000Z", "source": "auth", "ip": "192.0.2.43", "account": "user-17", "session_id": "case-7", "action": "failure", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:01:10.000Z", "source": "access", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/archive/7", "status": 404, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:01:20.000Z", "source": "access", "ip": "203.0.113.7", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/home", "status": 200, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:01:30.000Z", "source": "access", "ip": "192.0.2.42", "account": "", "session_id": "", "action": "request", "method": "POST", "url": "/login", "status": 401, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:01:30.000Z", "source": "auth", "ip": "192.0.2.43", "account": "user-17", "session_id": "case-7", "action": "success", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:01:40.000Z", "source": "access", "ip": "203.0.113.7", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/home", "status": 200, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:01:40.000Z", "source": "app", "ip": "192.0.2.43", "account": "user-17", "session_id": "case-7", "action": "error", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:01:50.000Z", "source": "access", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/archive/11", "status": 404, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:01:50.000Z", "source": "app", "ip": "192.0.2.43", "account": "user-17", "session_id": "case-7", "action": "error", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:02:00.000Z", "source": "access", "ip": "192.0.2.42", "account": "", "session_id": "", "action": "request", "method": "POST", "url": "/login", "status": 401, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:02:05.000Z", "source": "app", "ip": "192.0.2.43", "account": "user-17", "session_id": "case-7", "action": "error", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:02:10.000Z", "source": "access", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/archive/13", "status": 404, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:02:10.000Z", "source": "firewall", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "deny", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:02:20.000Z", "source": "access", "ip": "203.0.113.7", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/home", "status": 200, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:02:20.000Z", "source": "firewall", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "deny", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:02:30.000Z", "source": "access", "ip": "192.0.2.42", "account": "", "session_id": "", "action": "request", "method": "POST", "url": "/login", "status": 200, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:02:30.000Z", "source": "firewall", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "deny", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:02:40.000Z", "source": "access", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/archive/16", "status": 404, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:02:40.000Z", "source": "firewall", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "deny", "method": "", "url": "", "status": 0, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:02:50.000Z", "source": "access", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/archive/17", "status": 404, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:02:50.000Z", "source": "access", "ip": "192.0.2.43", "account": "user-17", "session_id": "case-7", "action": "request", "method": "GET", "url": "/checkout", "status": 503, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:03:00.000Z", "source": "access", "ip": "198.51.100.8", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/archive/18", "status": 404, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:03:00.000Z", "source": "access", "ip": "192.0.2.43", "account": "user-17", "session_id": "case-7", "action": "request", "method": "GET", "url": "/checkout", "status": 503, "size": 0, "protocol": ""}, {"timestamp": "2026-10-10T09:03:10.000Z", "source": "access", "ip": "203.0.113.7", "account": "", "session_id": "", "action": "request", "method": "GET", "url": "/home", "status": 200, "size": 312, "protocol": "HTTP/1.1"}, {"timestamp": "2026-10-10T09:03:10.000Z", "source": "access", "ip": "192.0.2.43", "account": "user-17", "session_id": "case-7", "action": "request", "method": "GET", "url": "/checkout", "status": 503, "size": 0, "protocol": ""}]});
+</script>
+</html>
