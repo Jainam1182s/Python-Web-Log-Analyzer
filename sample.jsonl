@@ -1,0 +1,14 @@
+{"timestamp":"2026-10-10T09:00:00.000Z","ip":"192.0.2.42","source":"auth","action":"failure","account":"user-17","session_id":"case-7"}
+{"timestamp":"2026-10-10T09:00:30.000Z","ip":"192.0.2.42","source":"auth","action":"failure","account":"user-17","session_id":"case-7"}
+{"timestamp":"2026-10-10T09:01:00.000Z","ip":"192.0.2.43","source":"auth","action":"failure","account":"user-17","session_id":"case-7"}
+{"timestamp":"2026-10-10T09:01:30.000Z","ip":"192.0.2.43","source":"auth","action":"success","account":"user-17","session_id":"case-7"}
+{"timestamp":"2026-10-10T09:01:40.000Z","ip":"192.0.2.43","source":"app","action":"error","account":"user-17","session_id":"case-7"}
+{"timestamp":"2026-10-10T09:01:50.000Z","ip":"192.0.2.43","source":"app","action":"error","account":"user-17","session_id":"case-7"}
+{"timestamp":"2026-10-10T09:02:05.000Z","ip":"192.0.2.43","source":"app","action":"error","account":"user-17","session_id":"case-7"}
+{"timestamp":"2026-10-10T09:02:10.000Z","ip":"198.51.100.8","source":"firewall","action":"deny","account":"","session_id":""}
+{"timestamp":"2026-10-10T09:02:20.000Z","ip":"198.51.100.8","source":"firewall","action":"deny","account":"","session_id":""}
+{"timestamp":"2026-10-10T09:02:30.000Z","ip":"198.51.100.8","source":"firewall","action":"deny","account":"","session_id":""}
+{"timestamp":"2026-10-10T09:02:40.000Z","ip":"198.51.100.8","source":"firewall","action":"deny","account":"","session_id":""}
+{"timestamp":"2026-10-10T09:02:50.000Z","ip":"192.0.2.43","source":"access","action":"request","account":"user-17","session_id":"case-7","status":503,"url":"/checkout"}
+{"timestamp":"2026-10-10T09:03:00.000Z","ip":"192.0.2.43","source":"access","action":"request","account":"user-17","session_id":"case-7","status":503,"url":"/checkout"}
+{"timestamp":"2026-10-10T09:03:10.000Z","ip":"192.0.2.43","source":"access","action":"request","account":"user-17","session_id":"case-7","status":503,"url":"/checkout"}

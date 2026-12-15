@@ -1,0 +1,86 @@
+"""Normalize CLF, Combined, and an allow-listed JSON Lines envelope."""
+from datetime import datetime, timezone
+from ipaddress import ip_address
+import json
+import re
+
+import pandas as pd
+
+ACCESS = re.compile(
+    r'(\S+) \S+ (\S+) \[([^\]]+)\] "(\S+) (\S+) (HTTP/[\d.]+)" ([1-5]\d\d) (\d+|-)(?:\s|$)'
+)
+ACTIONS = {"auth": ("failure", "success"), "firewall": ("deny", "allow"),
+           "app": ("error", "ok"), "access": ("request",)}
+FIELDS = "timestamp source ip account session_id action method url status size protocol".split()
+
+
+def normalize(line):
+    if isinstance(line, bytes):
+        line = line.decode("utf-8", errors="replace")
+    line = line.strip()
+    if len(line) > 65536:
+        raise ValueError("Oversize record")
+    if line.startswith("{"):
+        data = json.loads(line)
+        if not isinstance(data, dict):
+            raise ValueError("Expected object")
+        time = datetime.fromisoformat(data["timestamp"].replace("Z", "+00:00"))
+    else:
+        match = ACCESS.match(line)
+        if not match:
+            raise ValueError("Unsupported format")
+        ip, user, stamp, method, url, proto, status, size = match.groups()
+        time = datetime.strptime(stamp, "%d/%b/%Y:%H:%M:%S %z")
+        data = dict(source="access", ip=ip, account=user, method=method,
+                    url=url, protocol=proto, status=int(status), size=int(size.replace("-", "0")))
+    if time.tzinfo is None or not 1700 <= time.year <= 2250:
+        raise ValueError("Expected timestamp with UTC offset")
+    source = data["source"]
+    action = data.get("action", "request")
+    if action not in ACTIONS[source]:
+        raise ValueError("Unknown action")
+    row = dict.fromkeys(FIELDS, "")
+    row.update(timestamp=time.astimezone(timezone.utc).isoformat(timespec="milliseconds"),
+               source=source, ip=str(ip_address(data["ip"])), action=action,
+               status=0, size=0)
+    for key in ("account", "session_id"):
+        value = data.get(key, "")
+        if value != "" and value != "-":
+            if not re.fullmatch(r"[\w@.+:-]{1,128}", value):
+                raise ValueError("Expected pseudonymous identifier")
+            row[key] = value
+    if source == "auth" and not row["account"]:
+        raise ValueError("Missing account")
+    if source == "access":
+        if type(data["status"]) is not int or not 100 <= data["status"] <= 599:
+            raise ValueError("Invalid status")
+        path = data["url"].split("?")[0].split("#")[0]
+        if not path.startswith("/") or len(path) > 4096:
+            raise ValueError("Expected path")
+        method = data.get("method", "GET")
+        if not re.fullmatch("[A-Z]{1,24}", method):
+            raise ValueError("Invalid method")
+        row.update(method=method, url=path, status=data["status"],
+                   size=min(max(int(data.get("size", 0)), 0), 2**63-1),
+                   protocol=data.get("protocol", "") if match_protocol(data) else "")
+    return row
+
+
+def match_protocol(data):
+    return re.fullmatch(r"HTTP/[\d.]+", data.get("protocol", ""))
+
+
+def parse_log_line(line):
+    try:
+        return normalize(line)
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
+        return None
+
+
+def frame(rows, skipped=0):
+    df = pd.DataFrame(rows, columns=FIELDS)
+    df["timestamp"] = pd.to_datetime(df.timestamp, utc=True, format="ISO8601")
+    df = df.sort_values("timestamp", kind="stable").reset_index(drop=True)
+    df.attrs["skipped"] = skipped
+    return df
+
