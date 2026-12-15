@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Access log triage | Incident 01</title>
+<style>
+body{margin:5vw auto;padding:0 5%;max-width:960px;background:#091522;color:#ecf4fa;font:16px/1.55 system-ui}
+small,a{color:#50e4be;letter-spacing:.06em}h1{font-size:clamp(32px,6vw,56px);margin:10px 0}
+p{color:#b0c4d7}section,details{background:#112439;border:1px solid #27425c;border-radius:14px;padding:18px;margin:16px 0}
+section{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-around}
+strong{font-size:28px;display:block}summary{cursor:pointer;font-weight:600}
+div{overflow:auto}table{width:100%;text-align:left;font:14px/2 monospace;white-space:nowrap}
+td,th{padding:4px 10px;border-bottom:1px solid #294056}th{color:#abc2d8}
+.warn{color:#ffbc78}.ok{color:#50e4be}
+</style>
+<small>SECURITY OPERATIONS &nbsp; / &nbsp; SYNTHETIC CASE 01</small>
+<h1>Access log triage</h1>
+<p>10 October 2026 &nbsp; / &nbsp; UTC &nbsp; / &nbsp; Apache access log</p>
+<section><span><strong>20</strong>Requests</span>
+<span><strong>3</strong>Source IPs</span>
+<span><strong>13</strong>Errors</span>
+<span><strong>2</strong>Findings</span></section>
+<h2>Which source needs attention first?</h2>
+<p>Expand each finding to inspect all requests from that source, including responses outside the alert window.</p><details open>
+    <summary>Repeated denials &nbsp; / &nbsp; 192.0.2.42 &nbsp; / &nbsp; 5 matches</summary>
+    <p>Prioritize this source. A 200 follows five denials on /login. Check the authentication outcome and session creation records before concluding that access was granted.</p><div><table><tr><th>UTC<th>Method<th>Path<th>Status</tr><tr><td>09:00:00<td>POST<td>/login<td class=warn>401</tr><tr><td>09:00:30<td>POST<td>/login<td class=warn>401</tr><tr><td>09:01:00<td>POST<td>/login<td class=warn>401</tr><tr><td>09:01:30<td>POST<td>/login<td class=warn>401</tr><tr><td>09:02:00<td>POST<td>/login<td class=warn>401</tr><tr><td>09:02:30<td>POST<td>/login<td class=ok>200</tr></table></div></details><details >
+    <summary>Missing paths &nbsp; / &nbsp; 198.51.100.8 &nbsp; / &nbsp; 8 matches</summary>
+    <p>Eight different paths return 404. Compare with recent site changes and known crawlers. A broken link index can produce the same pattern.</p><div><table><tr><th>UTC<th>Method<th>Path<th>Status</tr><tr><td>09:00:10<td>GET<td>/archive/1<td class=warn>404</tr><tr><td>09:00:50<td>GET<td>/archive/5<td class=warn>404</tr><tr><td>09:01:10<td>GET<td>/archive/7<td class=warn>404</tr><tr><td>09:01:50<td>GET<td>/archive/11<td class=warn>404</tr><tr><td>09:02:10<td>GET<td>/archive/13<td class=warn>404</tr><tr><td>09:02:40<td>GET<td>/archive/16<td class=warn>404</tr><tr><td>09:02:50<td>GET<td>/archive/17<td class=warn>404</tr><tr><td>09:03:00<td>GET<td>/archive/18<td class=warn>404</tr></table></div></details><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer">View Python source and detection rules on GitHub</a></html>
