@@ -1,9 +1,0 @@
-# Virtual environment
-venv/
-
-# Python cache
-__pycache__/
-*.pyc
-
-# Uploaded data
-data/uploaded_log.log
