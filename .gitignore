@@ -9,3 +9,8 @@ data/
 *.jsonl
 !sample.jsonl
 index.html
+
+replay.html
+*.zpaq
+*.tar.gz
+*.gz.part

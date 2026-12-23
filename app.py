@@ -10,7 +10,11 @@ from parser import parse_log_file
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="Log triage", layout="wide")
 st.title("Security event triage")
-mode = st.sidebar.radio("Data source", ["Mixed sample", "Access sample", "Upload", "Live SQLite"])
+mode = st.sidebar.radio("Data source", ["Mixed sample", "Access sample", "Upload", "Live SQLite", "Historical replay"])
+if mode == "Historical replay":
+    from historical import show_replay
+    show_replay()
+    st.stop()
 upload = None
 if mode == "Upload":
     upload = st.sidebar.file_uploader("Access logs or JSON Lines", type=["log", "txt", "jsonl"],
