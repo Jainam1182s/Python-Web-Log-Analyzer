@@ -60,7 +60,7 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(app.metric[-1].value, "2")
         with patch("streamlit.delta_generator.DeltaGenerator.file_uploader",
                    return_value=[BytesIO(Path(f).read_bytes()) for f in ["sample.log", "sample.jsonl"]]):
-            app.radio[0].set_value("Custom analysis").run()
+            app.radio(key="workspace").set_value("Custom analysis").run()
             self.assertFalse(app.exception)
             self.assertEqual(app.metric[-1].value, "8")
 
@@ -71,7 +71,7 @@ class PlatformTests(unittest.TestCase):
             try:
                 with patch("shop.SHOP_DB", db), patch("shop.shop", site):
                     app = AppTest.from_file("app.py", default_timeout=30).run()
-                    app.radio[0].set_value("Live monitoring").run()
+                    app.radio(key="workspace").set_value("Live monitoring").run()
                     app.button[0].click().run()
                     with urlopen(site.url, timeout=5) as res:
                         self.assertEqual(res.status, 200)

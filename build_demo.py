@@ -30,6 +30,7 @@ if __name__ == "__main__":
         orient="records", date_format="iso"))), ensure_ascii=True).replace("<", r"\u003c")
     html = Path("demo.html").read_text(encoding="utf8")
     mast = Path("mast.html").read_text(encoding="utf8").replace("MODE", "Demonstration")
+    mast = mast.rstrip().removesuffix("</div>") + Path("theme.html").read_text(encoding="utf8") + "</div>"
     html = html.replace("<!--MAST-->", mast)
     style = Path("soc.css").read_text(encoding="utf8")
     html = html.replace("/*SOC*/", style)

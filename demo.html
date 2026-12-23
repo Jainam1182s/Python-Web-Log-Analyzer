@@ -5,33 +5,33 @@
 <title>Web Log Analyzer · SOC Lab</title>
 <style>
 *{box-sizing:border-box}
-body{margin:auto;max-width:1210px;padding:28px 4%;color:#ebf4fc;background:#09131f;font:15px/1.5 system-ui}
-a,small,.label{color:#61dfc8}
+body{margin:auto;max-width:1210px;padding:28px 4%;color:var(--ink);background:var(--floor);font:15px/1.5 system-ui}
+a,small,.label{color:var(--accent)}
 small,.label{letter-spacing:1.5px;font:600 12px ui-monospace,monospace}
 h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.045em;line-height:1.1;margin:26px 0 12px}
-h2{font-size:19px;margin:0 0 12px}p{color:#b6c8d9;margin:8px 0 20px}
+h2{font-size:19px;margin:0 0 12px}p{color:var(--muted);margin:8px 0 20px}
 header,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-section,article,details{background:#102134;border:1px solid #263d54;border-radius:14px;padding:18px;min-width:0}
+section,article,details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
 section,details{margin:14px 0}
-button,select,input[type=number]{font:inherit;color:inherit;border:1px solid #38536d;background:#172e45;padding:8px 12px;border-radius:8px}
+button,select,input[type=number]{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel);padding:8px 12px;border-radius:8px}
 button,summary,select{cursor:pointer}
-button:hover,button[aria-pressed=true]{background:#193c4b;border-color:#61dfc8}
-#play{background:#64e3c9;color:#072524;font-weight:bold;min-width:112px}
-input{accent-color:#64e3c9;min-width:70px}input[type=range]{flex:1}
+button:hover,button[aria-pressed=true]{background:var(--tint);border-color:var(--accent)}
+#play{background:var(--accent);color:#072524;font-weight:bold;min-width:112px}
+input{accent-color:var(--accent);min-width:70px}input[type=range]{flex:1}
 .grid{display:grid;grid-template-columns:minmax(270px,34%) 1fr;gap:16px}
 #settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
 input[type=number]{width:70px}
 #list button{display:block;text-align:left;width:100%;margin:7px 0}
-#list span{display:block;font-size:13px;color:#b6c8d9}
-#list b{float:right;color:#61dfc8;font:600 12px system-ui}#list .High{color:#ffaf82}
-#case{background:#0f1e30}
+#list span{display:block;font-size:13px;color:var(--muted)}
+#list b{float:right;color:var(--accent);font:600 12px system-ui}#list .High{color:var(--coral)}
+#case{background:var(--panel)}
 .scroll{overflow:auto;max-height:490px}
 table{width:100%;border-collapse:collapse;text-align:left;font:13px/1.5 ui-monospace,monospace;white-space:nowrap}
-td,th{padding:10px 8px;border-bottom:1px solid #253c51}
-th{color:#a4bdd5;background:#102134;position:sticky;top:0}
-.hit{color:#ffca90;background:#1d2c3a}
+td,th{padding:10px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);background:var(--panel);position:sticky;top:0}
+.hit{color:var(--amber);background:var(--tint)}
 @media(max-width:780px){.grid{grid-template-columns:1fr}#list{max-height:230px;overflow:auto}body{padding:18px 3%}article,section,details{padding:13px}#cursor{flex-basis:100%}}
-nav{margin-top:24px}select{max-width:100%}#message{color:#61dfc8;margin-top:10px}
+nav{margin-top:24px}select{max-width:100%}#message{color:var(--accent);margin-top:10px}
 button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px)}
 /*SOC*/
 </style>

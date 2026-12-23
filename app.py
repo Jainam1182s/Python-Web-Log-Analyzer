@@ -13,12 +13,16 @@ from shop import SHOP_DB, shop
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="Web Log Analyzer · SOC Lab", layout="wide")
 st.html("<style>" + (ROOT / "soc.css").read_text(encoding="utf8") + "</style>")
-brand = st.empty()
+identity, appearance = st.columns([3, 1.45], vertical_alignment="center")
+brand = identity.empty()
+theme = appearance.radio("Theme", ["Dark", "Light", "System"], horizontal=True, index=2,
+                                     key="theme", label_visibility="collapsed") or "System"
 mode = st.radio("Workspace", ["SOC simulation", "Live monitoring", "Historical replay", "Custom analysis"],
-                horizontal=True, label_visibility="collapsed")
+                horizontal=True, key="workspace", label_visibility="collapsed")
 label = {"Live monitoring": "Operational · SQLite", "Custom analysis": "Operational · In memory"}.get(
     mode, "Demonstration")
-brand.html((ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label))
+mast = (ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label)
+brand.html(mast.replace('class="mast"', f'class="mast soc-{theme.lower()}"'))
 st.title({"SOC simulation": "Investigate security events", "Live monitoring": "Monitor shop requests",
           "Custom analysis": "Analyze an access log", "Historical replay": "Historical replay"}[mode])
 origin = mode
@@ -28,7 +32,7 @@ if mode == "Historical replay":
     st.stop()
 
 if mode == "Live monitoring":
-    source = st.radio("Feed", ["Local shop", "SQLite collector"])
+    source = st.radio("Feed", ["Local shop", "SQLite collector"], key="feed")
     origin = source
     if source == "Local shop":
         st.subheader("Field Notes · local shop")

@@ -75,8 +75,8 @@ class UpgradeTests(unittest.TestCase):
         app.slider[0].set_value(1).run()
         self.assertNotIn("Success after failures", app.dataframe[0].value.rule.values)
         with patch("collector.recent", return_value=parse_log_file("sample.jsonl")):
-            app.radio[0].set_value("Live monitoring").run()
-            app.radio[1].set_value("SQLite collector").run()
+            app.radio(key="workspace").set_value("Live monitoring").run()
+            app.radio(key="feed").set_value("SQLite collector").run()
             self.assertFalse(app.exception)
             self.assertEqual(int(app.metric[0].value), 3)
 

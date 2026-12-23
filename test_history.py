@@ -10,7 +10,7 @@ class ReplayTests(unittest.TestCase):
     def test_public_replay(self):
         self.assertEqual(len(synthetic()["rows"]), 60)
         app = AppTest.from_file("app.py", default_timeout=30).run()
-        app.radio[0].set_value("Historical replay").run()
+        app.radio(key="workspace").set_value("Historical replay").run()
         self.assertFalse(app.exception)
         self.assertEqual(app.selectbox[0].value, "synthetic")
         self.assertEqual(app.metric[0].value, f'{sum(map(sum, synthetic()["rows"])):,}')
@@ -35,7 +35,7 @@ class ReplayTests(unittest.TestCase):
     @unittest.skipUnless(Path("traffic.json").exists(), "Optional local archives")
     def test_local_replay(self):
         app = AppTest.from_file("app.py", default_timeout=30).run()
-        app.radio[0].set_value("Historical replay").run()
+        app.radio(key="workspace").set_value("Historical replay").run()
         self.assertFalse(app.exception)
         for key, data in datasets().items():
             app.selectbox[0].set_value(key).run()

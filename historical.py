@@ -94,6 +94,6 @@ def show_replay():
         cols[3].metric("Error share", f"{100*(client+server)/max(total,1):.1f}%")
         st.bar_chart(pd.DataFrame({"Other responses": view.iloc[:, :3].sum(axis=1),
                                    "4xx + 5xx": view["4xx"] + view["5xx"]}),
-                     color=["#ffad71", "#53d5be"], stack=True)
+                     color=["#e77a22", "#4564e9"], stack=True)
         st.caption("Errors can have benign causes. These totals cannot identify a client or confirm an attack.")
     update()

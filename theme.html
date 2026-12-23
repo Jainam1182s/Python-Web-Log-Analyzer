@@ -1,0 +1,22 @@
+<div class="theme-switch" role="group" aria-label="Theme">
+<button data-theme="dark">Dark</button><button data-theme="light">Light</button><button data-theme="system">System</button>
+</div>
+<script>
+(() => {
+  const choices = document.querySelectorAll(".theme-switch button");
+  const key = "webloganalyzer.theme";
+  function apply(value) {
+    const theme = ["dark","light"].includes(value) ? value : "system";
+    document.documentElement.dataset.socTheme = theme;
+    choices.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.theme === theme)));
+  }
+  let saved;
+  try { saved = localStorage.getItem(key); } catch {}
+  apply(saved);
+  choices.forEach(button => button.onclick = () => {
+    apply(button.dataset.theme);
+    try { localStorage.setItem(key, button.dataset.theme); } catch {}
+  });
+  window.addEventListener("storage", event => { if (event.key === key) apply(event.newValue); });
+})();
+</script>
