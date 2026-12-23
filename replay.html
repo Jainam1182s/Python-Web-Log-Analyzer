@@ -5,43 +5,60 @@
 <title>Historical traffic replay · Jainam Shah</title>
 <style>
 *{box-sizing:border-box}
-body{margin:auto;max-width:1100px;padding:30px 4%;color:#eff6fd;background:#09131f;font:16px/1.55 system-ui}
-a,small{color:#61dfc8}small{letter-spacing:1.5px;font-weight:700}
+body{margin:auto;max-width:1100px;padding:30px 4%;color:var(--ink);background:var(--floor);font:16px/1.55 system-ui}
+a,small{color:var(--accent)}small{letter-spacing:1.5px;font-weight:700}
 h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin:32px 0 10px}
-p,footer{color:#b6c8d9;margin:10px 0 20px}
+p,footer{color:var(--muted);margin:10px 0 20px}
 .row,header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-section{background:#102134;border:1px solid #2c435a;border-radius:16px;margin:18px 0;padding:20px}
-button,select{font:inherit;color:inherit;border:1px solid #43637b;background:#172e45;padding:9px 14px;border-radius:8px;cursor:pointer;max-width:100%}
-button:hover,button[aria-pressed=true]{border-color:#61dfc8;background:#143d46}
-#play{background:#64e3c9;color:#072524;font-weight:bold;min-width:105px}
-input{accent-color:#64e3c9;flex:1;min-width:90px}
-#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0;color:#bdcddd}
-strong{display:block;font-size:clamp(23px,3vw,36px);color:#fff;font-variant-numeric:tabular-nums}
-#graph{display:flex;height:180px;gap:1px;align-items:end;margin-top:18px;background:repeating-linear-gradient(#20344a 0 1px,transparent 1px 25%)}
-#graph i{flex:1;background:#53d5be;min-width:0;display:flex;align-items:end}
-#graph b{background:#ffad71;width:100%}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin:18px 0;padding:20px}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel);padding:9px 14px;border-radius:8px;cursor:pointer;max-width:100%}
+button:hover,button[aria-pressed=true]{border-color:var(--accent);background:var(--tint)}
+#play{background:var(--accent);color:#072524;font-weight:bold;min-width:105px}
+input{accent-color:var(--accent);flex:1;min-width:90px}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0;color:var(--muted)}
+strong{display:block;font-size:clamp(23px,3vw,36px);color:var(--ink);font-variant-numeric:tabular-nums}
+#graph{display:flex;height:180px;gap:1px;align-items:end;margin-top:18px;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 25%)}
+#graph i{flex:1;background:var(--blue);min-width:0;display:flex;align-items:end}
+#graph b{background:var(--orange);width:100%}
 #graph i.future{opacity:.13}
-#graph i.selected{outline:1px solid white}
-#reading{padding:12px;background:#0a1929;border-radius:8px;margin:16px 0;color:#ffe0bf}
-footer,.axis{font-size:14px;color:#a8bed1}
+#graph i.selected{outline:1px solid var(--ink)}
+#reading{padding:12px;background:var(--floor);border-radius:8px;margin:16px 0;color:var(--amber)}
+footer,.axis{font-size:14px;color:var(--muted)}
 @media(max-width:660px){#metrics{grid-template-columns:1fr 1fr}#seek{flex-basis:100%}#graph{gap:0}section{padding:12px}nav button{flex:1 1 45%;padding:8px}}
 /* Shared dashboard palette and geometry */
-:root{--ink:#ecf4ff;--muted:#a9bdd4;--accent:#60e3cd;--panel:#102135;--line:#29405a;--floor:#081321}
+:root{
+ color-scheme:light dark;
+ --ink:light-dark(#23232c,#f6f4ee);
+ --muted:light-dark(#535561,#bdbdc8);
+ --accent:light-dark(#324bca,#a3b6ff);
+ --panel:light-dark(#fffefa,#22232b);
+ --floor:light-dark(#f6f4ef,#15161b);
+ --line:light-dark(#dcdad4,#393b46);
+ --tint:light-dark(#e7ebff,#303958);
+ --blue:light-dark(#4564e9,#829eff);
+ --amber:light-dark(#975200,#ffbd5b);
+ --orange:light-dark(#e77a22,#ffa55c);
+ --coral:light-dark(#bb3247,#ff857e);
+ --green:light-dark(#087559,#65d9ae);
+}
+:root[data-soc-theme=dark],:root:has(.soc-dark){color-scheme:dark}
+:root[data-soc-theme=light],:root:has(.soc-light){color-scheme:light}
 body,.stApp{background:var(--floor);color:var(--ink);font:15px/1.5 system-ui}
 body:has(>.mast),.stMainBlockContainer{max-width:1220px;margin:auto;padding:32px 4% 64px}
-.stMainBlockContainer{padding-top:74px}
+.stApp [data-testid=stHeader]{display:none}
+.stApp .stMainBlockContainer{padding-top:20px}
 .mast,.modes,.pulse,.legend{display:flex;align-items:center;gap:10px}
 .mast,.legend{justify-content:space-between;flex-wrap:wrap}
 .mast{padding-bottom:18px;border-bottom:1px solid var(--line);color:var(--ink);font:650 15px system-ui}
 .mast svg{display:inline-block;width:34px;height:34px;vertical-align:middle;margin-right:10px}
 .mast a{color:inherit!important;text-decoration:none!important}
-.mast em{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);background:#0b3036;border:1px solid #215357;border-radius:24px;padding:7px 12px}
-.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:5px;border:1px solid var(--line);background:#0c1b2d;border-radius:14px}
+.mast em{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);background:var(--tint);border:1px solid var(--line);border-radius:24px;padding:7px 12px}
+.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:5px;border:1px solid var(--line);background:var(--panel);border-radius:14px}
 .modes{margin:16px 0}
 .modes>*,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label{margin:0!important;justify-content:center;text-align:center;text-decoration:none!important;color:var(--muted)!important;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 4px;font:600 14px system-ui}
 [data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label>div:first-child{position:absolute;opacity:0}
 [data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label:focus-within{outline:2px solid var(--accent)}
-.modes>*:hover,.modes [aria-pressed=true],[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label:has(input:checked){color:var(--accent)!important;background:#153741;border-color:#26615e}
+.modes>*:hover,.modes [aria-pressed=true],[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label:has(input:checked){color:var(--accent)!important;background:var(--tint);border-color:var(--accent)}
 h1,.stApp h1{font:700 clamp(28px,4vw,38px)/1.2 system-ui;letter-spacing:-1.3px;margin:0;padding:6px 0}
 .metrics,#metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}
 .metrics>div,#metrics>div,[data-testid=stMetric]{padding:15px 19px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);font-size:14px}
@@ -50,15 +67,85 @@ h1,.stApp h1{font:700 clamp(28px,4vw,38px)/1.2 system-ui;letter-spacing:-1.3px;m
 .scope{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:14px}
 .legend{font-size:13px;color:var(--muted)}
 .legend b{color:var(--ink);font-size:15px}
-.legend span{color:#ffb574}
-.pulse{height:90px;gap:2px;align-items:end;margin:14px 0 4px;background:repeating-linear-gradient(#233850 0 1px,transparent 1px 33%)}
-.pulse i{flex:1;background:#50cfba;border-radius:3px 3px 0 0;min-width:0;display:flex;align-items:end}
-.pulse i b{background:#ffad71;width:100%}
+.legend span{color:var(--amber)}
+.pulse{height:90px;gap:2px;align-items:end;margin:14px 0 4px;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 33%)}
+.pulse i{flex:1;background:var(--blue);border-radius:3px 3px 0 0;min-width:0;display:flex;align-items:end}
+.pulse i b{background:var(--orange);width:100%}
 @media(max-width:720px){.metrics,#metrics,.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{grid-template-columns:1fr 1fr;gap:6px}.metrics>div,#metrics>div{padding:12px}.mast{font-size:13px}}
 
-</style>
-<div class="mast"><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer" target="_blank" rel="noopener"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#60e3cd" rx="10"/><path d="M5 19h7l4-10 5 18 4-8h6" fill="none" stroke="#081321" stroke-width="3" stroke-linejoin="round"/></svg>Web Log Analyzer &nbsp; / &nbsp; SOC Lab</a><em>Demonstration</em></div>
+body,.stApp{background:radial-gradient(ellipse 70% 360px at 90% 0,color-mix(in srgb,var(--blue) 9%,transparent),transparent),var(--floor)}
+.mast em{color:var(--green);background:color-mix(in srgb,var(--green) 9%,var(--panel));border-color:transparent}
+.mast svg rect{fill:var(--blue)}
+.mast svg path{stroke:var(--panel)}
+.mast a{margin-right:auto}
+.theme-switch{display:flex;gap:3px;padding:3px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
+.theme-switch button{padding:6px 11px;font:600 13px system-ui;border:0;color:var(--muted);background:transparent}
+.theme-switch button:is(:hover,[aria-pressed=true]){background:var(--tint);color:var(--accent)}
+:is(.metrics,#metrics)>div,[data-testid=stColumn]{--signal:var(--accent)}
+:is(.metrics,#metrics)>div:nth-child(2),[data-testid=stColumn]:nth-child(2){--signal:var(--amber)}
+:is(.metrics,#metrics)>div:nth-child(3),[data-testid=stColumn]:nth-child(3){--signal:var(--coral)}
+:is(.metrics,#metrics)>div:nth-child(4),[data-testid=stColumn]:nth-child(4){--signal:var(--green)}
+:is(.metrics,#metrics)>div,[data-testid=stMetric]{
+ background:linear-gradient(115deg,var(--panel) 38%,color-mix(in srgb,var(--signal) 9%,var(--panel)));
+ border-top:3px solid var(--signal);box-shadow:0 4px 12px #14152606}
+.metrics b,#metrics strong,[data-testid=stMetricValue]{color:var(--signal)!important}
+#play,#download{background:#3856d7;color:white;border-color:transparent}
+#play:hover,#download:hover{background:#2944be}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stApp :is(h1,h2,h3,h4,[data-testid=stMarkdownContainer],label,[data-testid=stMetricLabel],summary){color:var(--ink)}
+.stApp [data-testid=stCaptionContainer],.stApp [data-testid=stCaptionContainer] p{color:var(--muted)}
+.stApp :is([data-baseweb=select]>div,[data-baseweb=input],[data-baseweb=base-input],button[kind],details,[data-testid=stFileUploaderDropzone]),[data-baseweb=popover] [role=listbox]{
+ background:var(--panel)!important;border-color:var(--line)!important;color:var(--ink)!important}
+.stApp :is(button[kind],label,summary) p,.stApp input{color:inherit!important}
+.stApp :is(button[kind]:hover,button[aria-selected=true],button[kind*=Active]),[data-baseweb=popover] [role=option]:hover{background:var(--tint)!important;color:var(--accent)!important}
+.stApp [data-baseweb=select] svg{fill:var(--ink)}
+.stApp [data-testid=stAlertContainer]{background:var(--tint);color:var(--ink)}
+.stApp [data-testid=stVerticalBlockBorderWrapper]{border-color:var(--line)}
+.stApp .mast{border:0;padding:0}
+.st-key-theme [role=radiogroup]{display:flex;flex-wrap:nowrap;gap:3px;margin-left:auto;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:12px;width:fit-content}
+.st-key-theme label{margin:0!important;padding:6px 10px;border-radius:9px;color:var(--muted)!important}
+.st-key-theme label>div:first-child{position:absolute;opacity:0}
+.st-key-theme label p{font:600 13px system-ui}
+.st-key-theme label:has(input:checked),.st-key-theme label:hover{color:var(--accent)!important;background:var(--tint)}
+.st-key-theme label:focus-within{outline:2px solid var(--accent)}
+@media(max-width:720px){.theme-switch{width:100%}.theme-switch button{flex:1}}
 
+html body,body #root,body .stApp,body .stApp *{color-scheme:inherit!important}
+.stApp [data-testid=stCaptionContainer],.stApp [data-testid=stCaptionContainer] p{opacity:1!important;color:var(--muted)!important}
+.stApp [role=radiogroup] label p,.stApp button p{color:inherit!important}
+.stApp [role=radiogroup][aria-label=Workspace]{width:100%}
+.stApp [data-testid=stMetric] label p,.stApp [data-testid=stMarkdownContainer] p{color:var(--ink)}
+.stApp [data-baseweb=select] div{color:var(--ink)}
+
+/* Streamlit draws its grid into a dark canvas independently of the page. */
+:root:has(.soc-light) [data-testid=stDataFrame] canvas{filter:invert(1) hue-rotate(180deg)}
+@media(prefers-color-scheme:light){
+ :root:has(.soc-system) [data-testid=stDataFrame] canvas{filter:invert(1) hue-rotate(180deg)}
+}
+
+</style>
+<div class="mast"><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer" target="_blank" rel="noopener"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#60e3cd" rx="10"/><path d="M5 19h7l4-10 5 18 4-8h6" fill="none" stroke="#081321" stroke-width="3" stroke-linejoin="round"/></svg>Web Log Analyzer &nbsp; / &nbsp; SOC Lab</a><em>Demonstration</em><div class="theme-switch" role="group" aria-label="Theme">
+<button data-theme="dark">Dark</button><button data-theme="light">Light</button><button data-theme="system">System</button>
+</div>
+<script>
+(() => {
+  const choices = document.querySelectorAll(".theme-switch button");
+  const key = "webloganalyzer.theme";
+  function apply(value) {
+    const theme = ["dark","light"].includes(value) ? value : "system";
+    document.documentElement.dataset.socTheme = theme;
+    choices.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.theme === theme)));
+  }
+  let saved;
+  try { saved = localStorage.getItem(key); } catch {}
+  apply(saved);
+  choices.forEach(button => button.onclick = () => {
+    apply(button.dataset.theme);
+    try { localStorage.setItem(key, button.dataset.theme); } catch {}
+  });
+  window.addEventListener("storage", event => { if (event.key === key) apply(event.newValue); });
+})();
+</script></div>
 <nav class="modes" aria-label="Workspace">
 <a href="./">SOC simulation</a><a href="./#live">Live monitoring</a>
 <a href="replay.html" aria-pressed="true">Historical replay</button><a href="./#custom">Custom analysis</a></nav>
@@ -67,7 +154,7 @@ h1,.stApp h1{font:700 clamp(28px,4vw,38px)/1.2 system-ui;letter-spacing:-1.3px;m
 <section>
 <div class="row"><small id="stamp"></small><span id="position"></span></div>
 <div id="metrics"><div>Requests<strong id="total"></strong></div><div>4xx responses<strong id="client"></strong></div><div>5xx responses<strong id="server"></strong></div><div>Error share<strong id="rate"></strong></div></div>
-<div class="row"><span>Requests per minute</span><span style="color:#ffad71">Orange · 4xx + 5xx</span></div>
+<div class="row"><span>Requests per minute</span><span style="color:var(--amber)">Orange · 4xx + 5xx</span></div>
 <div id="graph" aria-hidden="true"></div>
 <div class="row axis"><span id="first"></span><span id="peak"></span><span id="last"></span></div>
 <div id="reading"></div>
