@@ -2,13 +2,13 @@
 
 **[Open the interactive SOC lab](https://jainam1182s.github.io/Python-Web-Log-Analyzer/)** · [Rules](analyzer.py) · [Collector](collector.py) · [Test cases](test_upgrade.py)
 
-Investigate HTTP errors, follow a sign-in across IP addresses and compare traffic from four historical archives. The Streamlit application uses Python, Pandas and SQLite. The public lab runs in the browser.
+Investigate HTTP errors, follow a sign-in across IP addresses and replay an hour of synthetic storefront traffic. The Streamlit application uses Python, Pandas and SQLite. The public lab runs in the browser.
 
 | Mode | Python dashboard | Public browser lab |
 | --- | --- | --- |
 | Live monitoring | Start a local shop and watch its GET requests arrive in SQLite, or follow the existing collector | Send a real GET to one of four shop pages and see the HTTP response for this tab |
-| SOC simulation | Generate five types of synthetic events, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate & play** and review findings as the timeline advances |
-| Historical replay | Explore anonymized minute totals from four archives | [Replay traffic samples](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html) |
+| SOC simulation | Generate five types of synthetic events, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
+| Historical replay | Synthetic storefront and optional local-only archives | [Replay simulated traffic](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html) |
 | Custom analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Read a sanitized IPv4 Common or Combined file locally, up to 500 valid requests and 1 MiB |
 
 Public live monitoring measures this browser's own requests to the GitHub Pages demo. It retains up to 100 responses in memory. It has no server log access. File contents stay in the browser. Reports can include identifiers and paths, so review exports before sharing.
@@ -22,11 +22,9 @@ Public live monitoring measures this browser's own requests to the GitHub Pages 
 
 **SOC simulation** runs in memory. Choose normal browsing, a sign-in review, application errors, firewall denials or missing pages. Each new run replaces the exercise and uses generated identifiers. Use **Download synthetic JSON Lines** to try the same data in **Custom analysis**. These exercises generate records without sending requests to other systems.
 
-## [Replay real historical traffic](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html)
+## Replay a synthetic hour
 
-Choose the [Polish shop](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html#shop), [OpenCitations](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html#oc), [Charles University](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html#sis) or [NASA Kennedy](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html#nasa). Press **Replay** to watch historical minute totals accumulate. **Peak errors** jumps to the minute with the most 4xx and 5xx responses. Compare that minute with overall volume before drawing conclusions.
-
-The local dashboard offers the same samples under **Historical replay**. Both versions use UTC status counts from excerpts. No individual historical requests are distributed. This independent portfolio has no institutional endorsement. [Dataset authors, licenses, sampling and modifications](DATA_SOURCES.md).
+Both dashboards use a generated storefront with a burst of errors. Choose **Historical replay** and **Peak errors** to compare the busiest error minute against the overall error share. All timestamps are UTC. Optional historical archives stay on the local machine. The public builder generates its own minute counts and never reads local archive files.
 
 ## Try the synthetic investigation in 60 seconds
 
@@ -110,6 +108,4 @@ The analyzer returns the strongest qualifying window for each rule and entity, k
 .\.venv\Scripts\python.exe build_demo.py
 ```
 
-Node.js enables the optional replay parity test. It compares the browser and Python findings at every replay step and with alternative settings. The builder writes the synthetic investigation to `index.html` and the validated historical counts to `replay.html`. Publish both files alongside `store.html`, `journal.html`, `pen.html` and `cart.html` on `gh-pages`. Keep both sign-in fixtures synthetic and preserve [source credits](DATA_SOURCES.md).
-
-This is a local investigation tool. Database growth, line delivery, rotation handling and retention depend on the deployment. Uploaded files are processed in memory, and an investigation spanning more than the live view limit can have incomplete context.
+Node.js enables the optional replay parity test. It compares the browser and Python findings at every replay step and with alternative settings. Publish only the generated index.html, replay.html, store.html, journal.html, pen.html and cart.html on gh-pages. Never publish local logs, archive files, databases or credentials.

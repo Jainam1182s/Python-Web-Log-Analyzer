@@ -25,14 +25,14 @@ strong{display:block;font-size:clamp(23px,3vw,36px);color:#fff;font-variant-nume
 #reading{padding:12px;background:#0a1929;border-radius:8px;margin:16px 0;color:#ffe0bf}
 footer,.axis{font-size:14px;color:#a8bed1}
 @media(max-width:660px){#metrics{grid-template-columns:1fr 1fr}#seek{flex-basis:100%}#graph{gap:0}section{padding:12px}nav button{flex:1 1 45%;padding:8px}}
+/*SOC*/
 </style>
-<header><small>JAINAM SHAH / SOC LAB</small><a href="./">Synthetic investigation ↗</a></header>
-<h1>Replay historical web traffic</h1>
-<p>Watch request volume and HTTP errors change minute by minute. These are recorded samples from four archives. All times are UTC.</p>
-<nav class="row" aria-label="Historical dataset">
-<button data-key="shop">Polish online shop</button><button data-key="oc">OpenCitations</button>
-<button data-key="sis">Charles University</button><button data-key="nasa">NASA Kennedy</button>
-</nav>
+<!--MAST-->
+<nav class="modes" aria-label="Workspace">
+<a href="./">SOC simulation</a><a href="./#live">Live monitoring</a>
+<a href="replay.html" aria-pressed="true">Historical replay</button><a href="./#custom">Custom analysis</a></nav>
+<h1>Historical replay</h1>
+<p>Synthetic storefront · One hour of simulated HTTP responses · UTC</p>
 <section>
 <div class="row"><small id="stamp"></small><span id="position"></span></div>
 <div id="metrics"><div>Requests<strong id="total"></strong></div><div>4xx responses<strong id="client"></strong></div><div>5xx responses<strong id="server"></strong></div><div>Error share<strong id="rate"></strong></div></div>
@@ -46,12 +46,10 @@ footer,.axis{font-size:14px;color:#a8bed1}
 </section>
 <p>Use <b>Peak errors</b> to inspect the minute with the most 4xx and 5xx responses. Compare its error share with the cumulative rate above. Errors alone cannot establish an attack.</p>
 <footer><div id="credit"></div>
-Samples grouped by UTC minute and HTTP status class. Empty minutes within the excerpt show zero observed requests. No client or request identifiers are included. Independent educational project without institutional endorsement.
-<a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/DATA_SOURCES.md">Credits, licenses and sampling details</a></footer>
+Generated for this exercise. No third-party traffic is included.</footer>
 <script>
 const datasets=/*HISTORY*/;
 const $=id=>document.getElementById(id);
-const keys=[...document.querySelectorAll("nav button")];
 const fmt=n=>n.toLocaleString("en-US");
 const pct=(errors,n)=>n?(100*errors/n).toFixed(1)+"%":"—";
 let active, rows, timer, bars, high;
@@ -73,7 +71,6 @@ function draw(){
 function move(n){$("seek").value=n;stop();draw()}
 function choose(key){
   active=datasets[key];
-  keys.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.key===key)));
   rows=active.rows.map(r=>({total:r.reduce((a,b)=>a+b,0),c:r[3],s:r[4],err:r[3]+r[4]}));
   high=Math.max(...rows.map(r=>r.total));
   $("seek").max=rows.length;
@@ -93,9 +90,6 @@ function choose(key){
   $("graph").replaceChildren(...bars);
   move(rows.length);
 }
-keys.forEach(b=>b.onclick=()=>{choose(b.dataset.key);location.hash=b.dataset.key});
-function route(){choose(keys.find(b=>b.dataset.key===location.hash.slice(1))?.dataset.key||"shop")}
-window.onhashchange=()=>{if(datasets[location.hash.slice(1)]!==active)route()};
 $("seek").oninput=()=>move($("seek").value);
 $("end").onclick=()=>move(rows.length);
 $("jump").onclick=()=>move(1+rows.findIndex(r=>r.err===Math.max(...rows.map(x=>x.err))));
@@ -110,6 +104,6 @@ $("play").onclick=()=>{
   },1000/+$("speed").value);
 };
 $("speed").onchange=()=>{if(timer){stop();$("play").click()}};
-route();
+choose("synthetic");
 </script>
 </html>

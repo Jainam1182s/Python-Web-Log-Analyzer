@@ -1,4 +1,14 @@
-"""Only allow minute offsets and numeric response counts in the public dataset."""
+"""Generated public replay and optional local-only minute counts."""
+
+def synthetic():
+    rows = []
+    for minute in range(60):
+        burst = max(0, 9 - abs(minute - 38))
+        rows.append([0, 48 + minute * 17 % 31 + burst * 6, minute % 7,
+                     minute % 4 + burst * 2, max(0, burst - 4) * 4])
+    return dict(start=29858940, rows=rows, name="Synthetic storefront",
+                credit="Generated offline", license="Synthetic exercise",
+                note="One hour of simulated HTTP responses")
 from pathlib import Path
 import json
 
@@ -38,17 +48,19 @@ def show_replay():
     import pandas as pd
     import streamlit as st
 
-    data = datasets()
-    key = st.sidebar.selectbox("Archive", list(data), format_func=lambda k: data[k]["name"])
+    data = {"synthetic": synthetic()}
+    if Path(__file__).with_name("traffic.json").is_file():
+        data.update(datasets())
+    key = st.selectbox("Archive", list(data), format_func=lambda k: data[k]["name"])
     selected = data[key]
     df = pd.DataFrame(selected["rows"], columns=["1xx", "2xx", "3xx", "4xx", "5xx"])
     df.index = pd.date_range(pd.to_datetime(selected["start"], unit="m", utc=True),
                              periods=len(df), freq="min")
-    st.subheader(selected["name"] + " | Historical replay")
+    st.caption(selected["name"] + " · UTC")
     st.caption(selected["note"] + " · " + selected["credit"] + " · " + selected["license"])
-    st.caption("Aggregated HTTP responses in UTC. Independent educational project. "
-               "[Sources and terms](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/DATA_SOURCES.md)")
-    step = st.sidebar.select_slider("Minutes per update", options=[1, 5, 15], value=5)
+    if key != "synthetic":
+        st.caption("Local demonstration only · Aggregate counts · See local DATA_SOURCES.md for credits and terms.")
+    step = st.select_slider("Minutes per update", options=[1, 5, 15], value=5)
     state = st.session_state
     if state.get("history_key") != key:
         state.history_key, state.minute, state.playing = key, len(df), False
@@ -75,8 +87,13 @@ def show_replay():
         view = df.iloc[:state.minute]
         st.progress(len(view)/len(df), text=f"Through {view.index[-1]:%Y-%m-%d %H:%M} UTC")
         values = [view.sum().sum(), view["4xx"].sum(), view["5xx"].sum()]
-        for col, title, value in zip(st.columns(3), ["Requests", "4xx", "5xx"], values):
+        cols = st.columns(4)
+        for col, title, value in zip(cols, ["Requests", "4xx responses", "5xx responses"], values):
             col.metric(title, f"{value:,}")
-        st.bar_chart(view, stack=True)
+        total, client, server = values
+        cols[3].metric("Error share", f"{100*(client+server)/max(total,1):.1f}%")
+        st.bar_chart(pd.DataFrame({"Other responses": view.iloc[:, :3].sum(axis=1),
+                                   "4xx + 5xx": view["4xx"] + view["5xx"]}),
+                     color=["#ffad71", "#53d5be"], stack=True)
         st.caption("Errors can have benign causes. These totals cannot identify a client or confirm an attack.")
     update()

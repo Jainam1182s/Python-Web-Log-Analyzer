@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
 
-from historical import datasets
+from historical import synthetic
 from shop import PAGES, page
 from scenarios import CASES, generate
 from analyzer import RULES
@@ -29,10 +29,14 @@ if __name__ == "__main__":
     payload = json.dumps(dict(rules=RULES, cases=cases, events=json.loads(sample().to_json(
         orient="records", date_format="iso"))), ensure_ascii=True).replace("<", r"\u003c")
     html = Path("demo.html").read_text(encoding="utf8")
+    mast = Path("mast.html").read_text(encoding="utf8").replace("MODE", "Demonstration")
+    html = html.replace("<!--MAST-->", mast)
+    style = Path("soc.css").read_text(encoding="utf8")
+    html = html.replace("/*SOC*/", style)
     script = Path("preview.js").read_text(encoding="utf8") + "\n" + Path("demo.js").read_text(encoding="utf8")
     Path("index.html").write_text(html.replace("/*ENGINE*/", script).replace("/*DATA*/", payload),
                                   encoding="utf8")
 
     history = Path("history.html").read_text(encoding="utf8")
-    data = json.dumps(datasets(), ensure_ascii=True, separators=(",", ":"))
-    Path("replay.html").write_text(history.replace("/*HISTORY*/", data), encoding="utf8")
+    data = json.dumps({"synthetic": synthetic()}, ensure_ascii=True, separators=(",", ":"))
+    Path("replay.html").write_text(history.replace("<!--MAST-->", mast).replace("/*HISTORY*/", data).replace("/*SOC*/", style), encoding="utf8")

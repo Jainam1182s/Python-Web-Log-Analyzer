@@ -11,10 +11,16 @@ from scenarios import CASES, generate
 from shop import SHOP_DB, shop
 
 ROOT = Path(__file__).resolve().parent
-st.set_page_config(page_title="Security event lab", layout="wide")
-st.title("Security event monitoring")
-mode = st.sidebar.radio("Workspace", ["SOC simulation", "Live monitoring",
-                                      "Historical replay", "Custom analysis"])
+st.set_page_config(page_title="Web Log Analyzer · SOC Lab", layout="wide")
+st.html("<style>" + (ROOT / "soc.css").read_text(encoding="utf8") + "</style>")
+brand = st.empty()
+mode = st.radio("Workspace", ["SOC simulation", "Live monitoring", "Historical replay", "Custom analysis"],
+                horizontal=True, label_visibility="collapsed")
+label = {"Live monitoring": "Operational · SQLite", "Custom analysis": "Operational · In memory"}.get(
+    mode, "Demonstration")
+brand.html((ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label))
+st.title({"SOC simulation": "Investigate security events", "Live monitoring": "Monitor shop requests",
+          "Custom analysis": "Analyze an access log", "Historical replay": "Historical replay"}[mode])
 origin = mode
 if mode == "Historical replay":
     from historical import show_replay
@@ -22,7 +28,7 @@ if mode == "Historical replay":
     st.stop()
 
 if mode == "Live monitoring":
-    source = st.sidebar.radio("Feed", ["Local shop", "SQLite collector"])
+    source = st.radio("Feed", ["Local shop", "SQLite collector"])
     origin = source
     if source == "Local shop":
         st.subheader("Field Notes · local shop")
@@ -37,29 +43,29 @@ if mode == "Live monitoring":
             if st.button("Stop local shop"):
                 shop.stop()
                 st.rerun()
-        st.sidebar.caption("Only local shop requests are stored in data/storefront.sqlite3.")
+        st.caption("Only local shop requests are stored in data/storefront.sqlite3.")
     else:
         st.caption("External events from collector.py · data/triage.sqlite3")
-    st.sidebar.caption(f"Updates every 3 seconds · Latest {LIMIT:,} arrivals")
+    st.caption(f"Updates every 3 seconds · Latest {LIMIT:,} arrivals")
 elif mode == "SOC simulation":
-    case = st.sidebar.selectbox("Exercise", ["Mixed sample", "Access sample", *CASES], key="exercise_choice")
+    case = st.selectbox("Exercise", ["Mixed sample", "Access sample", *CASES], key="exercise_choice")
     origin = "Synthetic / " + case
-    st.caption("Synthetic exercise · These events are generated offline.")
+    st.caption("Replay synthetic events and check the evidence behind each finding. Which record confirms a successful sign-in?")
     if case in CASES:
-        if st.sidebar.button("Generate new run", type="primary") or st.session_state.get("last_case") != case:
+        if st.button("Generate new run", type="primary") or st.session_state.get("last_case") != case:
             st.session_state.exercise = generate(case)
             st.session_state.last_case = case
         st.write(case)
-    else:
-        st.caption("Select an exercise in the sidebar to generate a fresh set of events.")
-else:
-    upload = st.sidebar.file_uploader("Access logs or JSON Lines", type=["log", "txt", "jsonl"],
-                                      accept_multiple_files=True)
-    st.sidebar.caption("In memory only. Use sanitized files. Reports include identifiers and paths.")
 
-minutes = st.sidebar.slider("Rolling window (minutes)", 1, 60, 5)
+else:
+    upload = st.container().file_uploader("Access logs or JSON Lines", type=["log", "txt", "jsonl"],
+                                      accept_multiple_files=True)
+    st.caption("In memory only. Use sanitized files. Reports include identifiers and paths.")
+
+
 limits = {}
-with st.sidebar.expander("Rule thresholds"):
+with st.expander("Rule thresholds"):
+    minutes = st.slider("Rolling window (minutes)", 1, 60, 5)
     st.caption("Session IP changes counts distinct IPs. Success after failures counts preceding failures.")
     for name, _, _, _, default, *_ in RULES:
         limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100, default)
@@ -85,11 +91,28 @@ def load():
             sum(part.attrs["skipped"] for part in parts))
 
 
+def activity(df):
+    minutes = df.timestamp.dt.floor("min")
+    bins = (df.status.between(400, 599).groupby(minutes)
+            .agg(["size", "sum"]).tail(500))
+    peak = bins["size"].max()
+    bars = "".join(
+        f'<i title="{stamp:%Y-%m-%d %H:%M} UTC · {n} events · {errors} HTTP errors" '
+        f'style="height:{100*n/peak}%"><b style="height:{100*errors/n}%"></b></i>'
+        for stamp, n, errors in bins.itertuples(name=None))
+    st.html(f'<div class="scope"><div class="legend"><b>Events by active minute · UTC</b>'
+            f'<span>Orange · HTTP 4xx + 5xx</span></div><div class="pulse">{bars}</div>'
+            f'<div class="legend"><div>{bins.index[0]:%Y-%m-%d %H:%M}</div>'
+            f'<div>Peak {peak} / min</div><div>{bins.index[-1]:%Y-%m-%d %H:%M}</div></div></div>')
+    if minutes.nunique() > 500:
+        st.caption("Chart shows the latest 500 active minutes. Metrics cover all loaded events.")
+
+
 @st.fragment(run_every=3 if mode == "Live monitoring" else None)
 def dashboard():
     df, skipped = load()
     if df is None:
-        st.info("Select one or more log files in the sidebar.")
+        st.info("Select one or more log files above.")
         return
     st.caption(f"{origin}  /  UTC  /  {len(df):,} events  /  " +
                ("Persistent SQLite storage" if mode == "Live monitoring" else f"{skipped:,} lines skipped"))
@@ -103,34 +126,35 @@ def dashboard():
             [df.ip.nunique(), df.status.between(400, 499).sum(), (df.status >= 500).sum(), len(alerts)]):
         col.metric(label, int(value))
 
+    activity(df)
     if mode == "Live monitoring":
         st.caption("Newest observed requests and events (UTC)")
         st.dataframe(df.tail(8).iloc[::-1], hide_index=True, width="stretch")
     if mode == "SOC simulation":
         st.download_button("Download synthetic JSON Lines", df.to_json(
             orient="records", lines=True, date_format="iso"), "simulation.jsonl", "application/x-ndjson")
-    st.subheader("Findings")
-    st.caption("Strongest window per rule and entity. Score counts matches, distinct session IPs or "
-               "failures preceding a successful sign-in. Priority guides review.")
-    if alerts.empty:
-        st.info("No threshold reached.")
-    else:
-        st.dataframe(alerts, hide_index=True, width="stretch")
-        st.download_button("Export findings", alerts.assign(window_minutes=minutes).to_json(
-            orient="records", date_format="iso"), "findings.json", "application/json")
+    left, right = st.columns([1, 2], border=True)
+    with left:
+        st.subheader("Findings")
+        st.caption("Strongest window per rule and entity.")
+        if alerts.empty:
+            st.info("No threshold reached.")
+        else:
+            st.dataframe(alerts, column_order=["rule", "priority", "entity", "events"], hide_index=True, width="stretch")
+            st.download_button("Export findings", alerts.assign(window_minutes=minutes).to_json(
+                orient="records", date_format="iso"), "findings.json", "application/json")
 
-    ip = st.selectbox("Investigate a source IP", ["All"] + sorted(df.ip.unique()), key="ip_choice")
-    view = df if ip == "All" else df[df.ip == ip]
-    investigation, timeline, profile = st.tabs(["Automatic investigation", "Event explorer", "Traffic profile"])
-    with investigation:
-        st.caption("All findings. Explorer filters apply only to the other two tabs.")
+    with right:
+        st.subheader("Automatic investigation")
         if not alerts.empty:
             options = {f"{a.rule} / {a.entity}": a for a in alerts.itertuples()}
             alert = options[st.selectbox("Review finding", list(options))]
             related = context(df, alert, minutes)
             st.write(f"{alert.priority} priority · {alert.events} matching events · "
                      f"{alert.ips} IPs · {alert.sources}")
+            st.markdown("**What to check next**")
             st.info(alert.next_check)
+            st.markdown("**Evidence timeline**")
             st.caption("Context includes the same entity and associated accounts or sessions "
                        "within one window before and after the finding. Related events may be benign.")
             st.dataframe(related, hide_index=True, width="stretch")
@@ -144,6 +168,9 @@ def dashboard():
                                "investigation.json", "application/json")
         else:
             st.caption("Review the Event explorer for requests below the configured thresholds.")
+    ip = st.selectbox("Investigate a source IP", ["All"] + sorted(df.ip.unique()), key="ip_choice")
+    view = df if ip == "All" else df[df.ip == ip]
+    timeline, profile = st.tabs(["Event explorer", "Traffic profile"])
     with timeline:
         for col, field in zip(st.columns(4), ["source", "account", "session_id", "status"]):
             selected = col.multiselect(field, sorted(x for x in view[field].unique() if x))

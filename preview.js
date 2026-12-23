@@ -25,12 +25,12 @@ function readAccess(text) {
 
 function intake(el, original, cases, load) {
   let mode, live=[], generation=0;
-  const exercises={"Mixed sample":original,...cases};
+  const exercises={"Mixed sample":original,"Access sample":original.filter(e=>e.source==="access"),...cases};
   for(const name of Object.keys(exercises)) el("exercise").add(new Option(name,name));
   function exercise() {
     const name=el("exercise").value;
     const rows=exercises[name];
-    if(name==="Mixed sample") return load(rows,"Synthetic · "+name);
+    if(!Object.hasOwn(cases,name)) return load(rows,"Synthetic · "+name);
     const ref=String(Math.floor(Math.random()*1000000)).padStart(6,"0");
     const delta=Date.now()-Date.parse(rows[rows.length-1].timestamp);
     load(rows.map(e=>({...e,account:"demo-"+ref,session_id:"lab-"+ref,
@@ -58,7 +58,7 @@ function intake(el, original, cases, load) {
   }
   for(const id of ["simulation","live","custom"]) el(id+"Btn").onclick=()=>switchTo(id);
   el("exercise").onchange=()=>{
-    el("generate").disabled=el("exercise").value==="Mixed sample";
+    el("generate").disabled=!Object.hasOwn(cases,el("exercise").value);
     exercise();
   };
   el("clear").onclick=()=>{live=[];switchTo("live")};
@@ -91,5 +91,5 @@ function intake(el, original, cases, load) {
       el("message").textContent=parsed.rows.length+" valid requests · "+parsed.skipped+" skipped lines";
     }catch(error){if(version===generation)el("message").textContent=error.message}
   };
-  switchTo("simulation");
+  switchTo(["live","custom"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "simulation");
 }
