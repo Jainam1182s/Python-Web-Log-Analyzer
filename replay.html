@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Historical traffic replay · Jainam Shah</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1100px;padding:30px 4%;color:#eff6fd;background:#09131f;font:16px/1.55 system-ui}
+a,small{color:#61dfc8}small{letter-spacing:1.5px;font-weight:700}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin:32px 0 10px}
+p,footer{color:#b6c8d9;margin:10px 0 20px}
+.row,header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+section{background:#102134;border:1px solid #2c435a;border-radius:16px;margin:18px 0;padding:20px}
+button,select{font:inherit;color:inherit;border:1px solid #43637b;background:#172e45;padding:9px 14px;border-radius:8px;cursor:pointer;max-width:100%}
+button:hover,button[aria-pressed=true]{border-color:#61dfc8;background:#143d46}
+#play{background:#64e3c9;color:#072524;font-weight:bold;min-width:105px}
+input{accent-color:#64e3c9;flex:1;min-width:90px}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0;color:#bdcddd}
+strong{display:block;font-size:clamp(23px,3vw,36px);color:#fff;font-variant-numeric:tabular-nums}
+#graph{display:flex;height:180px;gap:1px;align-items:end;margin-top:18px;background:repeating-linear-gradient(#20344a 0 1px,transparent 1px 25%)}
+#graph i{flex:1;background:#53d5be;min-width:0;display:flex;align-items:end}
+#graph b{background:#ffad71;width:100%}
+#graph i.future{opacity:.13}
+#graph i.selected{outline:1px solid white}
+#reading{padding:12px;background:#0a1929;border-radius:8px;margin:16px 0;color:#ffe0bf}
+footer,.axis{font-size:14px;color:#a8bed1}
+@media(max-width:660px){#metrics{grid-template-columns:1fr 1fr}#seek{flex-basis:100%}#graph{gap:0}section{padding:12px}nav button{flex:1 1 45%;padding:8px}}
+/* Shared dashboard palette and geometry */
+:root{--ink:#ecf4ff;--muted:#a9bdd4;--accent:#60e3cd;--panel:#102135;--line:#29405a;--floor:#081321}
+body,.stApp{background:var(--floor);color:var(--ink);font:15px/1.5 system-ui}
+body:has(>.mast),.stMainBlockContainer{max-width:1220px;margin:auto;padding:32px 4% 64px}
+.stMainBlockContainer{padding-top:74px}
+.mast,.modes,.pulse,.legend{display:flex;align-items:center;gap:10px}
+.mast,.legend{justify-content:space-between;flex-wrap:wrap}
+.mast{padding-bottom:18px;border-bottom:1px solid var(--line);color:var(--ink);font:650 15px system-ui}
+.mast svg{display:inline-block;width:34px;height:34px;vertical-align:middle;margin-right:10px}
+.mast a{color:inherit!important;text-decoration:none!important}
+.mast em{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);background:#0b3036;border:1px solid #215357;border-radius:24px;padding:7px 12px}
+.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:5px;border:1px solid var(--line);background:#0c1b2d;border-radius:14px}
+.modes{margin:16px 0}
+.modes>*,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label{margin:0!important;justify-content:center;text-align:center;text-decoration:none!important;color:var(--muted)!important;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 4px;font:600 14px system-ui}
+[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label>div:first-child{position:absolute;opacity:0}
+[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label:focus-within{outline:2px solid var(--accent)}
+.modes>*:hover,.modes [aria-pressed=true],[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label:has(input:checked){color:var(--accent)!important;background:#153741;border-color:#26615e}
+h1,.stApp h1{font:700 clamp(28px,4vw,38px)/1.2 system-ui;letter-spacing:-1.3px;margin:0;padding:6px 0}
+.metrics,#metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}
+.metrics>div,#metrics>div,[data-testid=stMetric]{padding:15px 19px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);font-size:14px}
+.metrics b,#metrics strong,[data-testid=stMetricValue]{display:block;color:var(--ink);font:650 32px system-ui;font-variant-numeric:tabular-nums}
+.metrics>div:last-child b,[data-testid=stColumn]:last-child [data-testid=stMetricValue]{color:var(--accent)}
+.scope{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:14px}
+.legend{font-size:13px;color:var(--muted)}
+.legend b{color:var(--ink);font-size:15px}
+.legend span{color:#ffb574}
+.pulse{height:90px;gap:2px;align-items:end;margin:14px 0 4px;background:repeating-linear-gradient(#233850 0 1px,transparent 1px 33%)}
+.pulse i{flex:1;background:#50cfba;border-radius:3px 3px 0 0;min-width:0;display:flex;align-items:end}
+.pulse i b{background:#ffad71;width:100%}
+@media(max-width:720px){.metrics,#metrics,.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{grid-template-columns:1fr 1fr;gap:6px}.metrics>div,#metrics>div{padding:12px}.mast{font-size:13px}}
+
+</style>
+<div class="mast"><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer" target="_blank" rel="noopener"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#60e3cd" rx="10"/><path d="M5 19h7l4-10 5 18 4-8h6" fill="none" stroke="#081321" stroke-width="3" stroke-linejoin="round"/></svg>Web Log Analyzer &nbsp; / &nbsp; SOC Lab</a><em>Demonstration</em></div>
+
+<nav class="modes" aria-label="Workspace">
+<a href="./">SOC simulation</a><a href="./#live">Live monitoring</a>
+<a href="replay.html" aria-pressed="true">Historical replay</button><a href="./#custom">Custom analysis</a></nav>
+<h1>Historical replay</h1>
+<p>Synthetic storefront · One hour of simulated HTTP responses · UTC</p>
+<section>
+<div class="row"><small id="stamp"></small><span id="position"></span></div>
+<div id="metrics"><div>Requests<strong id="total"></strong></div><div>4xx responses<strong id="client"></strong></div><div>5xx responses<strong id="server"></strong></div><div>Error share<strong id="rate"></strong></div></div>
+<div class="row"><span>Requests per minute</span><span style="color:#ffad71">Orange · 4xx + 5xx</span></div>
+<div id="graph" aria-hidden="true"></div>
+<div class="row axis"><span id="first"></span><span id="peak"></span><span id="last"></span></div>
+<div id="reading"></div>
+<div class="row"><button id="play">Replay</button><input id="seek" type="range" min="1" aria-label="Replay minute">
+<select id="speed" aria-label="Playback speed"><option value="1">1 min/sec</option><option selected value="5">5 min/sec</option><option value="15">15 min/sec</option></select>
+<button id="jump">Peak errors</button><button id="end">Full sample</button></div>
+</section>
+<p>Use <b>Peak errors</b> to inspect the minute with the most 4xx and 5xx responses. Compare its error share with the cumulative rate above. Errors alone cannot establish an attack.</p>
+<footer><div id="credit"></div>
+Generated for this exercise. No third-party traffic is included.</footer>
+<script>
+const datasets={"synthetic":{"start":29858940,"rows":[[0,48,0,0,0],[0,65,1,1,0],[0,51,2,2,0],[0,68,3,3,0],[0,54,4,0,0],[0,71,5,1,0],[0,57,6,2,0],[0,74,0,3,0],[0,60,1,0,0],[0,77,2,1,0],[0,63,3,2,0],[0,49,4,3,0],[0,66,5,0,0],[0,52,6,1,0],[0,69,0,2,0],[0,55,1,3,0],[0,72,2,0,0],[0,58,3,1,0],[0,75,4,2,0],[0,61,5,3,0],[0,78,6,0,0],[0,64,0,1,0],[0,50,1,2,0],[0,67,2,3,0],[0,53,3,0,0],[0,70,4,1,0],[0,56,5,2,0],[0,73,6,3,0],[0,59,0,0,0],[0,76,1,1,0],[0,68,2,4,0],[0,60,3,7,0],[0,83,4,6,0],[0,75,5,9,0],[0,98,6,12,4],[0,90,0,15,8],[0,113,1,14,12],[0,105,2,17,16],[0,128,3,20,20],[0,108,4,19,16],[0,119,5,14,12],[0,99,6,13,8],[0,79,0,12,4],[0,90,1,11,0],[0,70,2,6,0],[0,81,3,5,0],[0,61,4,4,0],[0,72,5,3,0],[0,58,6,0,0],[0,75,0,1,0],[0,61,1,2,0],[0,78,2,3,0],[0,64,3,0,0],[0,50,4,1,0],[0,67,5,2,0],[0,53,6,3,0],[0,70,0,0,0],[0,56,1,1,0],[0,73,2,2,0],[0,59,3,3,0]],"name":"Synthetic storefront","credit":"Generated offline","license":"Synthetic exercise","note":"One hour of simulated HTTP responses"}};
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString("en-US");
+const pct=(errors,n)=>n?(100*errors/n).toFixed(1)+"%":"—";
+let active, rows, timer, bars, high;
+function time(i){return new Date((active.start+i)*60000).toISOString().slice(0,16).replace("T"," ")}
+function stop(){clearInterval(timer);timer=null;$("play").textContent=+$("seek").value===rows.length?"Replay":"Play"}
+function draw(){
+  const n=+$("seek").value, point=rows[n-1];
+  let total=0,c=0,s=0;
+  rows.slice(0,n).forEach(r=>{total+=r.total;c+=r.c;s+=r.s});
+  $("total").textContent=fmt(total);
+  $("client").textContent=fmt(c);
+  $("server").textContent=fmt(s);
+  $("rate").textContent=pct(c+s,total);
+  $("stamp").textContent=time(n-1)+" UTC";
+  $("position").textContent="Minute "+n+" of "+rows.length;
+  $("reading").textContent=time(n-1).slice(11)+" · "+fmt(point.total)+" requests this minute · "+fmt(point.c)+" client errors · "+fmt(point.s)+" server errors · "+pct(point.err,point.total)+" error share";
+  bars.forEach((bar,i)=>bar.className=i>=n?"future":i===n-1?"selected":"");
+}
+function move(n){$("seek").value=n;stop();draw()}
+function choose(key){
+  active=datasets[key];
+  rows=active.rows.map(r=>({total:r.reduce((a,b)=>a+b,0),c:r[3],s:r[4],err:r[3]+r[4]}));
+  high=Math.max(...rows.map(r=>r.total));
+  $("seek").max=rows.length;
+  $("first").textContent=time(0).slice(11);
+  $("last").textContent=time(rows.length-1).slice(11);
+  $("peak").textContent="Peak volume · "+fmt(high)+"/min";
+  $("credit").textContent=active.credit+" · "+active.license+" · "+active.note;
+  bars=rows.map((r,i)=>{
+    const bar=document.createElement("i"), part=document.createElement("b");
+    bar.style.height=(100*r.total/high)+"%";
+    part.style.height=(100*r.err/(r.total||1))+"%";
+    bar.title=time(i)+" UTC · "+r.total+" requests · "+r.err+" errors";
+    bar.onclick=()=>move(i+1);
+    bar.append(part);
+    return bar;
+  });
+  $("graph").replaceChildren(...bars);
+  move(rows.length);
+}
+$("seek").oninput=()=>move($("seek").value);
+$("end").onclick=()=>move(rows.length);
+$("jump").onclick=()=>move(1+rows.findIndex(r=>r.err===Math.max(...rows.map(x=>x.err))));
+$("play").onclick=()=>{
+  if(timer)return stop();
+  if(+$("seek").value===rows.length)move(1);
+  $("play").textContent="Pause";
+  timer=setInterval(()=>{
+    $("seek").value=+$("seek").value+1;
+    draw();
+    if(+$("seek").value===rows.length)stop();
+  },1000/+$("speed").value);
+};
+$("speed").onchange=()=>{if(timer){stop();$("play").click()}};
+choose("synthetic");
+</script>
+</html>

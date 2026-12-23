@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Log triage lab · Jainam Shah</title>
+<title>Web Log Analyzer · SOC Lab</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;max-width:1210px;padding:28px 4%;color:#ebf4fc;background:#09131f;font:15px/1.5 system-ui}
@@ -30,23 +30,50 @@ table{width:100%;border-collapse:collapse;text-align:left;font:13px/1.5 ui-monos
 td,th{padding:10px 8px;border-bottom:1px solid #253c51}
 th{color:#a4bdd5;background:#102134;position:sticky;top:0}
 .hit{color:#ffca90;background:#1d2c3a}
-#chart{display:flex;height:42px;align-items:flex-end;gap:3px;margin:16px 0}
-#chart i{flex:1;background:#29415a;border-radius:3px}
-#chart .seen{background:#50cfba}
-#chart .error{background:#efaf71}
 @media(max-width:780px){.grid{grid-template-columns:1fr}#list{max-height:230px;overflow:auto}body{padding:18px 3%}article,section,details{padding:13px}#cursor{flex-basis:100%}}
 nav{margin-top:24px}select{max-width:100%}#message{color:#61dfc8;margin-top:10px}
 button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px)}
+/* Shared dashboard palette and geometry */
+:root{--ink:#ecf4ff;--muted:#a9bdd4;--accent:#60e3cd;--panel:#102135;--line:#29405a;--floor:#081321}
+body,.stApp{background:var(--floor);color:var(--ink);font:15px/1.5 system-ui}
+body:has(>.mast),.stMainBlockContainer{max-width:1220px;margin:auto;padding:32px 4% 64px}
+.stMainBlockContainer{padding-top:74px}
+.mast,.modes,.pulse,.legend{display:flex;align-items:center;gap:10px}
+.mast,.legend{justify-content:space-between;flex-wrap:wrap}
+.mast{padding-bottom:18px;border-bottom:1px solid var(--line);color:var(--ink);font:650 15px system-ui}
+.mast svg{display:inline-block;width:34px;height:34px;vertical-align:middle;margin-right:10px}
+.mast a{color:inherit!important;text-decoration:none!important}
+.mast em{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);background:#0b3036;border:1px solid #215357;border-radius:24px;padding:7px 12px}
+.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:5px;border:1px solid var(--line);background:#0c1b2d;border-radius:14px}
+.modes{margin:16px 0}
+.modes>*,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label{margin:0!important;justify-content:center;text-align:center;text-decoration:none!important;color:var(--muted)!important;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 4px;font:600 14px system-ui}
+[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label>div:first-child{position:absolute;opacity:0}
+[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label:focus-within{outline:2px solid var(--accent)}
+.modes>*:hover,.modes [aria-pressed=true],[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label:has(input:checked){color:var(--accent)!important;background:#153741;border-color:#26615e}
+h1,.stApp h1{font:700 clamp(28px,4vw,38px)/1.2 system-ui;letter-spacing:-1.3px;margin:0;padding:6px 0}
+.metrics,#metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}
+.metrics>div,#metrics>div,[data-testid=stMetric]{padding:15px 19px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);font-size:14px}
+.metrics b,#metrics strong,[data-testid=stMetricValue]{display:block;color:var(--ink);font:650 32px system-ui;font-variant-numeric:tabular-nums}
+.metrics>div:last-child b,[data-testid=stColumn]:last-child [data-testid=stMetricValue]{color:var(--accent)}
+.scope{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:14px}
+.legend{font-size:13px;color:var(--muted)}
+.legend b{color:var(--ink);font-size:15px}
+.legend span{color:#ffb574}
+.pulse{height:90px;gap:2px;align-items:end;margin:14px 0 4px;background:repeating-linear-gradient(#233850 0 1px,transparent 1px 33%)}
+.pulse i{flex:1;background:#50cfba;border-radius:3px 3px 0 0;min-width:0;display:flex;align-items:end}
+.pulse i b{background:#ffad71;width:100%}
+@media(max-width:720px){.metrics,#metrics,.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{grid-template-columns:1fr 1fr;gap:6px}.metrics>div,#metrics>div{padding:12px}.mast{font-size:13px}}
+
 </style>
-<header><small>JAINAM SHAH &nbsp; / &nbsp; SOC LAB</small>
-<a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer">Python source ↗</a></header>
-<nav class="row" aria-label="Lab mode">
+<div class="mast"><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer" target="_blank" rel="noopener"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#60e3cd" rx="10"/><path d="M5 19h7l4-10 5 18 4-8h6" fill="none" stroke="#081321" stroke-width="3" stroke-linejoin="round"/></svg>Web Log Analyzer &nbsp; / &nbsp; SOC Lab</a><em>Demonstration</em></div>
+
+<nav class="modes" aria-label="Workspace">
 <button id="simulationBtn">SOC simulation</button><button id="liveBtn">Live monitoring</button>
-<a href="replay.html">Historical replay ↗</a><button id="customBtn">Custom analysis</button></nav>
+<a href="replay.html">Historical replay</a><button id="customBtn">Custom analysis</button></nav>
 <h1 id="headline">Investigate security events</h1>
 <div id="simulation">
+<label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate new run</button>
 <p>Replay synthetic events and check the evidence behind each finding. Which record confirms a successful sign-in?</p>
-<label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate &amp; play</button>
 </div>
 <div id="live" hidden>
 <p>Choose a page and send a real GET to this site's training shop. This tab measures its own responses only. For server-side logs, run the Python shop locally.</p>
@@ -56,23 +83,25 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <div id="custom" hidden><p>Choose a sanitized IPv4 Common or Combined log. Up to 500 requests and 1 MiB. The file stays in this tab. Exports can include IPs, account names and paths. Use Python for JSON Lines, IPv6 or larger files.</p>
 <input type="file" id="file" aria-label="Access log" accept=".log,.txt"> <button id="forget">Clear file</button></div>
 <div role="status" id="message"></div>
+<div class="metrics"><div>Source IPs<b id="sources"></b></div><div>HTTP client errors<b id="clients"></b></div><div>HTTP server errors<b id="servers"></b></div><div>Findings<b id="count"></b></div></div>
 <section>
 <div class="row"><strong id="stats"></strong><span id="origin" class="label">UTC</span></div>
-<div id="chart" aria-hidden="true"></div>
+<div class="legend"><b>Events by active minute · UTC</b><span>Orange · HTTP 4xx + 5xx</span></div>
+<div id="chart" class="pulse"></div><div class="legend" id="axis"></div>
 <div class="row"><button id="play">Replay</button><input type="range" min="1" id="cursor" aria-label="Events visible">
-<button id="reset">Reset</button><button id="download">Export report</button></div>
+<button id="reset">Reset</button></div>
 </section>
-<details><summary>Detection settings · <span id="window"></span></summary>
+<details><summary>Rule thresholds · <span id="window"></span></summary>
 <div id="settings"></div>
 <p>Thresholds count matching events, except for distinct IPs per session and failures before an authentication success. Adjust a value to recalculate findings.</p></details>
 <div class="grid">
-<article><h2>Findings</h2><div id="list"></div></article>
-<article id="case"><small id="badge"></small><h2 id="title"></h2><p id="summary"></p>
+<article><h2>Findings</h2><p>Strongest window per rule and entity.</p><button id="exportFindings">Export findings</button><div id="list"></div></article>
+<article id="case"><h2>Automatic investigation</h2><label>Review finding <select id="review"></select></label><p><small id="badge"></small></p><h2 id="title"></h2><p id="summary"></p>
 <h2>What to check next</h2><p id="advice"></p>
-<div class="row"><strong>Evidence timeline</strong><label><input id="all" type="checkbox"> All events</label></div>
+<div class="row"><strong>Evidence timeline</strong><button id="exportContext">Export context</button><label><input id="all" type="checkbox"> All events</label></div>
 <p>Highlighted rows triggered this finding. Other rows provide context.</p>
 <div class="scroll"><table><thead><tr><th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
-</article></div>
+<button id="download">Download investigation report</button></article></div>
 <p>An alert is a prompt for review. Check the source and surrounding events before escalating.</p>
 <script>
 // Browser-only intake. Never send file contents to a server.
@@ -102,12 +131,12 @@ function readAccess(text) {
 
 function intake(el, original, cases, load) {
   let mode, live=[], generation=0;
-  const exercises={"Mixed sample":original,...cases};
+  const exercises={"Mixed sample":original,"Access sample":original.filter(e=>e.source==="access"),...cases};
   for(const name of Object.keys(exercises)) el("exercise").add(new Option(name,name));
   function exercise() {
     const name=el("exercise").value;
     const rows=exercises[name];
-    if(name==="Mixed sample") return load(rows,"Synthetic · "+name);
+    if(!Object.hasOwn(cases,name)) return load(rows,"Synthetic · "+name);
     const ref=String(Math.floor(Math.random()*1000000)).padStart(6,"0");
     const delta=Date.now()-Date.parse(rows[rows.length-1].timestamp);
     load(rows.map(e=>({...e,account:"demo-"+ref,session_id:"lab-"+ref,
@@ -135,7 +164,7 @@ function intake(el, original, cases, load) {
   }
   for(const id of ["simulation","live","custom"]) el(id+"Btn").onclick=()=>switchTo(id);
   el("exercise").onchange=()=>{
-    el("generate").disabled=el("exercise").value==="Mixed sample";
+    el("generate").disabled=!Object.hasOwn(cases,el("exercise").value);
     exercise();
   };
   el("clear").onclick=()=>{live=[];switchTo("live")};
@@ -168,7 +197,7 @@ function intake(el, original, cases, load) {
       el("message").textContent=parsed.rows.length+" valid requests · "+parsed.skipped+" skipped lines";
     }catch(error){if(version===generation)el("message").textContent=error.message}
   };
-  switchTo("simulation");
+  switchTo(["live","custom"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "simulation");
 }
 
 // Small-fixture implementation. Python parity is checked by test_upgrade.py.
@@ -217,6 +246,7 @@ function start({events, rules, cases}) {
   const cursor = el("cursor");
   cursor.max = cursor.value = events.length;
   cursor.value = events.length;
+  let report;
   let timer, selected, findings, origin, visible, minutes = 5, limits = {};
   function control(label, value, min, max, update) {
     const wrap = node("label",label);
@@ -231,7 +261,7 @@ function start({events, rules, cases}) {
     wrap.append(input);
     el("settings").append(wrap);
   }
-  control("Window (minutes)",5,1,60,n=>minutes=n);
+  control("Rolling window (minutes)",5,1,60,n=>minutes=n);
   for (const [name,,,,value] of rules)
     control(name,value,name==="Session IP changes"?2:1,100,n=>limits[name]=n);
 
@@ -240,16 +270,35 @@ function start({events, rules, cases}) {
     findings = analyze(visible,rules,minutes,limits);
     el("window").textContent = minutes+" min window";
     el("stats").textContent = visible.length+" / "+events.length+" events · "+findings.length+" findings";
-    el("chart").replaceChildren(...events.map((e,i)=>{
-      const bar = node("i","");
-      const error = e.status>=400 || ["deny","failure","error"].includes(e.action);
-      bar.style.height = error ? "100%" : "48%";
-      if (i<visible.length) bar.className = error?"error":"seen";
-      bar.title = clock(e.timestamp)+" "+e.source+" "+(e.status||e.action);
+    const counts = [new Set(visible.filter(e=>e.ip!=="This browser").map(e=>e.ip)).size,
+      visible.filter(e=>e.status>=400&&e.status<500).length,
+      visible.filter(e=>e.status>=500).length,findings.length];
+    if(visible[0]?.ip==="This browser") counts[0]="—";
+    ["sources","clients","servers","count"].forEach((key,i)=>el(key).textContent=counts[i]);
+    const bins=new Map();
+    for(const e of visible){
+      const key=clock(e.timestamp).slice(0,16);
+      if(!bins.has(key)) bins.set(key,[0,0]);
+      const bucket=bins.get(key);
+      bucket[0]++;
+      if(e.status>=400) bucket[1]++;
+    }
+    const peak=Math.max(1,...Array.from(bins.values(),v=>v[0]));
+    el("chart").replaceChildren(...Array.from(bins,([time,[n,errors]])=>{
+      const bar=node("i",""), part=node("b","");
+      bar.style.height=100*n/peak+"%";
+      part.style.height=100*errors/n+"%";
+      bar.title=time+" UTC · "+n+" events · "+errors+" HTTP errors";
+      bar.append(part);
       return bar;
     }));
+    const times=[...bins.keys()];
+    el("axis").replaceChildren(...(times.length?[times[0],"Peak "+peak+" / min",times.at(-1)]:[]).map(t=>node("div",t)));
     const id = a => a.rule+"|"+a.entity;
     const chosen = findings.find(a=>id(a)===selected) || findings[0];
+    el("review").replaceChildren(...findings.map(a=>new Option(a.rule+" / "+a.entity,id(a),false,a===chosen)));
+    el("review").disabled=!chosen;
+    el("review").onchange=()=>{selected=el("review").value;render()};
     el("list").replaceChildren(...findings.map(a=>{
       const btn = node("button",a.rule);
       const priority = node("b",a.priority);
@@ -268,14 +317,25 @@ function start({events, rules, cases}) {
       " · "+new Set(chosen.hits.map(x=>x.ip)).size+" source IP(s)" : "Waiting for a matching window.";
     el("advice").textContent = chosen ? chosen.advice : "Move the slider or adjust the detection settings.";
     let rows = visible;
-    if (chosen && !el("all").checked) {
+    if (chosen) {
       const nearby = visible.filter(e=>Date.parse(e.timestamp)>=Date.parse(chosen.start)-minutes*60000 &&
         Date.parse(e.timestamp)<=Date.parse(chosen.end)+minutes*60000);
       const direct = nearby.filter(e=>e[chosen.group]===chosen.entity);
       rows = nearby.filter(e=>direct.includes(e) || direct.some(d=>
         (d.account && e.account===d.account) || (d.session_id && e.session_id===d.session_id)));
     }
-    el("rows").replaceChildren(...rows.map(e=>{
+    const clean = a => {
+      const {hits,advice,...fields}=a;
+      return {...fields,next_check:advice,ips:new Set(hits.map(e=>e.ip)).size,
+        paths:new Set(hits.map(e=>e.url).filter(Boolean)).size,
+        sources:[...new Set(hits.map(e=>e.source))].sort().join(", ")};
+    };
+    report={source:origin,window_minutes:minutes,
+      thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),
+      finding:chosen?clean(chosen):null,context:rows};
+    el("download").disabled=el("exportContext").disabled=el("exportFindings").disabled=!chosen;
+    el("exportFindings").onclick=()=>save("findings",findings.map(a=>({...clean(a),window_minutes:minutes})));
+    el("rows").replaceChildren(...(el("all").checked?visible:rows).map(e=>{
       const row = node("tr","");
       if (chosen?.hits.includes(e)) row.className = "hit";
       for (const v of [clock(e.timestamp),e.source,e.status||e.action,e.ip,e.account,e.session_id,e.url])
@@ -309,11 +369,12 @@ function start({events, rules, cases}) {
   };
   cursor.oninput = () => {stop(); render();};
   el("all").onchange = render;
-  el("download").onclick = () => {
-    const link = node("a","");
-    link.href=URL.createObjectURL(new Blob([JSON.stringify({origin,minutes,thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),findings,events:visible},null,2)],
-      {type:"application/json"}));
-    link.download="triage-report.json";
+  el("download").onclick=()=>save("investigation",report);
+  el("exportContext").onclick=()=>save("context",report.context);
+  function save(name,data) {
+    const link=node("a","");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+    link.download=name+".json";
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
