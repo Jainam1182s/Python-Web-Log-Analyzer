@@ -35,18 +35,32 @@ th{color:#a4bdd5;background:#102134;position:sticky;top:0}
 #chart .seen{background:#50cfba}
 #chart .error{background:#efaf71}
 @media(max-width:780px){.grid{grid-template-columns:1fr}#list{max-height:230px;overflow:auto}body{padding:18px 3%}article,section,details{padding:13px}#cursor{flex-basis:100%}}
+nav{margin-top:24px}select{max-width:100%}#message{color:#61dfc8;margin-top:10px}
+button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px)}
 </style>
 <header><small>JAINAM SHAH &nbsp; / &nbsp; SOC LAB</small>
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer">Python source ↗</a></header>
-<section class="row"><strong>Explore real traffic from four archives</strong>
-<a href="replay.html">Open historical replay →</a></section>
-<h1>Investigate a sign-in</h1>
-<p>Replay synthetic access, authentication, firewall and application events. Which evidence confirms a successful sign-in? Select a finding to trace it across sources.</p>
+<nav class="row" aria-label="Lab mode">
+<button id="simulationBtn">SOC simulation</button><button id="liveBtn">Live monitoring</button>
+<a href="replay.html">Historical replay ↗</a><button id="customBtn">Custom analysis</button></nav>
+<h1 id="headline">Investigate security events</h1>
+<div id="simulation">
+<p>Replay synthetic events and check the evidence behind each finding. Which record confirms a successful sign-in?</p>
+<label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate &amp; play</button>
+</div>
+<div id="live" hidden>
+<p>Choose a page and send a real GET to this site's training shop. This tab measures its own responses only. For server-side logs, run the Python shop locally.</p>
+<label>Page <select id="product"><option value="store.html">Shop home</option><option value="pen.html">Pen</option><option value="journal.html">Journal</option><option value="cart.html">Cart</option></select></label>
+<button id="visit">Send request</button> <button id="clear">Clear history</button>
+</div>
+<div id="custom" hidden><p>Choose a sanitized IPv4 Common or Combined log. Up to 500 requests and 1 MiB. The file stays in this tab. Exports can include IPs, account names and paths. Use Python for JSON Lines, IPv6 or larger files.</p>
+<input type="file" id="file" aria-label="Access log" accept=".log,.txt"> <button id="forget">Clear file</button></div>
+<div role="status" id="message"></div>
 <section>
-<div class="row"><strong id="stats"></strong><span class="label">10 OCT 2026 · UTC</span></div>
+<div class="row"><strong id="stats"></strong><span id="origin" class="label">UTC</span></div>
 <div id="chart" aria-hidden="true"></div>
 <div class="row"><button id="play">Replay</button><input type="range" min="1" id="cursor" aria-label="Events visible">
-<button id="reset">Reset</button><button id="download">Export JSON</button></div>
+<button id="reset">Reset</button><button id="download">Export report</button></div>
 </section>
 <details><summary>Detection settings · <span id="window"></span></summary>
 <div id="settings"></div>
@@ -57,9 +71,9 @@ th{color:#a4bdd5;background:#102134;position:sticky;top:0}
 <h2>What to check next</h2><p id="advice"></p>
 <div class="row"><strong>Evidence timeline</strong><label><input id="all" type="checkbox"> All events</label></div>
 <p>Highlighted rows triggered this finding. Other rows provide context.</p>
-<div class="scroll"><table><thead><tr><th>UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
 </article></div>
-<p>Simulation only. Events stay in your browser. Use the local Python dashboard for your own sanitized logs.</p>
+<p>An alert is a prompt for review. Check the source and surrounding events before escalating.</p>
 <script>
 /*ENGINE*/
 start(/*DATA*/);

@@ -33,9 +33,8 @@ class TriageTests(unittest.TestCase):
     def test_dashboard(self):
         app = AppTest.from_file("app.py").run(timeout=30)
         self.assertFalse(app.exception)
-        app.radio[0].set_value("Access sample").run()
+        app.selectbox(key="exercise_choice").set_value("Access sample").run()
         self.assertEqual(list(app.dataframe[0].value.events), [5, 8])
-        app.selectbox[0].select("192.0.2.42").run()
+        app.selectbox(key="ip_choice").select("192.0.2.42").run()
         self.assertFalse(app.exception)
         self.assertEqual(list(app.dataframe[2].value.status), [401] * 5 + [200])
-
