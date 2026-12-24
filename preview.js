@@ -1,15 +1,18 @@
 // Browser-only intake. Never send file contents to a server.
 function readAccess(text) {
+  const lines=text.split(/\r?\n/);
+  if(lines.at(-1)==="")lines.pop();
+  if(text.includes("\0") || lines.length>5000)throw Error("Demo limit is 5,000 plain text lines. Run the local project for larger logs.");
   const result = [];
   let skipped = 0;
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of lines) {
     if (!line.trim()) continue;
     if(line.length>8192 || line.includes("\0")){skipped++;continue;}
     if(line.trimStart().startsWith("{")){
       let row;
       try{row=jsonEvent(line)}catch{}
       if(row)result.push(row);else skipped++;
-      if(result.length>2000)throw Error("Limit the file to 2,000 events.");
+      if(result.length>1000)throw Error("Limit the file to 1,000 events.");
       continue;
     }
     const match = line.length <= 8192 && line.trim().match(
@@ -26,7 +29,7 @@ function readAccess(text) {
     }
     result.push({ip,account:user==="-"?"":user,session_id:"",source:"access",action:"request",
       method,protocol,size:size==="-"?0:Number(size),url:target.split(/[?#]/)[0],status:+code,timestamp:new Date(stamp).toISOString()});
-    if (result.length>2000) throw Error("Choose a sample with at most 2,000 valid events.");
+    if (result.length>1000) throw Error("Choose a sample with at most 1,000 valid events.");
   }
   return {rows:result.sort((a,b)=>a.timestamp.localeCompare(b.timestamp)),skipped};
 }
@@ -56,8 +59,9 @@ function intake(el, original, cases, load) {
       el(id).hidden=id!==mode;
       el(id+"Btn").setAttribute("aria-pressed",String(id===mode));
     }
-    el("headline").textContent={simulation:"Investigate security events",live:"Monitor shop requests",custom:"Analyze an access log"}[mode];
+    el("headline").textContent={simulation:"Investigate security events",live:"Monitor shop requests",custom:"Analyze a sample log"}[mode];
     el("file").value="";
+    el("analyzeFile").disabled=true;
     el("message").textContent="";
     el("visit").disabled=false;
     if(mode==="simulation") exercise();
@@ -88,14 +92,19 @@ function intake(el, original, cases, load) {
       if(version===generation)el("message").textContent="Request failed. Check your connection and try again.";
     } finally {if(version===generation)el("visit").disabled=false;}
   };
-  el("file").onchange=async()=>{
+  el("file").onchange=()=>{
+    generation++;
+    load([],"Local file");
+    el("message").textContent="";
+    el("analyzeFile").disabled=!el("file").files.length;
+  };
+  el("analyzeFile").onclick=async()=>{
     const file=el("file").files[0], version=++generation;
     load([],"Local file");
     if(!file)return;
     try {
-      if(!/\.(log|txt|jsonl)$/i.test(file.name)||file.size>2*1024*1024)throw Error("Choose a .log, .txt or .jsonl file up to 2 MiB.");
+      if(!/\.(log|txt|jsonl)$/i.test(file.name)||file.size>1024*1024)throw Error("Choose a .log, .txt or .jsonl file up to 1 MiB.");
       const raw=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-      if(raw.includes("\0")||raw.split("\n",10002).length>10001)throw Error("Choose plain text with at most 10,000 lines.");
       const parsed=readAccess(raw);
       if(version!==generation)return;
       load(el("mask").checked?aliases(parsed.rows):parsed.rows,el("mask").checked?"Masked file":"Unmasked file");

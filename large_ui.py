@@ -22,48 +22,159 @@ def page(label, total, size, key):
     return (number-1)*size
 
 
-def workspace(minutes, limits, dedup, varied, statuses):
-    st.caption("Local disk only · Use closed, authorized UTF-8 files. Each scan saves a new SQLite "
-               "database in data/runs. Detection settings apply to the next scan.")
-    inbox = large.INBOX
-    inbox.mkdir(parents=True, exist_ok=True)
-    files = sorted(p.name for p in inbox.iterdir() if p.suffix.lower() in {".log",".jsonl",".txt"}
+EXERCISES = {f"Batch investigation · {n:,} records": n for n in (100000, 1000000)}
+EXERCISES["Saved batch exercises"] = -1
+UPLOAD_LIMIT = 128 * 1024**2
+
+
+def intake():
+    """One selection and one action. Keep very large files out of Streamlit uploads."""
+    uploads = st.container().file_uploader("Select log files", type=["log", "txt", "jsonl"],
+                               accept_multiple_files=True, key="logs")
+    st.caption("Authorized UTF-8 files only · Up to 10 uploads, 128 MiB combined. "
+               "For larger files, place a closed file in data/inbox and refresh.")
+    if uploads:
+        if len(uploads) > 10 or sum(len(f.getbuffer()) for f in uploads) > UPLOAD_LIMIT:
+            st.error("Select up to 10 files totaling 128 MiB or use data/inbox.")
+            st.stop()
+        return uploads, None
+    large.INBOX.mkdir(parents=True, exist_ok=True)
+    names = sorted(p.name for p in large.INBOX.iterdir() if p.suffix.lower() in {".log",".jsonl",".txt"}
                    and p.is_file() and not p.is_symlink())
-    demo = "Synthetic exercise · 100,000 records"
-    source = st.selectbox("Place a file in data/inbox or use the exercise", [demo, *files])
-    start, refresh = st.columns(2)
-    refresh.button("Refresh files and runs")
-    if start.button("Analyze entire file", type="primary"):
-        bar = st.progress(0., "Preparing input")
-        options = dict(progress=lambda n, msg: bar.progress(n, text=msg), minutes=minutes,
-                       thresholds=limits, dedup=dedup, varied=varied)
-        try:
-            if source == demo:
-                with tempfile.TemporaryDirectory() as folder:
-                    path = Path(folder)/"exercise.jsonl"
-                    large.synthetic(path, 100000)
-                    target, _ = large.analyze(path, demo=True, **options)
-            else:
-                path = inbox / source
-                if path.resolve().parent != inbox.resolve() or not path.is_file() or path.is_symlink():
+    st.button("Refresh files and runs")
+    if names:
+        name = st.selectbox("Files in data/inbox", names, index=None, placeholder="Select a local file")
+        if name:
+            return [], large.INBOX / name
+    return [], None
+
+
+def classify(uploads):
+    """Use a stable selection ID so previous results cannot appear under a new upload."""
+    size = sum(len(f.getbuffer()) for f in uploads)
+    disk = size > 2 * 1024**2
+    count = 0
+    digest = hashlib.sha256()
+    for f in uploads:
+        buf = f.getbuffer()
+        digest.update(len(buf).to_bytes(8, "big"))
+        digest.update(buf)
+        if not disk:
+            raw = bytes(buf)
+            count += raw.count(b"\n") + int(bool(raw) and not raw.endswith(b"\n"))
+            disk = count > 10000 or any(len(line)>8192 for line in raw.split(b"\n"))
+    return disk, digest.hexdigest()
+
+
+def combine(uploads, dest):
+    with dest.open("xb") as stream:
+        for f in uploads:
+            block = f.getbuffer()
+            stream.write(block)
+            if block and block[-1] != 10:
+                stream.write(b"\n")
+
+
+def scan(options, uploads, inbox_file, count):
+    bar = st.progress(0., "Preparing input")
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"input.log"
+            if count:
+                large.synthetic(path, count)
+            elif inbox_file:
+                path = inbox_file
+                if path.resolve().parent != large.INBOX.resolve() or not path.is_file() or path.is_symlink():
                     raise ValueError("Invalid input")
-                target, _ = large.analyze(path, **options)
-            st.session_state.run_id = target.stem
-        except (OSError, sqlite3.Error, ValueError):
-            bar.empty()
-            st.error("Scan failed. Check free space, read permissions and whether the input changed.")
-    runs = {p.stem:p for p in large.completed(large.RUNS)}
+            else:
+                combine(uploads, path)
+            target, _ = large.analyze(path, demo=bool(count), progress=lambda n,msg: bar.progress(n,text=msg),
+                                      **options)
+        return target.stem
+    except (OSError, sqlite3.Error, ValueError):
+        bar.empty()
+        st.error("Scan failed. Check free space, permissions and whether the input changed.")
+        st.stop()
+
+
+def history(statuses, count=0, selected=None):
+    runs = {}
+    for path in large.completed(large.RUNS):
+        if selected and path.stem != selected:
+            continue
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as db:
+                summary = json.loads(db.execute("SELECT detail FROM summary").fetchone()[0])
+        except (sqlite3.Error, OSError, ValueError, TypeError):
+            continue
+        if bool(summary.get("synthetic")) != bool(count) or (count > 0 and summary["valid"] != count):
+            continue
+        runs[path.stem] = path
     if not runs:
-        st.info("Run the exercise to investigate a sign-in across two batches.")
+        if selected:
+            st.warning("This scan is unavailable. Run the analysis again.")
+        elif count == -1:
+            st.info("Generate a batch exercise first. Custom sizes generated from the CLI also appear here.")
+        elif count:
+            st.info("Generate an exercise to investigate a sign-in across two batches.")
+        else:
+            st.caption("Saved file scans appear here. Find generated exercises in SOC Simulation.")
         return
-    run = st.selectbox("Saved scan · UTC · newest first", list(runs), key="run_id")
-    masked = st.checkbox("Mask identifiers in tables and reports", True)
+    key = f"history-{count}"
+    if selected:
+        st.session_state[key] = selected
+    run = st.selectbox("Saved scan · UTC · newest first", list(runs), key=key)
+    masked = st.checkbox("Mask identifiers in tables and reports", True, key=f"mask-{count}")
     try:
         uri = runs[run].resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             review(db, run, masked, statuses)
     except (sqlite3.Error, OSError):
         st.error("This scan is unavailable. Refresh the run list.")
+
+
+def workspace(options, statuses, uploads=(), inbox_file=None, count=0):
+    if count == -1:
+        st.button("Refresh saved exercises")
+        history(statuses, count=count)
+        st.stop()
+    if count:
+        st.caption(f"Generate {count:,} valid events plus two rejected lines. "
+                   "Each run saves a local scan. Settings apply to the next run.")
+        if st.button("Generate and analyze", type="primary"):
+            st.session_state[f"history-{count}"] = scan(options, (), None, count)
+        history(statuses, count=count)
+        st.stop()
+    if not uploads and not inbox_file:
+        st.session_state.pop("last_input", None)
+        history(statuses)
+        st.stop()
+    if inbox_file:
+        try:
+            meta = inbox_file.stat()
+            disk, identity = True, (inbox_file.name, meta.st_size, meta.st_mtime_ns)
+        except OSError:
+            st.error("File no longer available. Refresh the list.")
+            st.stop()
+    else:
+        disk, identity = classify(uploads)
+    if disk:
+        st.caption("This scan saves normalized records in data/runs. Settings apply to the next scan. "
+                   "Clear the selection to browse previous scans.")
+        if len(uploads)>1:
+            st.caption("Evidence line numbers follow the combined upload order.")
+    else:
+        st.caption("In-memory analysis · Clear the files to browse saved scans.")
+    if st.button("Start analysis", type="primary"):
+        st.session_state.pop("last_input", None)
+        st.session_state.last_input = (identity, scan(options, uploads, inbox_file, 0) if disk else None)
+    prior, saved = st.session_state.get("last_input", (None, None))
+    if prior != identity:
+        st.stop()
+    if disk:
+        history(statuses, selected=saved)
+        st.stop()
+    return identity
 
 
 def review(db, run, masked, statuses):

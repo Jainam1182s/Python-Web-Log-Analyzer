@@ -38,21 +38,14 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 </style>
 <!--MAST-->
 <nav class="modes" aria-label="Workspace">
-<button id="simulationBtn">SOC simulation</button><button id="liveBtn">Live monitoring</button>
-<button id="customBtn">Custom analysis</button></nav>
+<button id="simulationBtn">SOC Simulation</button><button id="liveBtn">Live monitoring</button>
+<button id="customBtn">Log Analysis</button></nav>
 <h1 id="headline">Investigate security events</h1>
 <div id="simulation">
 <label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate new run</button>
-<p>Select a finding, check the matching events and export your review. For a million-record example, open Custom analysis → Large files.</p>
-</div>
-<div id="live" hidden>
-<p>Choose a page and send a real GET to this site's training shop. This tab measures its own responses only. For server-side logs, run the Python shop locally.</p>
-<label>Page <select id="product"><option value="store.html">Shop home</option><option value="pen.html">Pen</option><option value="journal.html">Journal</option><option value="cart.html">Cart</option></select></label>
-<button id="visit">Send request</button> <button id="clear">Clear history</button>
-</div>
-<div id="custom" hidden><p>Browser only · IPv4 Common, Combined or JSON Lines · 2 MiB, 2,000 events. Use authorized, sanitized data. Changing masking clears the current file and cases.</p>
-<details><summary>Large files · preview the local workflow</summary>
-<p>The Python dashboard reads files from disk in batches, orders events by time and checks all 16 rules across batches. Open a saved run to inspect matching lines or export a report.</p>
+<p>Select a finding, check the matching events and export your review.</p>
+<details><summary>Batch investigation · 100,000 or 1,000,000 events locally</summary>
+<p>In the local dashboard, select a batch exercise in SOC Simulation. Python reads the generated file in batches, orders events by time and checks all 16 rules across batches. Open a saved run to inspect matching lines or export a report.</p>
 <div class="row"><b>Batch 1 · lines 4,999–5,000</b><span>2 failed sign-ins</span></div>
 <div class="row"><b>Batch 2 · lines 5,001–5,002</b><span>1 failure, then a successful sign-in</span></div>
 <p>One account, three failures followed by success. Select the next step to see the result.</p>
@@ -60,7 +53,15 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <p>1,000,000 valid records · 1 duplicate excluded · 2 additional lines rejected. The account triggered <strong>Account failures</strong> and <strong>Success after failures</strong>. Verify the sign-in with the account owner.</p>
 <p>These are counts from a local test. No large file is loaded here.</p></details>
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#large-files" target="_blank" rel="noopener noreferrer">Run the exercise locally ↗</a></details>
-<label><input type="checkbox" id="mask" checked> Mask IPs, accounts, sessions and paths</label><br><input type="file" id="file" aria-label="Access log" accept=".log,.txt,.jsonl"> <button id="forget">Clear file</button></div>
+</div>
+<div id="live" hidden>
+<p>Choose a page and send a real GET to this site's training shop. This tab measures its own responses only. For server-side logs, run the Python shop locally.</p>
+<label>Page <select id="product"><option value="store.html">Shop home</option><option value="pen.html">Pen</option><option value="journal.html">Journal</option><option value="cart.html">Cart</option></select></label>
+<button id="visit">Send request</button> <button id="clear">Clear history</button>
+</div>
+<div id="custom" hidden><p><strong>Demo limits</strong> · One file · 1 MiB · 5,000 lines · 1,000 valid events</p>
+<p>Use a sanitized IPv4 Common, Combined or JSON Lines sample. Processing stays in this tab. Changing masking clears the file and cases. <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#large-files" target="_blank" rel="noopener noreferrer">Analyze larger files locally ↗</a></p>
+<label><input type="checkbox" id="mask" checked> Mask IPs, accounts, sessions and paths</label><br><input type="file" id="file" aria-label="Access log" accept=".log,.txt,.jsonl"> <button id="analyzeFile" disabled>Start analysis</button> <button id="forget">Clear file</button></div>
 <div role="status" id="message"></div>
 <div class="metrics"><div>Source IPs<b id="sources"></b></div><div>HTTP client errors<b id="clients"></b></div><div>HTTP server errors<b id="servers"></b></div><div>Findings<b id="count"></b></div></div>
 <section>

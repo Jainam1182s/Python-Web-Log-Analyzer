@@ -3,6 +3,7 @@ import sqlite3
 import unittest
 from contextlib import closing
 from pathlib import Path
+from io import BytesIO
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -69,10 +70,41 @@ class LargeTests(unittest.TestCase):
         self.path.write_bytes(Path("sample.jsonl").read_bytes())
         with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder):
             app = AppTest.from_file("app.py", default_timeout=30).run()
-            app.radio(key="workspace").set_value("Custom analysis").run()
-            app.radio(key="input_mode").set_value("Large files").run()
+            app.radio(key="workspace").set_value("Log Analysis").run()
             app.selectbox[0].set_value(self.path.name).run()
-            next(b for b in app.button if b.label=="Analyze entire file").click().run()
+            next(b for b in app.button if b.label=="Start analysis").click().run()
             self.assertFalse(app.exception)
             self.assertEqual([m.value for m in app.metric],["14","0","0","6"])
             self.assertNotIn("192.0.2.",app.dataframe[-1].value.to_json())
+
+    def test_auto_routing(self):
+        from large_ui import classify
+        self.assertFalse(classify([BytesIO(b"x\n"*10000)])[0])
+        self.assertTrue(classify([BytesIO(b"x\n"*10001)])[0])
+        self.assertTrue(classify([BytesIO(b"x"*8193)])[0])
+        self.assertTrue(classify([BytesIO(b"x"*2097153)])[0])
+        sample = Path("sample.jsonl").read_bytes().rstrip()
+        uploads = [BytesIO(sample), BytesIO(sample+b"\n"+b"x"*65537)]
+        with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder), \
+             patch("streamlit.delta_generator.DeltaGenerator.file_uploader",return_value=uploads):
+            app = AppTest.from_file("app.py",default_timeout=30).run()
+            app.radio(key="workspace").set_value("Log Analysis").run()
+            self.assertFalse(app.metric)
+            next(b for b in app.button if b.label=="Start analysis").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual([m.value for m in app.metric],["14","14","1","6"])
+            self.assertEqual(len(large.completed(self.folder)),1)
+            app.run()
+            self.assertEqual(len(large.completed(self.folder)),1)
+
+    def test_simulation_history(self):
+        with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder):
+            large.synthetic(self.path,10000)
+            large.analyze(self.path,demo=True)
+            app = AppTest.from_file("app.py",default_timeout=30).run()
+            app.selectbox(key="exercise_choice").set_value("Saved batch exercises").run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.metric[0].value,"9,999")
+            app.radio(key="workspace").set_value("Log Analysis").run()
+            self.assertFalse(app.metric)
+            self.assertFalse(app.exception)

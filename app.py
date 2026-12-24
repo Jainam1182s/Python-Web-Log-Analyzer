@@ -10,6 +10,7 @@ import streamlit as st
 
 from analyzer import RULES, context, detect, prepare_events
 from collector import LIMIT, recent
+from large_ui import EXERCISES, intake, workspace
 from parser import parse_log_file
 from scenarios import CASES, generate
 from shop import SHOP_DB, shop
@@ -21,17 +22,18 @@ identity, appearance = st.columns([3, 1.45], vertical_alignment="center")
 brand = identity.empty()
 theme = appearance.radio("Theme", ["Dark", "Light", "System"], horizontal=True, index=2,
                                      key="theme", label_visibility="collapsed") or "System"
-mode = st.radio("Workspace", ["SOC simulation", "Live monitoring", "Custom analysis"],
+mode = st.radio("Workspace", ["SOC Simulation", "Live monitoring", "Log Analysis"],
                 horizontal=True, key="workspace", label_visibility="collapsed")
-label = {"Live monitoring": "Operational · SQLite", "Custom analysis": "Operational · Local"}.get(
+label = {"Live monitoring": "Operational · SQLite", "Log Analysis": "Operational · Local"}.get(
     mode, "Demonstration")
 mast = (ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label)
 brand.html(mast.replace('class="mast"', f'class="mast soc-{theme.lower()}"'))
-st.title({"SOC simulation": "Investigate security events", "Live monitoring": "Monitor shop requests",
-          "Custom analysis": "Analyze local logs"}[mode])
+st.title({"SOC Simulation": "Investigate security events", "Live monitoring": "Monitor shop requests",
+          "Log Analysis": "Analyze local logs"}[mode])
 origin = mode
 masked = False
 dataset = ""
+exercise_size = 0
 statuses = ["Unreviewed", "Open", "Investigating", "Escalated", "Resolved", "False positive"]
 if mode == "Live monitoring":
     source = st.radio("Feed", ["Local shop", "SQLite collector"], key="feed")
@@ -56,8 +58,9 @@ if mode == "Live monitoring":
     else:
         st.caption("External events from collector.py · data/triage.sqlite3")
     st.caption(f"Updates every 3 seconds · Latest {LIMIT:,} arrivals")
-elif mode == "SOC simulation":
-    case = st.selectbox("Exercise", ["Mixed sample", "Access sample", *CASES], key="exercise_choice")
+elif mode == "SOC Simulation":
+    case = st.selectbox("Exercise", ["Mixed sample", "Access sample", *CASES, *EXERCISES], key="exercise_choice")
+    exercise_size = EXERCISES.get(case, 0)
     origin = "Synthetic / " + case
     st.caption("Select a finding, check the matching events and export your review.")
     if case in CASES:
@@ -67,29 +70,7 @@ elif mode == "SOC simulation":
         st.write(case)
 
 else:
-    large_mode = st.radio("Input", ["Quick upload", "Large files"], horizontal=True,
-                          key="input_mode") == "Large files"
-    if not large_mode:
-        upload = st.container().file_uploader("Access logs or JSON Lines", type=["log", "txt", "jsonl"],
-                                          accept_multiple_files=True)
-        st.caption("Streamlit sends files to the Python server. For browser-only processing use the static demo. "
-                   "Use sanitized data only. Limit 2 MiB total, 10,000 lines and 8,192 bytes per line.")
-        masked = st.checkbox("Mask IPs, accounts, sessions and paths before display and export", value=True)
-        if upload:
-            if len(upload) > 10 or sum(len(f.getbuffer()) for f in upload) > 2*1024*1024:
-                st.error("Select up to 10 files, at most 2 MiB combined.")
-                st.stop()
-            count = 0
-            digest = hashlib.sha256()
-            for f in upload:
-                raw = f.getvalue()
-                digest.update(len(raw).to_bytes(8, "big"))
-                digest.update(raw)
-                count += raw.count(b"\n") + int(not raw.endswith(b"\n"))
-                if count > 10000 or b"\x00" in raw or any(len(line)>8192 for line in raw.split(b"\n")):
-                    st.error("Use plain text within the line limits.")
-                    st.stop()
-            dataset = digest.hexdigest()
+    upload, inbox_file = intake()
 
 
 limits = {}
@@ -104,18 +85,18 @@ with st.expander("Detection settings · 16 rules"):
         limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100, default)
 
 
-if mode == "Custom analysis" and large_mode:
-    from large_ui import workspace
-    workspace(minutes, limits, dedup, varied, statuses)
-    st.stop()
+settings = dict(minutes=minutes, thresholds=limits, dedup=dedup, varied=varied)
+if exercise_size:
+    workspace(settings, statuses, count=exercise_size)
+if mode == "Log Analysis":
+    dataset = workspace(settings, statuses, upload, inbox_file)
+    masked = st.checkbox("Mask identifiers in tables and reports", True)
 
 
 def load():
     if mode == "Live monitoring":
         return (recent(SHOP_DB) if source == "Local shop" else recent()), 0
-    if mode == "Custom analysis":
-        if not upload:
-            return None, 0
+    if mode == "Log Analysis":
         streams = upload
         for stream in streams:
             stream.seek(0)
@@ -150,9 +131,6 @@ def activity(df):
 @st.fragment(run_every=3 if mode == "Live monitoring" else None)
 def dashboard():
     df, skipped = load()
-    if df is None:
-        st.info("Select one or more log files above.")
-        return
     as_of = pd.Timestamp.now(tz="UTC")
     if mode == "Live monitoring" and not df.empty:
         newest = df.timestamp.max()
@@ -189,7 +167,7 @@ def dashboard():
     if mode == "Live monitoring":
         st.caption("Newest observed requests and events (UTC)")
         st.dataframe(df.tail(8).iloc[::-1], hide_index=True, width="stretch")
-    if mode == "SOC simulation":
+    if mode == "SOC Simulation":
         st.download_button("Download synthetic JSON Lines", df.to_json(
             orient="records", lines=True, date_format="iso"), "simulation.jsonl", "application/x-ndjson")
     top = int(alerts.risk.max()) if not alerts.empty else 0

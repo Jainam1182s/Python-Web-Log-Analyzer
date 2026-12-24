@@ -4,19 +4,19 @@
 
 Collect web and authentication events, group related activity in a rolling window, and investigate what triggered each finding. The local app uses Python, Pandas and SQLite. The public lab processes files in the browser.
 
-**One-minute walkthrough** — Open SOC simulation, choose Mixed sample and inspect **Success after failures**. Three failed sign-ins followed by a success span two IPs. The account links them. Look for **Match** rows in the timeline, check nearby **Context**, then save a decision and download the report. A successful sign-in warrants verification with the account owner.
+**One-minute walkthrough** — Open SOC Simulation, choose Mixed sample and inspect **Success after failures**. Three failed sign-ins followed by a success span two IPs. The account links them. Look for **Match** rows in the timeline, check nearby **Context**, then save a decision and download the report. A successful sign-in warrants verification with the account owner.
 
 **How it works** — `events.py` normalizes input, `collector.py` stores live records, `analyzer.py` detects patterns and `app.py` presents findings. The static demo uses the same rule definitions and a JavaScript implementation tested against Python.
 
-**[Large files](#large-files)** — Open Custom analysis → Large files locally to scan a complete file, inspect a saved finding and export evidence. The public demo includes a compact walkthrough under Custom analysis.
+**[Log Analysis](#large-files)** — Drop your files and choose **Start analysis**. The dashboard selects the processing method automatically. To practice, open **SOC Simulation** and choose a batch exercise. The public demo includes a short walkthrough without the large dataset.
 
 **Live review** — Choose the last 5, 15 or 60 minutes in the Python dashboard to exclude stale activity. The rule window controls how close together events must be. The event time range controls which events are analyzed. All loaded events includes older samples.
 
 | Mode | Python dashboard | Public browser lab |
 | --- | --- | --- |
 | Live monitoring | Start a local shop and watch its GET requests arrive in SQLite, or follow the existing collector | Send a real GET to one of four shop pages and see the HTTP response for this tab |
-| SOC simulation | Generate seven types of synthetic events, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
-| Custom analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Process IPv4 Common, Combined or JSON Lines locally in the browser. Up to 2 MiB and 2,000 valid events |
+| SOC Simulation | Run seven small scenarios or two batch sizes, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
+| Log Analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Process IPv4 Common, Combined or JSON Lines locally in the browser. One file up to 1 MiB, 5,000 lines and 1,000 valid events |
 
 Public live monitoring measures this browser's own requests to the GitHub Pages demo. It retains up to 100 responses in memory. It has no server log access. File contents stay in the browser. Reports can include identifiers and paths, so review exports before sharing.
 
@@ -27,7 +27,7 @@ Public live monitoring measures this browser's own requests to the GitHub Pages 
 3. Review the finding and download its JSON investigation report with the threshold, recommended checks and nearby evidence. These requests demonstrate how ordinary broken links can trigger a finding.
 4. Choose **Stop local shop** when finished. The shop binds to a random loopback port and accepts no credentials or orders. It stores normalized GET records in `data/storefront.sqlite3`, drops query strings and records unrecognized paths as `/unknown`. The shop runs until stopped or the Python process exits. Other local tabs share its state.
 
-**SOC simulation** runs in memory. Choose normal browsing, a sign-in review, application errors, firewall denials, cross-account review or missing pages. Each new run replaces the exercise and uses generated identifiers. Use **Download synthetic JSON Lines** to try the same data in **Custom analysis**. These exercises generate records without sending requests to other systems.
+Small **SOC Simulation** exercises run in memory. Choose normal browsing, a sign-in review, application errors, firewall denials, cross-account review or missing pages. Each new run replaces the exercise and uses generated identifiers. Use **Download synthetic JSON Lines** to try the same data in **Log Analysis**. These exercises generate records without sending requests to other systems.
 
 ## Investigate the sign-in
 
@@ -49,12 +49,19 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-Under **SOC simulation**, **Mixed sample** opens the full case and **Access sample** isolates the original 20 HTTP requests.
+Under **SOC Simulation**, **Mixed sample** opens the full case and **Access sample** isolates the original 20 HTTP requests.
 
 ## Large files
 
-1. Start the local dashboard. Open **Custom analysis → Large files**. Choose the built-in 100,000-record exercise or place a closed UTF-8 Common, Combined or JSON Lines file in `data/inbox/` (`.log`, `.txt`, `.jsonl`) and refresh the list.
-2. Choose detection settings, then **Analyze entire file**. Watch line count, speed and rule progress. A completed run stays available under **Saved scan**. Changing settings requires a new scan.
+**Your files** — In **Log Analysis**, upload up to ten authorized UTF-8 Common, Combined or JSON Lines files (`.log`, `.txt`, `.jsonl`, 128 MiB total). Choose **Start analysis**. Streamlit buffers uploads. To avoid buffering or process a larger file, place a closed snapshot in `data/inbox/` and refresh with no uploads selected.
+
+- Uploads up to 2 MiB, 10,000 lines and 8,192 bytes per line use in-memory analysis. Clear uploads when done.
+- Larger uploads and inbox files create local SQLite scans. For multiple uploads, line numbers follow the combined file order. Clear the selection to access previous file scans. Re-run to apply new settings.
+
+**Synthetic exercises**
+
+1. Open **SOC Simulation** and select **Batch investigation** for 100,000 or 1,000,000 records.
+2. Choose **Generate and analyze**. Watch the progress and inspect the new saved scan. To revisit an earlier run, choose **Saved batch exercises**, including custom sizes from the CLI.
 3. Choose **Success after failures** in the exercise. Lines 4,999–5,000 are in one batch and lines 5,001–5,002 are in the next. Three failures and a success link to the same account. Verify the success independently before escalating.
 4. Review matching source lines, add a decision and export before switching findings. JSON includes the current evidence page (up to 100 matches). PDF previews up to eight. The explorer can jump to a source line, including excluded copies. Rejected records have line numbers and reasons only.
 
@@ -67,7 +74,7 @@ python large.py "C:\logs\access.log"
 
 **How it scales** — [large.py](large.py) reads one line at a time, commits up to 5,000 lines per batch (earlier at 8 MiB of serialized values) and indexes SQLite by source, time and investigation fields. After ingestion, each rule reads matching events ordered by entity, UTC time and original line. The same rolling-window function powers both Python analysis paths. Boundaries between batches do not reset detection. Separate saved scans are independent.
 
-**Event identity** — In large-file mode, use an optional JSON `event_id` of up to 128 letters (ASCII), digits, dots, underscores, colons or hyphens. Duplicate checks include that ID and all normalized fields. Different IDs preserve otherwise identical attempts. The same ID with changed fields is retained. Without IDs, identical normalized events can collapse even when genuine. Disable deduplication to count every valid line.
+**Event identity** — In saved scans, use an optional JSON `event_id` of up to 128 letters (ASCII), digits, dots, underscores, colons or hyphens. Duplicate checks include that ID and all normalized fields. Different IDs preserve otherwise identical attempts. The same ID with changed fields is retained. Without IDs, identical normalized events can collapse even when genuine. Disable deduplication to count every valid line.
 
 **Limits** — The disk workflow bypasses upload limits. It requires space for the input, database, indexes and temporary sorting. Memory grows with the busiest single entity's active rule window. Lines over 65,536 bytes are drained and flagged. Compressed archives and arbitrary binary logs are unsupported. Use a stable snapshot. Live monitoring separately shows the latest 10,000 arrivals.
 

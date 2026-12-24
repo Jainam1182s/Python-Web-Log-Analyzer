@@ -1,5 +1,5 @@
 [server]
-maxUploadSize = 2
+maxUploadSize = 128
 address = "127.0.0.1"
 port = 8501
 

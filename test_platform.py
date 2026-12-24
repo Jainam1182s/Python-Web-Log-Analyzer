@@ -62,7 +62,8 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(app.metric[-1].value, "2")
         with patch("streamlit.delta_generator.DeltaGenerator.file_uploader",
                    return_value=[BytesIO(Path(f).read_bytes()) for f in ["sample.log", "sample.jsonl"]]):
-            app.radio(key="workspace").set_value("Custom analysis").run()
+            app.radio(key="workspace").set_value("Log Analysis").run()
+            next(b for b in app.button if b.label=="Start analysis").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.metric[-1].value, "8")
 
