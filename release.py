@@ -1,13 +1,12 @@
 """Test and package an allowlisted public site. Run from the project root."""
 import argparse
-import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 
-PAGES = ("index.html", "replay.html", "store.html", "journal.html", "pen.html", "cart.html")
+PAGES = ("index.html", "store.html", "journal.html", "pen.html", "cart.html")
 FIXTURES = {
     "sample.log": "b703c04e11cae9b00756bc47a91d74719f151ae3",
     "sample.jsonl": "af933f94cd0b273bebf4f3d42b7ad79b7d207f73",
@@ -15,19 +14,14 @@ FIXTURES = {
 
 
 def check_site(folder):
-    from historical import synthetic
     files = {f.name for f in folder.iterdir()}
     if files != set(PAGES):
         raise ValueError("Unexpected public files")
     for name in PAGES:
         page = (folder / name).read_text("utf8")
         if any(s in page.lower() for s in ("nasa", "opencitations", "charles university", "polish online",
-                                          "traffic.json", "/*history*/", "/*engine*/", "/*data*/")):
+                                          "traffic.json", "replay.html", "historical replay", "/*engine*/", "/*data*/")):
             raise ValueError(f"Unexpected archive reference or incomplete build in {name}")
-    replay = (folder / "replay.html").read_text("utf8")
-    data = json.JSONDecoder().raw_decode(replay.split("const datasets=", 1)[1])[0]
-    if data != {"synthetic": synthetic()}:
-        raise ValueError("Expected only generated traffic")
     index = (folder / "index.html").read_text("utf8")
     if 'id="pdf"' not in index or "function jsonEvent" not in index:
         raise ValueError("Missing investigation tools")

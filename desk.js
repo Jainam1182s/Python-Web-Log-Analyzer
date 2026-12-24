@@ -40,15 +40,15 @@ function aliases(rows){
 // Single-page, selectable-text PDF. Only hex-encoded text enters the content stream.
 function casePDF(report){
   const f=report.finding,c=report.incident;
-  const lines=[report.source+"  /  UTC  /  "+report.window_minutes+" min window",
+  const lines=["Analysis snapshot: "+(report.generated_utc||"UTC"),report.source+"  /  UTC  /  "+report.window_minutes+" min window",
     f.rule+"   |   "+f.priority+"   |   Risk "+f.risk+"/100",
     "Entity: "+f.entity,"ATT&CK hypothesis: "+(f.technique||"Unmapped"),
     f.start+" to "+f.end,
     "Score "+f.score+" / threshold "+f.threshold+"   |   "+f.events+" matching events",
     "Status: "+c.status+"   |   Owner: "+(c.owner||"Unassigned"),
     "Notes: "+(c.notes||"None"),"Next check: "+f.next_check,
-    "Evidence (first 8 of "+report.context.length+" related records)",
-    ...report.context.slice(0,8).map(e=>[e.timestamp,e.source,e.status||e.action,e.ip].join("  ")),
+    "Evidence (matches first, up to 8 of "+report.context.length+" related records)",
+    ...report.context.slice().sort((a,b)=>Number(b.evidence==="Match")-Number(a.evidence==="Match")).slice(0,8).map(e=>[e.evidence,e.timestamp,e.source,e.status||e.action,e.ip].join("  ")),
     "Review the JSON for full evidence. A finding alone does not confirm compromise."];
   const text=(s,x,y,size)=>"BT /F1 "+size+" Tf "+x+" "+y+" Td <"+
     Array.from(s.replace(/[^\x20-\x7e]/g,"?"),ch=>ch.charCodeAt(0).toString(16)).join("")+"> Tj ET\n";

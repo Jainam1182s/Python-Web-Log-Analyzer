@@ -39,11 +39,11 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <!--MAST-->
 <nav class="modes" aria-label="Workspace">
 <button id="simulationBtn">SOC simulation</button><button id="liveBtn">Live monitoring</button>
-<a href="replay.html">Historical replay</a><button id="customBtn">Custom analysis</button></nav>
+<button id="customBtn">Custom analysis</button></nav>
 <h1 id="headline">Investigate security events</h1>
 <div id="simulation">
 <label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate new run</button>
-<p>Replay synthetic events and check the evidence behind each finding. Which record confirms a successful sign-in?</p>
+<p>Select a finding, check the matching events and export your review.</p>
 </div>
 <div id="live" hidden>
 <p>Choose a page and send a real GET to this site's training shop. This tab measures its own responses only. For server-side logs, run the Python shop locally.</p>
@@ -58,7 +58,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <div class="row"><strong id="stats"></strong><span id="origin" class="label">UTC</span></div>
 <div class="legend"><b>Events by active minute · UTC</b><span>Orange · HTTP 4xx + 5xx</span></div>
 <div id="chart" class="pulse"></div><div class="legend" id="axis"></div>
-<div class="row"><button id="play">Replay</button><input type="range" min="1" id="cursor" aria-label="Events visible">
+<div class="row"><button id="play">Run again</button><input type="range" min="1" id="cursor" aria-label="Events visible">
 <button id="reset">Reset</button></div>
 </section>
 <details><summary>16 rules · Thresholds · <span id="window"></span></summary>
@@ -77,7 +77,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <h2>What to check next</h2><p id="advice"></p>
 <div class="row"><strong>Evidence timeline</strong><button id="exportContext">Export context</button><label><input id="all" type="checkbox"> All events</label></div>
 <p>Highlighted rows triggered this finding. Other rows provide context.</p>
-<div class="scroll"><table><thead><tr><th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Evidence<th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
 <fieldset id="incident"><legend>Incident review</legend>
 <label>Status <select id="state"><option>Unreviewed</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></label>
 <label>Owner <input id="owner" maxlength="48" placeholder="Analyst alias"></label>

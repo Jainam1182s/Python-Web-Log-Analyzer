@@ -2,34 +2,35 @@
 
 **[Open the interactive SOC lab](https://jainam1182s.github.io/Python-Web-Log-Analyzer/)** · [Rules](analyzer.py) · [Collector](collector.py) · [Test cases](test_upgrade.py)
 
-Investigate HTTP errors, follow a sign-in across IP addresses and replay an hour of synthetic storefront traffic. The Streamlit application uses Python, Pandas and SQLite. The public lab runs in the browser.
+Collect web and authentication events, group related activity in a rolling window, and investigate what triggered each finding. The local app uses Python, Pandas and SQLite. The public lab processes files in the browser.
+
+**One-minute walkthrough** — Open SOC simulation, choose Mixed sample and inspect **Success after failures**. Three failed sign-ins followed by a success span two IPs. The account links them. Look for **Match** rows in the timeline, check nearby **Context**, then save a decision and download the report. A successful sign-in warrants verification with the account owner.
+
+**How it works** — `events.py` normalizes input, `collector.py` stores live records, `analyzer.py` detects patterns and `app.py` presents findings. The static demo uses the same rule definitions and a JavaScript implementation tested against Python.
+
+**Live review** — Choose the last 5, 15 or 60 minutes in the Python dashboard to exclude stale activity. The rule window controls how close together events must be. The event time range controls which events are analyzed. All loaded events includes older samples.
 
 | Mode | Python dashboard | Public browser lab |
 | --- | --- | --- |
 | Live monitoring | Start a local shop and watch its GET requests arrive in SQLite, or follow the existing collector | Send a real GET to one of four shop pages and see the HTTP response for this tab |
 | SOC simulation | Generate six types of synthetic events, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
-| Historical replay | Synthetic storefront and optional local-only archives | [Replay simulated traffic](https://jainam1182s.github.io/Python-Web-Log-Analyzer/replay.html) |
 | Custom analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Process IPv4 Common, Combined or JSON Lines locally in the browser. Up to 2 MiB and 2,000 valid events |
 
 Public live monitoring measures this browser's own requests to the GitHub Pages demo. It retains up to 100 responses in memory. It has no server log access. File contents stay in the browser. Reports can include identifiers and paths, so review exports before sharing.
 
-### Make your own logs
+## Make your own logs
 
 1. Launch the Python dashboard below. Select **Live monitoring → Local shop → Start local shop** and open **Visit the shop**.
 2. Click **Journal**, **Pen** and **Cart**. Open **Retired item** for a real 404. The dashboard polls every three seconds. For a short exercise, lower **Missing paths** to 2 and open the retired item twice within five minutes.
 3. Review the finding and download its JSON investigation report with the threshold, recommended checks and nearby evidence. These requests demonstrate how ordinary broken links can trigger a finding.
 4. Choose **Stop local shop** when finished. The shop binds to a random loopback port and accepts no credentials or orders. It stores normalized GET records in `data/storefront.sqlite3`, drops query strings and records unrecognized paths as `/unknown`. The shop runs until stopped or the Python process exits. Other local tabs share its state.
 
-**SOC simulation** runs in memory. Choose normal browsing, a sign-in review, application errors, firewall denials or missing pages. Each new run replaces the exercise and uses generated identifiers. Use **Download synthetic JSON Lines** to try the same data in **Custom analysis**. These exercises generate records without sending requests to other systems.
+**SOC simulation** runs in memory. Choose normal browsing, a sign-in review, application errors, firewall denials, cross-account review or missing pages. Each new run replaces the exercise and uses generated identifiers. Use **Download synthetic JSON Lines** to try the same data in **Custom analysis**. These exercises generate records without sending requests to other systems.
 
-## Replay a synthetic hour
-
-Both dashboards use a generated storefront with a burst of errors. Choose **Historical replay** and **Peak errors** to compare the busiest error minute against the overall error share. All timestamps are UTC. Optional historical archives stay on the local machine. The public builder generates its own minute counts and never reads local archive files.
-
-## Try the synthetic investigation in 60 seconds
+## Investigate the sign-in
 
 1. Open the lab and select **Success after failures**. The highlighted events show three failures for `user-17` and an authentication success at 09:01:30 UTC. Verify who signed in using MFA and device records before concluding that the account was compromised.
-2. Set the detection window to one minute. The first failure now falls outside the window and the finding disappears. Reset and replay to see when each rule first fires.
+2. Set the detection window to one minute. The first failure now falls outside the window and the finding disappears. Reset and select **Run again** to see when each rule first fires.
 3. Select **Repeated denials**. Five HTTP 401s are followed by a 200. An HTTP response alone cannot establish the login outcome, and a shared IP cannot establish identity.
 
 The default mixed exercise contains 34 synthetic records and eight findings. The public site has no connection to your SQLite database.
@@ -119,17 +120,8 @@ Read [privacy and handling](PRIVACY.md) and [security boundaries](SECURITY.md) b
 
 The analyzer returns the strongest qualifying window for each rule and entity, keeping the earliest tie. Unknown identifiers never form a shared group. Automatic investigation ranks findings, gathers nearby activity for the entity and its associated accounts or sessions, and recommends a verification step. Context extends one configured window on either side. Shared addresses, reused identifiers and normal network changes can create misleading links. An analyst makes the final decision.
 
-## Verify or rebuild
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest -v
-.\.venv\Scripts\python.exe build_demo.py
-```
-
-Node.js enables the optional replay parity test. It compares the browser and Python findings at every replay step and with alternative settings. Publish only the generated index.html, replay.html, store.html, journal.html, pen.html and cart.html on gh-pages. Never publish local logs, archive files, databases or credentials.
-
 ## Test and deploy
 
-Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Run `python release.py` to execute the tests and build the six public pages under `public-build/`. Open `public-build/index.html` for offline browser analysis, or use `python -m http.server 8787 --bind 127.0.0.1 --directory public-build` for the storefront exercise.
+Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Run `python release.py` to execute the tests and build the five public pages under `public-build/`. Open `public-build/index.html` for offline browser analysis, or use `python -m http.server 8787 --bind 127.0.0.1 --directory public-build` for the storefront exercise.
 
 From a reviewed checkout with Git push access, `python release.py --publish` runs the same checks and pushes just the verified pages to the configured origin's gh-pages branch. GitHub Pages publishes from that branch. Changes to the synthetic samples require deliberate review of the fixture IDs in release.py. Never serve the source directory or include private archives in a build.

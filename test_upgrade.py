@@ -27,6 +27,27 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(set(linked.source), {"auth", "app", "access"})
         self.assertEqual(set(linked.account), {"user-17"})
 
+    def test_evidence_labels(self):
+        app = AppTest.from_file("app.py", default_timeout=30).run()
+        self.assertEqual(len(app.radio(key="workspace").options), 3)
+        rows = app.dataframe[1].value
+        self.assertEqual(rows.evidence.value_counts().to_dict(), {"Match": 4, "Context": 6})
+        self.assertEqual(rows[rows.evidence == "Match"].action.tolist(), ["failure"]*3 + ["success"])
+
+    def test_live_range_excludes_stale_events(self):
+        from datetime import datetime, timezone, timedelta
+        from events import frame
+        old = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        with patch("collector.recent", return_value=frame([dict(timestamp=old, ip="192.0.2.1",
+                source="access", status=200, url="/", account="", session_id="",
+                method="GET", action="request", size=0, protocol="")])):
+            app = AppTest.from_file("app.py", default_timeout=30).run()
+            app.radio(key="workspace").set_value("Live monitoring").run()
+            app.radio(key="feed").set_value("SQLite collector").run()
+            next(s for s in app.selectbox if s.label=="Event time range").set_value(5).run()
+            self.assertFalse(app.exception)
+            self.assertIn("No events in this time range", app.info[0].value)
+
     def test_settings(self):
         df = sample()
         self.assertNotIn("Success after failures", detect(df, 1).rule.values)

@@ -25,12 +25,12 @@ RULES = [
 COLUMNS = "rule priority group entity events score threshold start end ips paths sources next_check risk technique".split()
 
 
-def detect(df, minutes=5, thresholds=None):
+def detect(df, minutes=5, thresholds=None, *, matches=None):
     if not 1 <= minutes <= 60:
         raise ValueError("Use a window of 1 to 60 minutes")
     window = pd.Timedelta(minutes=minutes)
     results = []
-    records = list(df.sort_values("timestamp", kind="stable").itertuples(index=False))
+    records = list(df.reset_index(drop=True).sort_values("timestamp", kind="stable").itertuples(index=True))
     for name, source, values, key, default, priority, advice in RULES:
         minimum = (thresholds or {}).get(name, default)
         if not isinstance(minimum, int) or not 1 <= minimum <= 100:
@@ -71,6 +71,8 @@ def detect(df, minutes=5, thresholds=None):
             if best:
                 score, first, last = best
                 hits = group[first:last + 1]
+                if matches is not None:
+                    matches[name, entity] = {h.Index for h in hits}
                 results.append(dict(rule=name, priority=priority, group=key, entity=entity,
                                     events=len(hits), score=score, threshold=minimum,
                                     start=hits[0].timestamp, end=hits[-1].timestamp,

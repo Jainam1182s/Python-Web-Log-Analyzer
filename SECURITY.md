@@ -12,4 +12,4 @@ Use GitHub private vulnerability reporting if enabled, otherwise contact the mai
 
 ## Release safeguards
 
-Build from reviewed source on main. Run the Python and Node tests. Publish only the six HTML files produced by release.py. The release check rejects private archive files and verifies the synthetic replay against the generator. Review dependency changes and protect repository write access.
+Build from reviewed source on main. Run the Python and Node tests. Publish only the five HTML files produced by release.py. The release check rejects private archive files and checks the approved synthetic fixtures. Review dependency changes and protect repository write access.

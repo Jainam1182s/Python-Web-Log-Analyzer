@@ -150,9 +150,9 @@ function start({events, rules, cases, attack}) {
         paths:new Set(hits.map(e=>e.url).filter(Boolean)).size,
         sources:[...new Set(hits.map(e=>e.source))].sort().join(", ")};
     };
-    report={source:origin,window_minutes:minutes,
+    report={generated_utc:new Date().toISOString(),events_analyzed:visible.length,source:origin,window_minutes:minutes,
       thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),
-      finding:chosen?clean(chosen):null,context:rows};
+      finding:chosen?clean(chosen):null,context:rows.map(e=>({...e,evidence:chosen?.hits.includes(e)?"Match":"Context"}))};
     el("incident").hidden=!chosen;
     el("risk").textContent=chosen?"Risk "+chosen.risk+" / 100":"";
     el("technique").textContent=chosen?.technique?"ATT&CK hypothesis · "+chosen.technique:"";
@@ -183,7 +183,7 @@ function start({events, rules, cases, attack}) {
     el("rows").replaceChildren(...(el("all").checked?visible:rows).map(e=>{
       const row = node("tr","");
       if (chosen?.hits.includes(e)) row.className = "hit";
-      for (const v of [clock(e.timestamp),e.source,e.status||e.action,e.ip,e.account,e.session_id,e.url])
+      for (const v of [chosen?.hits.includes(e)?"Match":"Context",clock(e.timestamp),e.source,e.status||e.action,e.ip,e.account,e.session_id,e.url])
         row.append(node("td",v||"—"));
       return row;
     }));
@@ -191,7 +191,7 @@ function start({events, rules, cases, attack}) {
   function stop() {
     clearInterval(timer);
     timer = null;
-    el("play").textContent = +cursor.value===events.length?"Replay":"Play";
+    el("play").textContent = +cursor.value===events.length?"Run again":"Play";
   }
   el("play").onclick = () => {
     if (timer) return stop();

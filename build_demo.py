@@ -1,10 +1,9 @@
-"""Build the synthetic investigation and historical traffic replay."""
+"""Build the synthetic investigation."""
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
 
-from historical import synthetic
 from shop import PAGES, page
 from scenarios import CASES, generate
 from analyzer import RULES
@@ -38,7 +37,3 @@ if __name__ == "__main__":
     script = Path("desk.js").read_text(encoding="utf8") + "\n" + Path("preview.js").read_text(encoding="utf8") + "\n" + Path("demo.js").read_text(encoding="utf8")
     Path("index.html").write_text(html.replace("/*ENGINE*/", script).replace("/*DATA*/", payload),
                                   encoding="utf8")
-
-    history = Path("history.html").read_text(encoding="utf8")
-    data = json.dumps({"synthetic": synthetic()}, ensure_ascii=True, separators=(",", ":"))
-    Path("replay.html").write_text(history.replace("<!--MAST-->", mast).replace("/*HISTORY*/", data).replace("/*SOC*/", style), encoding="utf8")

@@ -21,26 +21,23 @@ identity, appearance = st.columns([3, 1.45], vertical_alignment="center")
 brand = identity.empty()
 theme = appearance.radio("Theme", ["Dark", "Light", "System"], horizontal=True, index=2,
                                      key="theme", label_visibility="collapsed") or "System"
-mode = st.radio("Workspace", ["SOC simulation", "Live monitoring", "Historical replay", "Custom analysis"],
+mode = st.radio("Workspace", ["SOC simulation", "Live monitoring", "Custom analysis"],
                 horizontal=True, key="workspace", label_visibility="collapsed")
 label = {"Live monitoring": "Operational · SQLite", "Custom analysis": "Operational · In memory"}.get(
     mode, "Demonstration")
 mast = (ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label)
 brand.html(mast.replace('class="mast"', f'class="mast soc-{theme.lower()}"'))
 st.title({"SOC simulation": "Investigate security events", "Live monitoring": "Monitor shop requests",
-          "Custom analysis": "Analyze an access log", "Historical replay": "Historical replay"}[mode])
+          "Custom analysis": "Analyze an access log"}[mode])
 origin = mode
 masked = False
 dataset = ""
 statuses = ["Unreviewed", "Open", "Investigating", "Escalated", "Resolved", "False positive"]
-if mode == "Historical replay":
-    from historical import show_replay
-    show_replay()
-    st.stop()
-
 if mode == "Live monitoring":
     source = st.radio("Feed", ["Local shop", "SQLite collector"], key="feed")
     origin = source
+    horizon = st.selectbox("Event time range", [0, 5, 15, 60],
+                           format_func=lambda n: f"Last {n} minutes" if n else "All loaded events")
     masked = st.checkbox("Mask identifiers in views and exports", value=False)
     if source == "Local shop":
         st.subheader("Field Notes · local shop")
@@ -62,7 +59,7 @@ if mode == "Live monitoring":
 elif mode == "SOC simulation":
     case = st.selectbox("Exercise", ["Mixed sample", "Access sample", *CASES], key="exercise_choice")
     origin = "Synthetic / " + case
-    st.caption("Replay synthetic events and check the evidence behind each finding. Which record confirms a successful sign-in?")
+    st.caption("Select a finding, check the matching events and export your review.")
     if case in CASES:
         if st.button("Generate new run", type="primary") or st.session_state.get("last_case") != case:
             st.session_state.exercise = generate(case)
@@ -143,6 +140,17 @@ def dashboard():
     if df is None:
         st.info("Select one or more log files above.")
         return
+    as_of = pd.Timestamp.now(tz="UTC")
+    if mode == "Live monitoring" and not df.empty:
+        newest = df.timestamp.max()
+        st.caption(f"Newest event {newest:%Y-%m-%d %H:%M:%S} UTC · Checked {as_of:%H:%M:%S} UTC")
+        if newest > as_of:
+            st.warning("Future timestamp detected. Check the source clock and time zone.")
+        if horizon:
+            df = df[df.timestamp.between(as_of - pd.Timedelta(minutes=horizon), as_of)]
+            if df.empty:
+                st.info("No events in this time range. Select All loaded events to inspect older records.")
+                return
     st.caption(f"{origin}  /  UTC  /  {len(df):,} events  /  " +
                ("Persistent SQLite storage" if mode == "Live monitoring" else f"{skipped:,} lines skipped"))
     if df.empty:
@@ -153,7 +161,9 @@ def dashboard():
         original = df
         df = mask(df)
         st.caption("Masked view · Aliases apply to this batch. Original inputs and stored logs are unchanged.")
-    alerts = detect(df, minutes, limits)
+    df = df.reset_index(drop=True)
+    matches = {}
+    alerts = detect(df, minutes, limits, matches=matches)
     for col, label, value in zip(st.columns(4),
             ["Source IPs", "HTTP client errors", "HTTP server errors", "Findings"],
             [df.ip.nunique(), df.status.between(400, 499).sum(), (df.status >= 500).sum(), len(alerts)]):
@@ -189,7 +199,9 @@ def dashboard():
         if not alerts.empty:
             options = {f"{a.rule} / {a.entity}": a for a in alerts.itertuples()}
             alert = options[st.selectbox("Review finding", list(options))]
-            related = context(df, alert, minutes)
+            related = context(df, alert, minutes).copy()
+            triggers = matches[alert.rule, alert.entity]
+            related.insert(0, "evidence", ["Match" if i in triggers else "Context" for i in related.index])
             st.write(f"{alert.priority} priority · {alert.events} matching events · "
                      f"{alert.ips} IPs · {alert.sources}")
             st.markdown(f"**Risk {alert.risk} / 100**")
@@ -221,7 +233,9 @@ def dashboard():
             if cases:
                 totals = Counter(c["status"] for c in cases.values())
                 st.caption("Session reviews · " + " / ".join(f"{k} {v}" for k, v in totals.items()))
-            report = dict(source=origin + (" (masked)" if masked else ""), incident=incident, window_minutes=minutes, thresholds=limits,
+            report = dict(generated_utc=as_of.isoformat(), events_analyzed=len(df),
+                          range_minutes=(horizon or None) if mode=="Live monitoring" else None,
+                          source=origin + (" (masked)" if masked else ""), incident=incident, window_minutes=minutes, thresholds=limits,
                           finding=json.loads(alerts.loc[[alert.Index]].to_json(
                               orient="records", date_format="iso"))[0],
                           context=json.loads(related.to_json(orient="records", date_format="iso")))

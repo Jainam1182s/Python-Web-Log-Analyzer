@@ -22,6 +22,7 @@ def pdf(report):
         return 732
 
     lines = [
+        "Analysis snapshot: " + report.get("generated_utc", "UTC"),
         f'{report["source"]}   /   UTC   /   {report["window_minutes"]} min window',
         f'{f["rule"]}   |   {f["priority"]}   |   Risk {f["risk"]}/100',
         'Entity: ' + f["entity"], 'ATT&CK hypothesis: ' + (f["technique"] or "Unmapped"),
@@ -31,8 +32,8 @@ def pdf(report):
         'Notes: ' + (case["notes"] or "None"), 'Next check: ' + f["next_check"],
         f'Evidence (up to 8 of {len(report["context"])} related records)',
     ]
-    for row in report["context"][:8]:
-        lines.append(f'{row["timestamp"]}  {row["source"]}  {row["status"] or row["action"]}  {row["ip"]}')
+    for row in sorted(report["context"], key=lambda r: r.get("evidence") != "Match")[:8]:
+        lines.append(f'{row.get("evidence","Context")}  {row["timestamp"]}  {row["source"]}  {row["status"] or row["action"]}  {row["ip"]}')
     lines.append("Review JSON for full evidence. A finding alone does not confirm compromise.")
     y = header()
     for line in lines:
