@@ -123,6 +123,30 @@ html body,body #root,body .stApp,body .stApp *{color-scheme:inherit!important}
  :root:has(.soc-system) [data-testid=stDataFrame] canvas{filter:invert(1) hue-rotate(180deg)}
 }
 
+.signal{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+
+.signal{background:var(--tint);color:var(--accent);padding:14px 16px;border-radius:10px;margin:12px 0 20px}
+#list{overflow:auto;max-height:620px}
+#list button,#title{overflow-wrap:anywhere}
+#incident{border:1px solid var(--line);border-radius:12px;margin:18px 0 0;padding:16px;min-width:0}
+#incident legend{font-weight:700;padding:0 8px}
+#incident label{display:inline-grid;gap:4px;margin:6px 8px 8px 0;max-width:100%}
+#incident input,textarea{font:inherit;padding:10px;border:1px solid var(--line);background:var(--floor);color:var(--ink);border-radius:8px;max-width:100%}
+textarea{width:100%;resize:vertical}
+#incident button{margin:4px 0}
+#pdf{background:var(--ink);color:var(--floor);font-weight:600}
+#list .Medium{color:var(--amber)}
+#list .Low{color:var(--muted)}
+.stApp textarea{background:var(--panel);color:var(--ink)}
+.stApp [data-baseweb=text-area],.stApp [data-baseweb=base-input] input{background:var(--panel);color:var(--ink)}
+
+.brief{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:18px 0 12px;border-bottom:1px solid var(--line)}
+.brief strong{display:block;color:var(--ink);font:700 21px system-ui;margin-right:auto;letter-spacing:-.5px}
+.brief span{font:600 13px system-ui;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.brief span:first-of-type{color:var(--coral)}
+#queue{color:var(--muted);font-size:14px}
+@media(max-width:680px){.brief strong{width:100%}.brief span{font-size:12px;padding:5px}}
+
 </style>
 <div class="mast"><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer" target="_blank" rel="noopener"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#60e3cd" rx="10"/><path d="M5 19h7l4-10 5 18 4-8h6" fill="none" stroke="#081321" stroke-width="3" stroke-linejoin="round"/></svg>Web Log Analyzer &nbsp; / &nbsp; SOC Lab</a><em>Demonstration</em><div class="theme-switch" role="group" aria-label="Theme">
 <button data-theme="dark">Dark</button><button data-theme="light">Light</button><button data-theme="system">System</button>
