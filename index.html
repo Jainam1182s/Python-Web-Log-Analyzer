@@ -62,7 +62,7 @@ body:has(>.mast),.stMainBlockContainer{max-width:1220px;margin:auto;padding:32px
 .mast svg{display:inline-block;width:34px;height:34px;vertical-align:middle;margin-right:10px}
 .mast a{color:inherit!important;text-decoration:none!important}
 .mast em{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);background:var(--tint);border:1px solid var(--line);border-radius:24px;padding:7px 12px}
-.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:5px;border:1px solid var(--line);background:var(--panel);border-radius:14px}
+.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border:1px solid var(--line);background:var(--panel);border-radius:14px}
 .modes{margin:16px 0}
 .modes>*,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label{margin:0!important;justify-content:center;text-align:center;text-decoration:none!important;color:var(--muted)!important;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 4px;font:600 14px system-ui}
 [data-testid=stRadio] [role=radiogroup][aria-label=Workspace] label>div:first-child{position:absolute;opacity:0}
@@ -80,7 +80,7 @@ h1,.stApp h1{font:700 clamp(28px,4vw,38px)/1.2 system-ui;letter-spacing:-1.3px;m
 .pulse{height:90px;gap:2px;align-items:end;margin:14px 0 4px;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 33%)}
 .pulse i{flex:1;background:var(--blue);border-radius:3px 3px 0 0;min-width:0;display:flex;align-items:end}
 .pulse i b{background:var(--orange);width:100%}
-@media(max-width:720px){.metrics,#metrics,.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{grid-template-columns:1fr 1fr;gap:6px}.metrics>div,#metrics>div{padding:12px}.mast{font-size:13px}}
+@media(max-width:720px){.modes,[data-testid=stRadio] [role=radiogroup][aria-label=Workspace]{grid-template-columns:1fr}.metrics,#metrics{grid-template-columns:1fr 1fr;gap:6px}.metrics>div,#metrics>div{padding:12px}.mast{font-size:13px}}
 
 body,.stApp{background:radial-gradient(ellipse 70% 360px at 90% 0,color-mix(in srgb,var(--blue) 9%,transparent),transparent),var(--floor)}
 .mast em{color:var(--green);background:color-mix(in srgb,var(--green) 9%,var(--panel));border-color:transparent}
@@ -181,11 +181,11 @@ textarea{width:100%;resize:vertical}
 </script></div>
 <nav class="modes" aria-label="Workspace">
 <button id="simulationBtn">SOC simulation</button><button id="liveBtn">Live monitoring</button>
-<a href="replay.html">Historical replay</a><button id="customBtn">Custom analysis</button></nav>
+<button id="customBtn">Custom analysis</button></nav>
 <h1 id="headline">Investigate security events</h1>
 <div id="simulation">
 <label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate new run</button>
-<p>Replay synthetic events and check the evidence behind each finding. Which record confirms a successful sign-in?</p>
+<p>Select a finding, check the matching events and export your review.</p>
 </div>
 <div id="live" hidden>
 <p>Choose a page and send a real GET to this site's training shop. This tab measures its own responses only. For server-side logs, run the Python shop locally.</p>
@@ -200,7 +200,7 @@ textarea{width:100%;resize:vertical}
 <div class="row"><strong id="stats"></strong><span id="origin" class="label">UTC</span></div>
 <div class="legend"><b>Events by active minute · UTC</b><span>Orange · HTTP 4xx + 5xx</span></div>
 <div id="chart" class="pulse"></div><div class="legend" id="axis"></div>
-<div class="row"><button id="play">Replay</button><input type="range" min="1" id="cursor" aria-label="Events visible">
+<div class="row"><button id="play">Run again</button><input type="range" min="1" id="cursor" aria-label="Events visible">
 <button id="reset">Reset</button></div>
 </section>
 <details><summary>16 rules · Thresholds · <span id="window"></span></summary>
@@ -219,7 +219,7 @@ textarea{width:100%;resize:vertical}
 <h2>What to check next</h2><p id="advice"></p>
 <div class="row"><strong>Evidence timeline</strong><button id="exportContext">Export context</button><label><input id="all" type="checkbox"> All events</label></div>
 <p>Highlighted rows triggered this finding. Other rows provide context.</p>
-<div class="scroll"><table><thead><tr><th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Evidence<th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
 <fieldset id="incident"><legend>Incident review</legend>
 <label>Status <select id="state"><option>Unreviewed</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></label>
 <label>Owner <input id="owner" maxlength="48" placeholder="Analyst alias"></label>
@@ -270,15 +270,15 @@ function aliases(rows){
 // Single-page, selectable-text PDF. Only hex-encoded text enters the content stream.
 function casePDF(report){
   const f=report.finding,c=report.incident;
-  const lines=[report.source+"  /  UTC  /  "+report.window_minutes+" min window",
+  const lines=["Analysis snapshot: "+(report.generated_utc||"UTC"),report.source+"  /  UTC  /  "+report.window_minutes+" min window",
     f.rule+"   |   "+f.priority+"   |   Risk "+f.risk+"/100",
     "Entity: "+f.entity,"ATT&CK hypothesis: "+(f.technique||"Unmapped"),
     f.start+" to "+f.end,
     "Score "+f.score+" / threshold "+f.threshold+"   |   "+f.events+" matching events",
     "Status: "+c.status+"   |   Owner: "+(c.owner||"Unassigned"),
     "Notes: "+(c.notes||"None"),"Next check: "+f.next_check,
-    "Evidence (first 8 of "+report.context.length+" related records)",
-    ...report.context.slice(0,8).map(e=>[e.timestamp,e.source,e.status||e.action,e.ip].join("  ")),
+    "Evidence (matches first, up to 8 of "+report.context.length+" related records)",
+    ...report.context.slice().sort((a,b)=>Number(b.evidence==="Match")-Number(a.evidence==="Match")).slice(0,8).map(e=>[e.evidence,e.timestamp,e.source,e.status||e.action,e.ip].join("  ")),
     "Review the JSON for full evidence. A finding alone does not confirm compromise."];
   const text=(s,x,y,size)=>"BT /F1 "+size+" Tf "+x+" "+y+" Td <"+
     Array.from(s.replace(/[^\x20-\x7e]/g,"?"),ch=>ch.charCodeAt(0).toString(16)).join("")+"> Tj ET\n";
@@ -555,9 +555,9 @@ function start({events, rules, cases, attack}) {
         paths:new Set(hits.map(e=>e.url).filter(Boolean)).size,
         sources:[...new Set(hits.map(e=>e.source))].sort().join(", ")};
     };
-    report={source:origin,window_minutes:minutes,
+    report={generated_utc:new Date().toISOString(),events_analyzed:visible.length,source:origin,window_minutes:minutes,
       thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),
-      finding:chosen?clean(chosen):null,context:rows};
+      finding:chosen?clean(chosen):null,context:rows.map(e=>({...e,evidence:chosen?.hits.includes(e)?"Match":"Context"}))};
     el("incident").hidden=!chosen;
     el("risk").textContent=chosen?"Risk "+chosen.risk+" / 100":"";
     el("technique").textContent=chosen?.technique?"ATT&CK hypothesis · "+chosen.technique:"";
@@ -588,7 +588,7 @@ function start({events, rules, cases, attack}) {
     el("rows").replaceChildren(...(el("all").checked?visible:rows).map(e=>{
       const row = node("tr","");
       if (chosen?.hits.includes(e)) row.className = "hit";
-      for (const v of [clock(e.timestamp),e.source,e.status||e.action,e.ip,e.account,e.session_id,e.url])
+      for (const v of [chosen?.hits.includes(e)?"Match":"Context",clock(e.timestamp),e.source,e.status||e.action,e.ip,e.account,e.session_id,e.url])
         row.append(node("td",v||"—"));
       return row;
     }));
@@ -596,7 +596,7 @@ function start({events, rules, cases, attack}) {
   function stop() {
     clearInterval(timer);
     timer = null;
-    el("play").textContent = +cursor.value===events.length?"Replay":"Play";
+    el("play").textContent = +cursor.value===events.length?"Run again":"Play";
   }
   el("play").onclick = () => {
     if (timer) return stop();
