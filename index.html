@@ -182,21 +182,14 @@ textarea{width:100%;resize:vertical}
 })();
 </script></div>
 <nav class="modes" aria-label="Workspace">
-<button id="simulationBtn">SOC simulation</button><button id="liveBtn">Live monitoring</button>
-<button id="customBtn">Custom analysis</button></nav>
+<button id="simulationBtn">SOC Simulation</button><button id="liveBtn">Live monitoring</button>
+<button id="customBtn">Log Analysis</button></nav>
 <h1 id="headline">Investigate security events</h1>
 <div id="simulation">
 <label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate new run</button>
-<p>Select a finding, check the matching events and export your review. For a million-record example, open Custom analysis → Large files.</p>
-</div>
-<div id="live" hidden>
-<p>Choose a page and send a real GET to this site's training shop. This tab measures its own responses only. For server-side logs, run the Python shop locally.</p>
-<label>Page <select id="product"><option value="store.html">Shop home</option><option value="pen.html">Pen</option><option value="journal.html">Journal</option><option value="cart.html">Cart</option></select></label>
-<button id="visit">Send request</button> <button id="clear">Clear history</button>
-</div>
-<div id="custom" hidden><p>Browser only · IPv4 Common, Combined or JSON Lines · 2 MiB, 2,000 events. Use authorized, sanitized data. Changing masking clears the current file and cases.</p>
-<details><summary>Large files · preview the local workflow</summary>
-<p>The Python dashboard reads files from disk in batches, orders events by time and checks all 16 rules across batches. Open a saved run to inspect matching lines or export a report.</p>
+<p>Select a finding, check the matching events and export your review.</p>
+<details><summary>Batch investigation · 100,000 or 1,000,000 events locally</summary>
+<p>In the local dashboard, select a batch exercise in SOC Simulation. Python reads the generated file in batches, orders events by time and checks all 16 rules across batches. Open a saved run to inspect matching lines or export a report.</p>
 <div class="row"><b>Batch 1 · lines 4,999–5,000</b><span>2 failed sign-ins</span></div>
 <div class="row"><b>Batch 2 · lines 5,001–5,002</b><span>1 failure, then a successful sign-in</span></div>
 <p>One account, three failures followed by success. Select the next step to see the result.</p>
@@ -204,7 +197,15 @@ textarea{width:100%;resize:vertical}
 <p>1,000,000 valid records · 1 duplicate excluded · 2 additional lines rejected. The account triggered <strong>Account failures</strong> and <strong>Success after failures</strong>. Verify the sign-in with the account owner.</p>
 <p>These are counts from a local test. No large file is loaded here.</p></details>
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#large-files" target="_blank" rel="noopener noreferrer">Run the exercise locally ↗</a></details>
-<label><input type="checkbox" id="mask" checked> Mask IPs, accounts, sessions and paths</label><br><input type="file" id="file" aria-label="Access log" accept=".log,.txt,.jsonl"> <button id="forget">Clear file</button></div>
+</div>
+<div id="live" hidden>
+<p>Choose a page and send a real GET to this site's training shop. This tab measures its own responses only. For server-side logs, run the Python shop locally.</p>
+<label>Page <select id="product"><option value="store.html">Shop home</option><option value="pen.html">Pen</option><option value="journal.html">Journal</option><option value="cart.html">Cart</option></select></label>
+<button id="visit">Send request</button> <button id="clear">Clear history</button>
+</div>
+<div id="custom" hidden><p><strong>Demo limits</strong> · One file · 1 MiB · 5,000 lines · 1,000 valid events</p>
+<p>Use a sanitized IPv4 Common, Combined or JSON Lines sample. Processing stays in this tab. Changing masking clears the file and cases. <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#large-files" target="_blank" rel="noopener noreferrer">Analyze larger files locally ↗</a></p>
+<label><input type="checkbox" id="mask" checked> Mask IPs, accounts, sessions and paths</label><br><input type="file" id="file" aria-label="Access log" accept=".log,.txt,.jsonl"> <button id="analyzeFile" disabled>Start analysis</button> <button id="forget">Clear file</button></div>
 <div role="status" id="message"></div>
 <div class="metrics"><div>Source IPs<b id="sources"></b></div><div>HTTP client errors<b id="clients"></b></div><div>HTTP server errors<b id="servers"></b></div><div>Findings<b id="count"></b></div></div>
 <section>
@@ -316,16 +317,19 @@ function casePDF(report){
 
 // Browser-only intake. Never send file contents to a server.
 function readAccess(text) {
+  const lines=text.split(/\r?\n/);
+  if(lines.at(-1)==="")lines.pop();
+  if(text.includes("\0") || lines.length>5000)throw Error("Demo limit is 5,000 plain text lines. Run the local project for larger logs.");
   const result = [];
   let skipped = 0;
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of lines) {
     if (!line.trim()) continue;
     if(line.length>8192 || line.includes("\0")){skipped++;continue;}
     if(line.trimStart().startsWith("{")){
       let row;
       try{row=jsonEvent(line)}catch{}
       if(row)result.push(row);else skipped++;
-      if(result.length>2000)throw Error("Limit the file to 2,000 events.");
+      if(result.length>1000)throw Error("Limit the file to 1,000 events.");
       continue;
     }
     const match = line.length <= 8192 && line.trim().match(
@@ -342,7 +346,7 @@ function readAccess(text) {
     }
     result.push({ip,account:user==="-"?"":user,session_id:"",source:"access",action:"request",
       method,protocol,size:size==="-"?0:Number(size),url:target.split(/[?#]/)[0],status:+code,timestamp:new Date(stamp).toISOString()});
-    if (result.length>2000) throw Error("Choose a sample with at most 2,000 valid events.");
+    if (result.length>1000) throw Error("Choose a sample with at most 1,000 valid events.");
   }
   return {rows:result.sort((a,b)=>a.timestamp.localeCompare(b.timestamp)),skipped};
 }
@@ -372,8 +376,9 @@ function intake(el, original, cases, load) {
       el(id).hidden=id!==mode;
       el(id+"Btn").setAttribute("aria-pressed",String(id===mode));
     }
-    el("headline").textContent={simulation:"Investigate security events",live:"Monitor shop requests",custom:"Analyze an access log"}[mode];
+    el("headline").textContent={simulation:"Investigate security events",live:"Monitor shop requests",custom:"Analyze a sample log"}[mode];
     el("file").value="";
+    el("analyzeFile").disabled=true;
     el("message").textContent="";
     el("visit").disabled=false;
     if(mode==="simulation") exercise();
@@ -404,14 +409,19 @@ function intake(el, original, cases, load) {
       if(version===generation)el("message").textContent="Request failed. Check your connection and try again.";
     } finally {if(version===generation)el("visit").disabled=false;}
   };
-  el("file").onchange=async()=>{
+  el("file").onchange=()=>{
+    generation++;
+    load([],"Local file");
+    el("message").textContent="";
+    el("analyzeFile").disabled=!el("file").files.length;
+  };
+  el("analyzeFile").onclick=async()=>{
     const file=el("file").files[0], version=++generation;
     load([],"Local file");
     if(!file)return;
     try {
-      if(!/\.(log|txt|jsonl)$/i.test(file.name)||file.size>2*1024*1024)throw Error("Choose a .log, .txt or .jsonl file up to 2 MiB.");
+      if(!/\.(log|txt|jsonl)$/i.test(file.name)||file.size>1024*1024)throw Error("Choose a .log, .txt or .jsonl file up to 1 MiB.");
       const raw=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-      if(raw.includes("\0")||raw.split("\n",10002).length>10001)throw Error("Choose plain text with at most 10,000 lines.");
       const parsed=readAccess(raw);
       if(version!==generation)return;
       load(el("mask").checked?aliases(parsed.rows):parsed.rows,el("mask").checked?"Masked file":"Unmasked file");
