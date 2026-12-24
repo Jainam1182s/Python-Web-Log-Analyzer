@@ -119,3 +119,5 @@ textarea{width:100%;resize:vertical}
 .brief span:first-of-type{color:var(--coral)}
 #queue{color:var(--muted);font-size:14px}
 @media(max-width:680px){.brief strong{width:100%}.brief span{font-size:12px;padding:5px}}
+
+#quality{font-variant-numeric:tabular-nums;font-size:14px;margin:8px 0}#dedup,#varied{min-width:0}

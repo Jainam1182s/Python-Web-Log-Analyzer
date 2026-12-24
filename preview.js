@@ -13,9 +13,9 @@ function readAccess(text) {
       continue;
     }
     const match = line.length <= 8192 && line.trim().match(
-      /^(\S+) \S+ (\S+) \[(\d\d)\/([A-Za-z]{3})\/(\d{4}):(\d\d:\d\d:\d\d) ([+-]\d{4})\] "([A-Z]+) (\/[^ ]*) HTTP\/[\d.]+" ([1-5]\d\d) (?:-|\d+)(?:\s|$)/);
+      /^(\S+) \S+ (\S+) \[(\d\d)\/([A-Za-z]{3})\/(\d{4}):(\d\d:\d\d:\d\d) ([+-]\d{4})\] "([A-Z]+) (\/[^ ]*) (HTTP\/[\d.]+)" ([1-5]\d\d) (-|\d+)(?:\s|$)/);
     if (!match) { skipped++; continue; }
-    const [,ip,user,day,month,year,clock,offset,method,target,code] = match;
+    const [,ip,user,day,month,year,clock,offset,method,target,protocol,code,size] = match;
     const parts = ip.split(".");
     const m = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ").indexOf(month)+1;
     const date = year+"-"+String(m).padStart(2,"0")+"-"+day;
@@ -25,7 +25,7 @@ function readAccess(text) {
       skipped++; continue;
     }
     result.push({ip,account:user==="-"?"":user,session_id:"",source:"access",action:"request",
-      method,url:target.split(/[?#]/)[0],status:+code,timestamp:new Date(stamp).toISOString()});
+      method,protocol,size:size==="-"?0:Number(size),url:target.split(/[?#]/)[0],status:+code,timestamp:new Date(stamp).toISOString()});
     if (result.length>2000) throw Error("Choose a sample with at most 2,000 valid events.");
   }
   return {rows:result.sort((a,b)=>a.timestamp.localeCompare(b.timestamp)),skipped};

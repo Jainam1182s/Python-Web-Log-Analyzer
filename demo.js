@@ -1,5 +1,16 @@
 // Small-fixture implementation. Python parity is checked by test_upgrade.py.
-function analyze(events, rules, minutes, limits) {
+function prepareEvents(rows, dedup){
+  const seen=new Set(), events=[];
+  for(const e of rows){
+    const key=JSON.stringify([e.timestamp,e.ip,e.source,e.action,e.account||"",e.session_id||"",
+      e.method||"",e.url||"",e.status||0,e.size||0,e.protocol||""]);
+    if(!dedup || !seen.has(key))events.push(e);
+    seen.add(key);
+  }
+  return {events,repeats:rows.length-seen.size};
+}
+
+function analyze(events, rules, minutes, limits, varied=false) {
   const findings = [];
   for (const [name, source, values, key, fallback, priority, advice] of rules) {
     const minimum = limits[name] ?? fallback;
@@ -13,15 +24,18 @@ function analyze(events, rules, minutes, limits) {
     }
     for (const [entity, group] of groups) {
       const distinct = {"Session IP changes":"ip","Failures across accounts":"account","Missing path diversity":"url"}[name];
+      const guard=varied && name==="Missing paths";
+      const field=guard?"url":distinct;
       let first=0, best=null;
       const seen=new Map();
       for (let i=0;i<group.length;i++) {
         const e=group[i];
         while(first<i && Date.parse(e.timestamp)-Date.parse(group[first].timestamp)>minutes*60000){
-          const old=group[first++][distinct];
-          if(distinct && seen.get(old)===first-1)seen.delete(old);
+          const old=group[first++][field];
+          if(field && seen.get(old)===first-1)seen.delete(old);
         }
-        if(distinct)seen.set(e[distinct],i);
+        if(field)seen.set(e[field],i);
+        if(guard && seen.size<2)continue;
         const sequence = name === "Success after failures";
         if (sequence && e.action !== "success") continue;
         const score = distinct ? seen.size : i-first+1-Number(sequence);
@@ -81,13 +95,17 @@ function start({events, rules, cases, attack}) {
     control(name,value,name==="Session IP changes"?2:1,100,n=>limits[name]=n);
 
   function render() {
-    visible = events.slice(0,+cursor.value);
-    findings = analyze(visible,rules,minutes,limits);
+    const dedup=el("dedup").checked, varied=el("varied").checked;
+    const batch=prepareEvents(events.slice(0,+cursor.value),dedup);
+    visible=batch.events;
+    const removed=dedup?batch.repeats:0;
+    el("quality").textContent=visible.length+" analyzed · "+batch.repeats+" identical repeats · "+removed+" excluded · 404 path minimum "+(varied?2:1);
+    findings = analyze(visible,rules,minutes,limits,varied);
     for(const a of findings)a.technique=attack[a.rule]||"";
     el("high").textContent=findings.filter(a=>a.priority==="High").length+" high priority";
     el("peakRisk").textContent="Peak risk "+findings.reduce((v,a)=>Math.max(v,a.risk),0)+" / 100";
     el("interval").textContent=el("window").textContent=minutes+" min window";
-    el("stats").textContent = visible.length+" / "+events.length+" events · "+findings.length+" findings";
+    el("stats").textContent = Math.min(+cursor.value,events.length)+" / "+events.length+" events · "+findings.length+" findings";
     const counts = [new Set(visible.filter(e=>e.ip!=="This browser").map(e=>e.ip)).size,
       visible.filter(e=>e.status>=400&&e.status<500).length,
       visible.filter(e=>e.status>=500).length,findings.length];
@@ -128,7 +146,7 @@ function start({events, rules, cases, attack}) {
       btn.onclick = () => { selected=id(a); render(); };
       return btn;
     }));
-    if (!chosen) el("list").textContent = visible.length ? "No threshold reached." : "Waiting for events.";
+    if (!chosen) el("list").textContent = visible.length ? "No findings under current settings. Check the filters or inspect all events." : "Waiting for events.";
     el("badge").textContent = chosen ? chosen.priority.toUpperCase()+" PRIORITY" : "OBSERVING";
     el("title").textContent = chosen ? chosen.rule+" · "+chosen.entity : "Incoming events";
     el("summary").textContent = chosen ?
@@ -150,7 +168,7 @@ function start({events, rules, cases, attack}) {
         paths:new Set(hits.map(e=>e.url).filter(Boolean)).size,
         sources:[...new Set(hits.map(e=>e.source))].sort().join(", ")};
     };
-    report={generated_utc:new Date().toISOString(),events_analyzed:visible.length,source:origin,window_minutes:minutes,
+    report={duplicate_count:batch.repeats,excluded_duplicates:removed,deduplicate:dedup,minimum_404_paths:varied?2:1,generated_utc:new Date().toISOString(),events_analyzed:visible.length,source:origin,window_minutes:minutes,
       thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),
       finding:chosen?clean(chosen):null,context:rows.map(e=>({...e,evidence:chosen?.hits.includes(e)?"Match":"Context"}))};
     el("incident").hidden=!chosen;
@@ -210,11 +228,12 @@ function start({events, rules, cases, attack}) {
     stop();
     selected=null; minutes=5; limits={};
     el("all").checked=false;
+    el("dedup").checked=el("varied").checked=true;
     document.querySelectorAll("#settings input").forEach(x=>x.value=x.defaultValue);
     render();
   };
   cursor.oninput = () => {stop(); render();};
-  el("all").onchange = render;
+  el("dedup").onchange=el("varied").onchange=el("all").onchange=render;
   el("download").onclick=()=>save("investigation",report);
   el("exportContext").onclick=()=>save("context",report.context);
   function save(name,data,pdf=false) {

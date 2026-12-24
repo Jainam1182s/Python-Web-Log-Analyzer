@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from analyzer import RULES, context, detect
+from analyzer import RULES, context, detect, prepare_events
 from collector import LIMIT, recent
 from parser import parse_log_file
 from scenarios import CASES, generate
@@ -90,7 +90,11 @@ else:
 
 
 limits = {}
-with st.expander("Rule thresholds · 16 rules"):
+with st.expander("Detection settings · 16 rules"):
+    dedup = st.checkbox("Count identical events once", True, key="dedup")
+    varied = st.checkbox("Require two distinct paths for repeated 404s", True, key="varied")
+    st.caption("Identical normalized records can be genuine requests in the same millisecond. "
+               "Disable these filters to review every repeat, including a single broken link.")
     minutes = st.slider("Rolling window (minutes)", 1, 60, 5)
     st.caption("Diversity rules count distinct paths, accounts or IPs. Success after failures counts preceding failures.")
     for name, _, _, _, default, *_ in RULES:
@@ -157,13 +161,16 @@ def dashboard():
         st.info("Waiting for events from the selected feed." if mode == "Live monitoring"
                 else "No valid records. Check the format and timezone.")
         return
+    df, repeats = prepare_events(df, dedup)
+    removed = repeats if dedup else 0
+    st.caption(f"{len(df):,} analyzed · {repeats:,} identical repeats · {removed:,} excluded · "
+               f"404 path minimum {2 if varied else 1}")
     if masked:
         original = df
         df = mask(df)
         st.caption("Masked view · Aliases apply to this batch. Original inputs and stored logs are unchanged.")
-    df = df.reset_index(drop=True)
     matches = {}
-    alerts = detect(df, minutes, limits, matches=matches)
+    alerts = detect(df, minutes, limits, matches=matches, varied_paths=varied)
     for col, label, value in zip(st.columns(4),
             ["Source IPs", "HTTP client errors", "HTTP server errors", "Findings"],
             [df.ip.nunique(), df.status.between(400, 499).sum(), (df.status >= 500).sum(), len(alerts)]):
@@ -188,7 +195,7 @@ def dashboard():
         st.subheader("Findings")
         st.caption("Strongest window per rule and entity.")
         if alerts.empty:
-            st.info("No threshold reached.")
+            st.info("No findings under current settings. Review the Event explorer and detection filters.")
         else:
             st.dataframe(alerts, column_order=["rule", "risk", "priority", "entity", "events"], hide_index=True, width="stretch")
             st.download_button("Export findings", alerts.assign(window_minutes=minutes).to_json(
@@ -233,7 +240,9 @@ def dashboard():
             if cases:
                 totals = Counter(c["status"] for c in cases.values())
                 st.caption("Session reviews · " + " / ".join(f"{k} {v}" for k, v in totals.items()))
-            report = dict(generated_utc=as_of.isoformat(), events_analyzed=len(df),
+            report = dict(duplicate_count=repeats, excluded_duplicates=removed,
+                          deduplicate=dedup, minimum_404_paths=2 if varied else 1,
+                          generated_utc=as_of.isoformat(), events_analyzed=len(df),
                           range_minutes=(horizon or None) if mode=="Live monitoring" else None,
                           source=origin + (" (masked)" if masked else ""), incident=incident, window_minutes=minutes, thresholds=limits,
                           finding=json.loads(alerts.loc[[alert.Index]].to_json(

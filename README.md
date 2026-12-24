@@ -13,7 +13,7 @@ Collect web and authentication events, group related activity in a rolling windo
 | Mode | Python dashboard | Public browser lab |
 | --- | --- | --- |
 | Live monitoring | Start a local shop and watch its GET requests arrive in SQLite, or follow the existing collector | Send a real GET to one of four shop pages and see the HTTP response for this tab |
-| SOC simulation | Generate six types of synthetic events, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
+| SOC simulation | Generate seven types of synthetic events, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
 | Custom analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Process IPv4 Common, Combined or JSON Lines locally in the browser. Up to 2 MiB and 2,000 valid events |
 
 Public live monitoring measures this browser's own requests to the GitHub Pages demo. It retains up to 100 responses in memory. It has no server log access. File contents stay in the browser. Reports can include identifiers and paths, so review exports before sharing.
@@ -21,7 +21,7 @@ Public live monitoring measures this browser's own requests to the GitHub Pages 
 ## Make your own logs
 
 1. Launch the Python dashboard below. Select **Live monitoring → Local shop → Start local shop** and open **Visit the shop**.
-2. Click **Journal**, **Pen** and **Cart**. Open **Retired item** for a real 404. The dashboard polls every three seconds. For a short exercise, lower **Missing paths** to 2 and open the retired item twice within five minutes.
+2. Click **Journal**, **Pen** and **Cart**. Open **Retired item** for a real 404. The dashboard polls every three seconds. For a short exercise, turn off **Require two distinct paths for repeated 404s**, lower **Missing paths** to 2 and open the retired item twice within five minutes.
 3. Review the finding and download its JSON investigation report with the threshold, recommended checks and nearby evidence. These requests demonstrate how ordinary broken links can trigger a finding.
 4. Choose **Stop local shop** when finished. The shop binds to a random loopback port and accepts no credentials or orders. It stores normalized GET records in `data/storefront.sqlite3`, drops query strings and records unrecognized paths as `/unknown`. The shop runs until stopped or the Python process exits. Other local tabs share its state.
 
@@ -85,14 +85,23 @@ SQLite stores normalized records in `data/triage.sqlite3` across restarts. Each 
 
 Use consistent pseudonyms for accounts and sessions across sources. Never supply live session tokens. Query strings, fragments and unrecognized fields are excluded. Stored events retain identifiers. Masking is on by default for custom files. It replaces account, IP, session and path in the analysis view and its exports. HTTP status 0 represents a non-HTTP event in the local table.
 
+## Check detection quality
+
+Choose **Repeated records**. It contains eight visits to one missing page and one failed login copied three times in total. In **Detection settings**, disable both filters to see two findings. Turn them back on to see nine analyzed events, two excluded copies and no findings.
+
+- **Count identical events once** keeps the first copy within the current analysis batch. It compares all normalized fields including the UTC timestamp at millisecond precision. Query strings are already removed. Real requests may look identical, especially with second-resolution logs. Original files and SQLite rows are untouched.
+- **Require two distinct paths for repeated 404s** only affects the Missing paths rule. Disable it to investigate a single targeted URL. Neither toggle changes other thresholds.
+
+Run `python test_accuracy.py` to compare precision, recall, F1 and false positives on labeled synthetic examples. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
+
 ## Detection rules
 
-Each rule uses an inclusive rolling five-minute window by default. Change the window from 1 to 60 minutes and adjust thresholds under Rule thresholds. Settings apply to the current session.
+Each rule uses an inclusive rolling five-minute window by default. Change the window from 1 to 60 minutes and adjust thresholds under Detection settings. Settings apply to the current session.
 
 | Finding | Group | Default trigger |
 | --- | --- | --- |
 | Repeated denials | IP | 5 HTTP 401 or 403 responses |
-| Missing paths | IP | 8 HTTP 404 responses, including repeats |
+| Missing paths | IP | 8 HTTP 404 responses across at least two paths by default |
 | Server errors | Path | 3 HTTP 500, 502, 503 or 504 responses |
 | Account failures | Account | 3 authentication failures |
 | Success after failures | Account | 3 failures followed by an authentication success in the same window, resetting after each success |

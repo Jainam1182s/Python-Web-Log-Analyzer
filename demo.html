@@ -61,7 +61,11 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <div class="row"><button id="play">Run again</button><input type="range" min="1" id="cursor" aria-label="Events visible">
 <button id="reset">Reset</button></div>
 </section>
-<details><summary>16 rules · Thresholds · <span id="window"></span></summary>
+<p id="quality"></p>
+<details><summary>Detection settings · 16 rules · <span id="window"></span></summary>
+<p><label><input type="checkbox" id="dedup" checked> Count identical events once</label><br>
+<label><input type="checkbox" id="varied" checked> Require two distinct paths for repeated 404s</label></p>
+<p>Same-millisecond repeats can be real requests. Turn off these filters to inspect every repeat or a single broken link.</p>
 <div id="settings"></div>
 <p>Diversity rules count distinct IPs, accounts or paths. Success after failures counts preceding failures. Adjust a value to recalculate findings.</p></details>
 <details class="guide"><summary>How scoring and privacy work</summary>

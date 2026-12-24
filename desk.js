@@ -18,6 +18,8 @@ function jsonEvent(line) {
   if(row.source==="access"){
     if(!Number.isInteger(x.status)||x.status<100||x.status>599||typeof x.url!=="string"||
        !/^\/[^\s]{0,4095}$/.test(x.url))return null;
+    row.size=Number.isSafeInteger(x.size)&&x.size>0?x.size:0;
+    row.protocol=typeof x.protocol==="string"&&/^HTTP\/[\d.]+$/.test(x.protocol)?x.protocol:"";
     row.status=x.status;row.url=x.url.split(/[?#]/)[0];row.method=x.method??"GET";
     if(typeof row.method!=="string"||!/^[A-Z]{1,24}$/.test(row.method))return null;
   }
@@ -41,6 +43,7 @@ function aliases(rows){
 function casePDF(report){
   const f=report.finding,c=report.incident;
   const lines=["Analysis snapshot: "+(report.generated_utc||"UTC"),report.source+"  /  UTC  /  "+report.window_minutes+" min window",
+    "Excluded duplicates: "+(report.excluded_duplicates||0)+" | Minimum 404 paths: "+(report.minimum_404_paths||1),
     f.rule+"   |   "+f.priority+"   |   Risk "+f.risk+"/100",
     "Entity: "+f.entity,"ATT&CK hypothesis: "+(f.technique||"Unmapped"),
     f.start+" to "+f.end,

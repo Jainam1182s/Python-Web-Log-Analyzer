@@ -5,7 +5,7 @@ from secrets import token_hex
 
 from events import frame, normalize
 
-CASES = ["Normal browsing", "Sign-in review", "Application errors", "Firewall denials", "Missing pages", "Cross-account review"]
+CASES = ["Normal browsing", "Sign-in review", "Application errors", "Firewall denials", "Missing pages", "Cross-account review", "Repeated records"]
 
 
 def generate(case, *, now=None, ref=None):
@@ -35,6 +35,10 @@ def generate(case, *, now=None, ref=None):
         for index in range(5):
             add("auth", "failure")
             events[-1]["account"] += f"-{index}"
+    elif case == "Repeated records":
+        for _ in range(8):
+            add("access", "request", url="/old-link", status=404)
+        add("auth", "failure")
     elif case == "Missing pages":
         for i in range(8):
             add("access", "request", url=f"/retired/{i}", status=404)
@@ -42,4 +46,6 @@ def generate(case, *, now=None, ref=None):
         raise ValueError("Unknown exercise")
     for i, event in enumerate(events):
         event["timestamp"] = (now - timedelta(seconds=(len(events)-1-i)*20)).isoformat()
+    if case == "Repeated records":
+        events.extend([events[-1].copy(), events[-1].copy()])
     return frame([normalize(json.dumps(event)) for event in events])

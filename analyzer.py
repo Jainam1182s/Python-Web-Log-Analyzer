@@ -25,7 +25,13 @@ RULES = [
 COLUMNS = "rule priority group entity events score threshold start end ips paths sources next_check risk technique".split()
 
 
-def detect(df, minutes=5, thresholds=None, *, matches=None):
+def prepare_events(df, deduplicate=True):
+    """Collapse only identical normalized rows in this analysis, never the source."""
+    repeated = df.duplicated(keep="first")
+    return (df.loc[~repeated] if deduplicate else df).reset_index(drop=True), int(repeated.sum())
+
+
+def detect(df, minutes=5, thresholds=None, *, matches=None, varied_paths=False):
     if not 1 <= minutes <= 60:
         raise ValueError("Use a window of 1 to 60 minutes")
     window = pd.Timedelta(minutes=minutes)
@@ -44,7 +50,8 @@ def detect(df, minutes=5, thresholds=None, *, matches=None):
                 continue
             groups.setdefault(entity, []).append(r)
         for entity, group in groups.items():
-            distinct = DISTINCT.get(name, "ip")
+            guard = varied_paths and name == "Missing paths"
+            distinct = "url" if guard else DISTINCT.get(name, "ip")
             queue, ips, best = deque(), Counter(), None
             for i, r in enumerate(group):
                 while queue and r.timestamp - queue[0].timestamp > window:
@@ -65,6 +72,8 @@ def detect(df, minutes=5, thresholds=None, *, matches=None):
                     continue
                 queue.append(r)
                 ips[getattr(r, distinct)] += 1
+                if guard and len(ips) < 2:
+                    continue
                 score = len(ips) if name in DISTINCT else len(queue)
                 if score >= minimum and (best is None or score > best[0]):
                     best = score, i + 1 - len(queue), i

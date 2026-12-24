@@ -23,6 +23,7 @@ def pdf(report):
 
     lines = [
         "Analysis snapshot: " + report.get("generated_utc", "UTC"),
+        f'Excluded duplicates: {report.get("excluded_duplicates", 0)} | Minimum 404 paths: {report.get("minimum_404_paths", 1)}',
         f'{report["source"]}   /   UTC   /   {report["window_minutes"]} min window',
         f'{f["rule"]}   |   {f["priority"]}   |   Risk {f["risk"]}/100',
         'Entity: ' + f["entity"], 'ATT&CK hypothesis: ' + (f["technique"] or "Unmapped"),
