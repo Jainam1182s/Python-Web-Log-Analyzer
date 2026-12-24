@@ -23,12 +23,12 @@ theme = appearance.radio("Theme", ["Dark", "Light", "System"], horizontal=True, 
                                      key="theme", label_visibility="collapsed") or "System"
 mode = st.radio("Workspace", ["SOC simulation", "Live monitoring", "Custom analysis"],
                 horizontal=True, key="workspace", label_visibility="collapsed")
-label = {"Live monitoring": "Operational · SQLite", "Custom analysis": "Operational · In memory"}.get(
+label = {"Live monitoring": "Operational · SQLite", "Custom analysis": "Operational · Local"}.get(
     mode, "Demonstration")
 mast = (ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label)
 brand.html(mast.replace('class="mast"', f'class="mast soc-{theme.lower()}"'))
 st.title({"SOC simulation": "Investigate security events", "Live monitoring": "Monitor shop requests",
-          "Custom analysis": "Analyze an access log"}[mode])
+          "Custom analysis": "Analyze local logs"}[mode])
 origin = mode
 masked = False
 dataset = ""
@@ -67,26 +67,29 @@ elif mode == "SOC simulation":
         st.write(case)
 
 else:
-    upload = st.container().file_uploader("Access logs or JSON Lines", type=["log", "txt", "jsonl"],
-                                      accept_multiple_files=True)
-    st.caption("Streamlit sends files to the Python server. For browser-only processing use the static demo. "
-               "Use sanitized data only. Limit 2 MiB total, 10,000 lines and 8,192 bytes per line.")
-    masked = st.checkbox("Mask IPs, accounts, sessions and paths before display and export", value=True)
-    if upload:
-        if len(upload) > 10 or sum(len(f.getbuffer()) for f in upload) > 2*1024*1024:
-            st.error("Select up to 10 files, at most 2 MiB combined.")
-            st.stop()
-        count = 0
-        digest = hashlib.sha256()
-        for f in upload:
-            raw = f.getvalue()
-            digest.update(len(raw).to_bytes(8, "big"))
-            digest.update(raw)
-            count += raw.count(b"\n") + int(not raw.endswith(b"\n"))
-            if count > 10000 or b"\x00" in raw or any(len(line)>8192 for line in raw.split(b"\n")):
-                st.error("Use plain text within the line limits.")
+    large_mode = st.radio("Input", ["Quick upload", "Large files"], horizontal=True,
+                          key="input_mode") == "Large files"
+    if not large_mode:
+        upload = st.container().file_uploader("Access logs or JSON Lines", type=["log", "txt", "jsonl"],
+                                          accept_multiple_files=True)
+        st.caption("Streamlit sends files to the Python server. For browser-only processing use the static demo. "
+                   "Use sanitized data only. Limit 2 MiB total, 10,000 lines and 8,192 bytes per line.")
+        masked = st.checkbox("Mask IPs, accounts, sessions and paths before display and export", value=True)
+        if upload:
+            if len(upload) > 10 or sum(len(f.getbuffer()) for f in upload) > 2*1024*1024:
+                st.error("Select up to 10 files, at most 2 MiB combined.")
                 st.stop()
-        dataset = digest.hexdigest()
+            count = 0
+            digest = hashlib.sha256()
+            for f in upload:
+                raw = f.getvalue()
+                digest.update(len(raw).to_bytes(8, "big"))
+                digest.update(raw)
+                count += raw.count(b"\n") + int(not raw.endswith(b"\n"))
+                if count > 10000 or b"\x00" in raw or any(len(line)>8192 for line in raw.split(b"\n")):
+                    st.error("Use plain text within the line limits.")
+                    st.stop()
+            dataset = digest.hexdigest()
 
 
 limits = {}
@@ -99,6 +102,12 @@ with st.expander("Detection settings · 16 rules"):
     st.caption("Diversity rules count distinct paths, accounts or IPs. Success after failures counts preceding failures.")
     for name, _, _, _, default, *_ in RULES:
         limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100, default)
+
+
+if mode == "Custom analysis" and large_mode:
+    from large_ui import workspace
+    workspace(minutes, limits, dedup, varied, statuses)
+    st.stop()
 
 
 def load():

@@ -35,7 +35,8 @@ def pdf(report):
     ]
     for row in sorted(report["context"], key=lambda r: r.get("evidence") != "Match")[:8]:
         lines.append(f'{row.get("evidence","Context")}  {row["timestamp"]}  {row["source"]}  {row["status"] or row["action"]}  {row["ip"]}')
-    lines.append("Review JSON for full evidence. A finding alone does not confirm compromise.")
+    lines.append(report.get("coverage", "Review JSON for full evidence.") +
+                 " A finding alone does not confirm compromise.")
     y = header()
     for line in lines:
         for part in wrap(" ".join(line.split()).encode("ascii", "replace").decode(), 87):

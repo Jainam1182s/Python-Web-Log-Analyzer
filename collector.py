@@ -1,11 +1,12 @@
 """Read a continuous line stream. Store normalized events only."""
 from contextlib import closing
 from pathlib import Path
+import argparse
 import json
 import sqlite3
 import sys
 
-from events import frame, parse_log_line
+from events import frame, parse_log_line, bounded_lines
 
 DB = Path(__file__).resolve().parent / "data" / "triage.sqlite3"
 LIMIT = 10000
@@ -19,7 +20,19 @@ def connect(path):
     return db
 
 
-def collect(stream, path=DB):
+def collect(stream, path=DB, *, batch=1, keep=None):
+    if not 1 <= batch <= 5000 or (keep is not None and keep < 1):
+        raise ValueError("Use batches of 1–5000 and positive retention")
+    pending = []
+
+    def commit():
+        with db:
+            db.executemany("INSERT INTO events(payload) VALUES (?)", pending)
+            if keep is not None:
+                db.execute("DELETE FROM events WHERE id <= (SELECT id FROM events "
+                           "ORDER BY id DESC LIMIT 1 OFFSET ?)", (keep,))
+        pending.clear()
+
     accepted = skipped = 0
     with closing(connect(path)) as db:
         for line in stream:
@@ -28,9 +41,12 @@ def collect(stream, path=DB):
                 skipped += 1
                 print(f"Skipped line {accepted + skipped}", file=sys.stderr, flush=True)
                 continue
-            with db:
-                db.execute("INSERT INTO events(payload) VALUES (?)", (json.dumps(row),))
+            pending.append((json.dumps(row),))
             accepted += 1
+            if len(pending) == batch:
+                commit()
+        if pending:
+            commit()
     return accepted, skipped
 
 
@@ -41,5 +57,10 @@ def recent(path=DB):
 
 
 if __name__ == "__main__":
-    good, bad = collect(sys.stdin.buffer)
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--batch", type=int, default=1, help="Flush every N valid events or at EOF")
+    cli.add_argument("--keep-events", type=int, help="Remove older events after each commit")
+    args = cli.parse_args()
+    lines = (raw or b"" for raw in bounded_lines(sys.stdin.buffer))
+    good, bad = collect(lines, batch=args.batch, keep=args.keep_events)
     print(f"Stored {good} events, skipped {bad}")

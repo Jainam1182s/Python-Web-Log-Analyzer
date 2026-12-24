@@ -14,7 +14,7 @@ ACTIONS = {"auth": ("failure", "success"), "firewall": ("deny", "allow"),
 FIELDS = "timestamp source ip account session_id action method url status size protocol".split()
 
 
-def normalize(line):
+def normalize(line, *, track_id=False):
     if isinstance(line, bytes):
         line = line.decode("utf-8", errors="replace")
     line = line.strip()
@@ -63,6 +63,11 @@ def normalize(line):
         row.update(method=method, url=path, status=data["status"],
                    size=min(max(int(data.get("size", 0)), 0), 2**63-1),
                    protocol=data.get("protocol", "") if match_protocol(data) else "")
+    if track_id:
+        event_id = data.get("event_id", "")
+        if not re.fullmatch(r"[a-zA-Z0-9_.:-]{0,128}", event_id):
+            raise ValueError("Invalid event ID")
+        row["event_id"] = event_id
     return row
 
 
@@ -84,3 +89,15 @@ def frame(rows, skipped=0):
     df.attrs["skipped"] = skipped
     return df
 
+
+MAX_LINE = 65536
+
+
+def bounded_lines(stream):
+    while raw := stream.readline(MAX_LINE + 2):
+        if len(raw.rstrip(b"\r\n")) > MAX_LINE or (len(raw) > MAX_LINE and not raw.endswith(b"\n")):
+            while raw and not raw.endswith(b"\n"):
+                raw = stream.readline(MAX_LINE)
+            yield None
+            continue
+        yield raw

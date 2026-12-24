@@ -8,6 +8,8 @@ Collect web and authentication events, group related activity in a rolling windo
 
 **How it works** — `events.py` normalizes input, `collector.py` stores live records, `analyzer.py` detects patterns and `app.py` presents findings. The static demo uses the same rule definitions and a JavaScript implementation tested against Python.
 
+**[Large files](#large-files)** — Open Custom analysis → Large files locally to scan a complete file, inspect a saved finding and export evidence. The public demo includes a compact walkthrough under Custom analysis.
+
 **Live review** — Choose the last 5, 15 or 60 minutes in the Python dashboard to exclude stale activity. The rule window controls how close together events must be. The event time range controls which events are analyzed. All loaded events includes older samples.
 
 | Mode | Python dashboard | Public browser lab |
@@ -49,6 +51,30 @@ python -m venv .venv
 
 Under **SOC simulation**, **Mixed sample** opens the full case and **Access sample** isolates the original 20 HTTP requests.
 
+## Large files
+
+1. Start the local dashboard. Open **Custom analysis → Large files**. Choose the built-in 100,000-record exercise or place a closed UTF-8 Common, Combined or JSON Lines file in `data/inbox/` (`.log`, `.txt`, `.jsonl`) and refresh the list.
+2. Choose detection settings, then **Analyze entire file**. Watch line count, speed and rule progress. A completed run stays available under **Saved scan**. Changing settings requires a new scan.
+3. Choose **Success after failures** in the exercise. Lines 4,999–5,000 are in one batch and lines 5,001–5,002 are in the next. Three failures and a success link to the same account. Verify the success independently before escalating.
+4. Review matching source lines, add a decision and export before switching findings. JSON includes the current evidence page (up to 100 matches). PDF previews up to eight. The explorer can jump to a source line, including excluded copies. Rejected records have line numbers and reasons only.
+
+From the project directory with the virtual environment active, run either command to prepare a saved scan without using the upload form. Refresh the dashboard afterwards.
+
+```powershell
+python large.py --demo 1000000
+python large.py "C:\logs\access.log"
+```
+
+**How it scales** — [large.py](large.py) reads one line at a time, commits up to 5,000 lines per batch (earlier at 8 MiB of serialized values) and indexes SQLite by source, time and investigation fields. After ingestion, each rule reads matching events ordered by entity, UTC time and original line. The same rolling-window function powers both Python analysis paths. Boundaries between batches do not reset detection. Separate saved scans are independent.
+
+**Event identity** — In large-file mode, use an optional JSON `event_id` of up to 128 letters (ASCII), digits, dots, underscores, colons or hyphens. Duplicate checks include that ID and all normalized fields. Different IDs preserve otherwise identical attempts. The same ID with changed fields is retained. Without IDs, identical normalized events can collapse even when genuine. Disable deduplication to count every valid line.
+
+**Limits** — The disk workflow bypasses upload limits. It requires space for the input, database, indexes and temporary sorting. Memory grows with the busiest single entity's active rule window. Lines over 65,536 bytes are drained and flagged. Compressed archives and arbitrary binary logs are unsupported. Use a stable snapshot. Live monitoring separately shows the latest 10,000 arrivals.
+
+**Reproducible example** — The million-record exercise produces 1,000,000 valid records, one excluded repeat, two extra rejected lines and two findings with defaults. A local run took 36.39 seconds for the scan on a 107.2 MiB input and produced a 280.5 MiB database. Workload and hardware affect throughput. The generator uses temporary input and keeps the resulting scan locally.
+
+**Retention** — Each successful scan rotates to a new database in `data/runs/`. Scans persist by default. Adding `--keep-runs 5` to a scan command permanently removes older recognized scan databases beyond the newest five across all inputs, including exercises. Export what you need first. Original logs are untouched. Apply retention only when nobody else is using the scans.
+
 ## Stream events into SQLite
 
 In a second terminal in the project directory, pipe a line-oriented source to the collector. For a quick local exercise, run the following once in a fresh database and watch **Live monitoring → SQLite collector**:
@@ -63,7 +89,9 @@ For continuous input from an existing log, replace the example path with your lo
 Get-Content -LiteralPath 'C:\logs\access.log' -Tail 0 -Wait | .\.venv\Scripts\python.exe collector.py
 ```
 
-Any producer can write newline-delimited records to standard input. It must flush each line for prompt delivery. Stop the pipeline with Ctrl+C. The collector commits each accepted event independently and reports rejected line numbers to stderr. A running dashboard reads the latest 10,000 arrivals in event-time order. Analysis runs when the dashboard refreshes. The collector does not send notifications.
+Any producer can write newline-delimited records to standard input. It must flush each line for prompt delivery. Stop the pipeline with Ctrl+C. By default the collector commits each accepted event independently and reports rejected line numbers to stderr. A running dashboard reads the latest 10,000 arrivals in event-time order. Analysis runs when the dashboard refreshes. The collector does not send notifications.
+
+For burst input, `collector.py --batch 500` commits every 500 valid events and at normal end of input. Partial batches wait and can be lost on interruption. Keep the default of one for immediate visibility. Optional `--keep-events 100000` permanently drops older collector rows on commit and allows SQLite to reuse space. The shop database is separate.
 
 SQLite stores normalized records in `data/triage.sqlite3` across restarts. Each input is appended, so replaying a stream duplicates events. Plan disk retention and restrict database access. Use an isolated checkout for synthetic exercises. Avoid sharing this single-user dashboard on a network.
 

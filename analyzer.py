@@ -31,6 +31,33 @@ def prepare_events(df, deduplicate=True):
     return (df.loc[~repeated] if deduplicate else df).reset_index(drop=True), int(repeated.sum())
 
 
+def strongest(stream, name, minimum, window, guard):
+    """One entity in event order. Keep only the active window and winning endpoints."""
+    queue, counts, addresses = deque(), Counter(), Counter()
+    best = None
+    sequence = name == "Success after failures"
+    for stamp, position, action, value, ip in stream:
+        while queue and stamp - queue[0][0] > window:
+            _, _, old, addr = queue.popleft()
+            for counter, key in ((counts, old), (addresses, addr)):
+                counter[key] -= 1
+                if not counter[key]:
+                    del counter[key]
+        queue.append((stamp, position, value, ip))
+        counts[value] += 1
+        addresses[ip] += 1
+        if (sequence and action == "failure") or (guard and len(counts) < 2):
+            continue
+        score = len(counts) if name in DISTINCT else len(queue) - int(sequence)
+        if score >= minimum and (not best or score > best[0]):
+            best = score, queue[0][:2], (stamp, position), len(queue), len(addresses)
+        if sequence:
+            queue.clear()
+            counts.clear()
+            addresses.clear()
+    return best
+
+
 def detect(df, minutes=5, thresholds=None, *, matches=None, varied_paths=False):
     if not 1 <= minutes <= 60:
         raise ValueError("Use a window of 1 to 60 minutes")
@@ -52,34 +79,12 @@ def detect(df, minutes=5, thresholds=None, *, matches=None, varied_paths=False):
         for entity, group in groups.items():
             guard = varied_paths and name == "Missing paths"
             distinct = "url" if guard else DISTINCT.get(name, "ip")
-            queue, ips, best = deque(), Counter(), None
-            for i, r in enumerate(group):
-                while queue and r.timestamp - queue[0].timestamp > window:
-                    old = queue.popleft()
-                    ips[getattr(old, distinct)] -= 1
-                    if not ips[getattr(old, distinct)]:
-                        del ips[getattr(old, distinct)]
-                if name == "Success after failures":
-                    if r.action == "failure":
-                        queue.append(r)
-                        ips[getattr(r, distinct)] += 1
-                        continue
-                    score = len(queue)
-                    if score >= minimum and (best is None or score > best[0]):
-                        best = score, i - score, i
-                    queue.clear()
-                    ips.clear()
-                    continue
-                queue.append(r)
-                ips[getattr(r, distinct)] += 1
-                if guard and len(ips) < 2:
-                    continue
-                score = len(ips) if name in DISTINCT else len(queue)
-                if score >= minimum and (best is None or score > best[0]):
-                    best = score, i + 1 - len(queue), i
+            stream = ((r.timestamp, i, r.action, getattr(r, distinct), r.ip)
+                      for i, r in enumerate(group))
+            best = strongest(stream, name, minimum, window, guard)
             if best:
-                score, first, last = best
-                hits = group[first:last + 1]
+                score, first, last, _, _ = best
+                hits = group[first[1]:last[1] + 1]
                 if matches is not None:
                     matches[name, entity] = {h.Index for h in hits}
                 results.append(dict(rule=name, priority=priority, group=key, entity=entity,
