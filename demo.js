@@ -12,28 +12,39 @@ function analyze(events, rules, minutes, limits) {
       groups.get(id).push(e);
     }
     for (const [entity, group] of groups) {
-      let bucket = [], best = null;
-      for (const e of group) {
-        bucket = bucket.filter(x => Date.parse(e.timestamp)-Date.parse(x.timestamp) <= minutes*60000);
-        bucket.push(e);
+      const distinct = {"Session IP changes":"ip","Failures across accounts":"account","Missing path diversity":"url"}[name];
+      let first=0, best=null;
+      const seen=new Map();
+      for (let i=0;i<group.length;i++) {
+        const e=group[i];
+        while(first<i && Date.parse(e.timestamp)-Date.parse(group[first].timestamp)>minutes*60000){
+          const old=group[first++][distinct];
+          if(distinct && seen.get(old)===first-1)seen.delete(old);
+        }
+        if(distinct)seen.set(e[distinct],i);
         const sequence = name === "Success after failures";
         if (sequence && e.action !== "success") continue;
-        const score = name === "Session IP changes" ? new Set(bucket.map(x=>x.ip)).size :
-          bucket.length - Number(sequence);
+        const score = distinct ? seen.size : i-first+1-Number(sequence);
         if (score >= minimum && (!best || score > best.score)) {
           best = {rule:name, priority, group:key, entity, score, threshold:minimum,
-            start:bucket[0].timestamp, end:e.timestamp, events:bucket.length, advice, hits:[...bucket]};
+            start:group[first].timestamp, end:e.timestamp, events:i-first+1, advice, first};
         }
-        if (sequence) bucket = [];
+        if (sequence) first=i+1;
       }
-      if (best) findings.push(best);
+      if (best) {
+        best.hits=group.slice(best.first,best.first+best.events);
+        delete best.first;
+        best.risk=Math.min(100,({High:70,Medium:40,Low:15})[priority]+
+          Math.min(20,5*(best.score-minimum))+(new Set(best.hits.map(x=>x.ip)).size>1?10:0));
+        findings.push(best);
+      }
     }
   }
   const rank = {High:0, Medium:1, Low:2};
-  return findings.sort((a,b)=>rank[a.priority]-rank[b.priority]);
+  return findings.sort((a,b)=>rank[a.priority]-rank[b.priority] || b.risk-a.risk);
 }
 
-function start({events, rules, cases}) {
+function start({events, rules, cases, attack}) {
   const el = id => document.getElementById(id);
   const node = (tag,text) => {
     const item = document.createElement(tag);
@@ -45,6 +56,12 @@ function start({events, rules, cases}) {
   cursor.max = cursor.value = events.length;
   cursor.value = events.length;
   let report;
+  const reviews=new Map();
+  function updateQueue(){
+    const counts={};
+    for(const v of reviews.values())counts[v.status]=(counts[v.status]||0)+1;
+    el("queue").textContent=Object.entries(counts).map(([k,v])=>k+" "+v).join("  /  ") || "Select a finding to start";
+  }
   let timer, selected, findings, origin, visible, minutes = 5, limits = {};
   function control(label, value, min, max, update) {
     const wrap = node("label",label);
@@ -66,7 +83,10 @@ function start({events, rules, cases}) {
   function render() {
     visible = events.slice(0,+cursor.value);
     findings = analyze(visible,rules,minutes,limits);
-    el("window").textContent = minutes+" min window";
+    for(const a of findings)a.technique=attack[a.rule]||"";
+    el("high").textContent=findings.filter(a=>a.priority==="High").length+" high priority";
+    el("peakRisk").textContent="Peak risk "+findings.reduce((v,a)=>Math.max(v,a.risk),0)+" / 100";
+    el("interval").textContent=el("window").textContent=minutes+" min window";
     el("stats").textContent = visible.length+" / "+events.length+" events · "+findings.length+" findings";
     const counts = [new Set(visible.filter(e=>e.ip!=="This browser").map(e=>e.ip)).size,
       visible.filter(e=>e.status>=400&&e.status<500).length,
@@ -92,17 +112,18 @@ function start({events, rules, cases}) {
     }));
     const times=[...bins.keys()];
     el("axis").replaceChildren(...(times.length?[times[0],"Peak "+peak+" / min",times.at(-1)]:[]).map(t=>node("div",t)));
-    const id = a => a.rule+"|"+a.entity;
+    const id = a => JSON.stringify([a.rule,a.entity,a.start]);
     const chosen = findings.find(a=>id(a)===selected) || findings[0];
     el("review").replaceChildren(...findings.map(a=>new Option(a.rule+" / "+a.entity,id(a),false,a===chosen)));
     el("review").disabled=!chosen;
     el("review").onchange=()=>{selected=el("review").value;render()};
     el("list").replaceChildren(...findings.map(a=>{
+      const status=reviews.get(id(a))?.status;
       const btn = node("button",a.rule);
-      const priority = node("b",a.priority);
+      const priority = node("b",a.priority+" · "+a.risk);
       priority.className = a.priority;
       btn.prepend(priority);
-      btn.append(node("span",a.entity+" · "+a.events+" events"));
+      btn.append(node("span",a.entity+" · "+a.events+" events"+(status?" · "+status:"")));
       btn.setAttribute("aria-pressed",String(a===chosen));
       btn.onclick = () => { selected=id(a); render(); };
       return btn;
@@ -119,8 +140,9 @@ function start({events, rules, cases}) {
       const nearby = visible.filter(e=>Date.parse(e.timestamp)>=Date.parse(chosen.start)-minutes*60000 &&
         Date.parse(e.timestamp)<=Date.parse(chosen.end)+minutes*60000);
       const direct = nearby.filter(e=>e[chosen.group]===chosen.entity);
-      rows = nearby.filter(e=>direct.includes(e) || direct.some(d=>
-        (d.account && e.account===d.account) || (d.session_id && e.session_id===d.session_id)));
+      const accounts=new Set(direct.map(e=>e.account).filter(Boolean));
+      const sessions=new Set(direct.map(e=>e.session_id).filter(Boolean));
+      rows=nearby.filter(e=>e[chosen.group]===chosen.entity||accounts.has(e.account)||sessions.has(e.session_id));
     }
     const clean = a => {
       const {hits,advice,...fields}=a;
@@ -131,6 +153,31 @@ function start({events, rules, cases}) {
     report={source:origin,window_minutes:minutes,
       thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),
       finding:chosen?clean(chosen):null,context:rows};
+    el("incident").hidden=!chosen;
+    el("risk").textContent=chosen?"Risk "+chosen.risk+" / 100":"";
+    el("technique").textContent=chosen?.technique?"ATT&CK hypothesis · "+chosen.technique:"";
+    if(chosen?.technique){
+      const link=node("a",el("technique").textContent);
+      link.href="https://attack.mitre.org/techniques/"+chosen.technique.replace(".","/")+"/";
+      link.target="_blank"; link.rel="noreferrer noopener";
+      el("technique").replaceChildren(link);
+    }
+    const incident=chosen&&reviews.get(id(chosen))||{status:"Unreviewed",owner:"",notes:""};
+    report.incident=incident;
+    for(const [field,key] of [["state","status"],["owner","owner"],["notes","notes"]]){
+      const input=el(field);
+      input.value=incident[key];
+      input.onfocus=stop;
+      input.oninput=()=>{
+        if(!chosen)return;
+        incident[key]=input.value;
+        reviews.set(id(chosen),incident);
+        updateQueue();
+        if(key==="status"){stop();render();}
+      };
+    }
+    updateQueue();
+    el("pdf").onclick=()=>save("investigation",casePDF(report),true);
     el("download").disabled=el("exportContext").disabled=el("exportFindings").disabled=!chosen;
     el("exportFindings").onclick=()=>save("findings",findings.map(a=>({...clean(a),window_minutes:minutes})));
     el("rows").replaceChildren(...(el("all").checked?visible:rows).map(e=>{
@@ -148,11 +195,12 @@ function start({events, rules, cases}) {
   }
   el("play").onclick = () => {
     if (timer) return stop();
+    if(events.length<2)return;
     if (+cursor.value===events.length) { cursor.value=1; selected=null; }
     el("play").textContent="Pause";
     render();
     timer=setInterval(()=>{
-      cursor.value=+cursor.value+1;
+      cursor.value=Math.min(events.length,+cursor.value+Math.ceil(events.length/100));
       render();
       if (+cursor.value===events.length) stop();
     },450);
@@ -169,14 +217,15 @@ function start({events, rules, cases}) {
   el("all").onchange = render;
   el("download").onclick=()=>save("investigation",report);
   el("exportContext").onclick=()=>save("context",report.context);
-  function save(name,data) {
+  function save(name,data,pdf=false) {
     const link=node("a","");
-    link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
-    link.download=name+".json";
+    link.href=URL.createObjectURL(new Blob([pdf?data:JSON.stringify(data,null,2)],{type:pdf?"application/pdf":"application/json"}));
+    link.download=name+(pdf?".pdf":".json");
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
   intake(el,events,cases,(rows,label)=>{
+    if(label!=="Live · this tab" || origin!==label || !rows.length)reviews.clear();
     events=rows;
     origin=label;
     selected=null;

@@ -1,0 +1,79 @@
+"""Test and package an allowlisted public site. Run from the project root."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+PAGES = ("index.html", "replay.html", "store.html", "journal.html", "pen.html", "cart.html")
+FIXTURES = {
+    "sample.log": "b703c04e11cae9b00756bc47a91d74719f151ae3",
+    "sample.jsonl": "af933f94cd0b273bebf4f3d42b7ad79b7d207f73",
+}
+
+
+def check_site(folder):
+    from historical import synthetic
+    files = {f.name for f in folder.iterdir()}
+    if files != set(PAGES):
+        raise ValueError("Unexpected public files")
+    for name in PAGES:
+        page = (folder / name).read_text("utf8")
+        if any(s in page.lower() for s in ("nasa", "opencitations", "charles university", "polish online",
+                                          "traffic.json", "/*history*/", "/*engine*/", "/*data*/")):
+            raise ValueError(f"Unexpected archive reference or incomplete build in {name}")
+    replay = (folder / "replay.html").read_text("utf8")
+    data = json.JSONDecoder().raw_decode(replay.split("const datasets=", 1)[1])[0]
+    if data != {"synthetic": synthetic()}:
+        raise ValueError("Expected only generated traffic")
+    index = (folder / "index.html").read_text("utf8")
+    if 'id="pdf"' not in index or "function jsonEvent" not in index:
+        raise ValueError("Missing investigation tools")
+
+
+def run(*args, cwd=None):
+    subprocess.run(args, cwd=cwd, check=True)
+
+
+def build(folder):
+    if not shutil.which("node"):
+        raise RuntimeError("Node.js is required for parity tests")
+    for path, expected in FIXTURES.items():
+        actual = subprocess.check_output(["git", "hash-object", "--path="+path, path], text=True).strip()
+        if actual != expected:
+            raise ValueError(f"Review changes to synthetic fixture {path} before release")
+    run(sys.executable, "-m", "unittest", "discover")
+    run(sys.executable, "build_demo.py")
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in PAGES:
+        shutil.copyfile(name, folder / name)
+    check_site(folder)
+
+
+def publish(folder):
+    remote = subprocess.check_output(["git", "remote", "get-url", "origin"], text=True).strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        run("git", "clone", "--single-branch", "--branch", "gh-pages", remote, tmp)
+        if any(f.name not in (*PAGES, ".git") for f in Path(tmp).iterdir()):
+            raise RuntimeError("Review unexpected Pages files before publishing")
+        for name in PAGES:
+            target = Path(tmp) / name
+            if target.is_symlink():
+                raise RuntimeError("Refusing symlink in Pages output")
+            shutil.copyfile(folder / name, target)
+        run("git", "add", "--", *PAGES, cwd=tmp)
+        if subprocess.check_output(["git", "diff", "--cached", "--name-only"], cwd=tmp):
+            run("git", "commit", "-m", "Publish verified SOC dashboard", cwd=tmp)
+            run("git", "push", "origin", "HEAD:gh-pages", cwd=tmp)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--publish", action="store_true", help="Push verified HTML to origin/gh-pages")
+    args = parser.parse_args()
+    out = Path("public-build")
+    build(out)
+    if args.publish:
+        publish(out)

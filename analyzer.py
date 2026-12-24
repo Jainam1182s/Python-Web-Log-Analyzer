@@ -1,6 +1,7 @@
 """Event-time correlation. Keep the strongest window per rule and entity."""
 from collections import Counter, deque
 import pandas as pd
+from triage import EXTRA, DISTINCT, ATTACK, risk
 
 # name, source, matching values, group key, threshold, priority, next check
 RULES = [
@@ -20,8 +21,8 @@ RULES = [
      "Trace the session through application logs and check for a service regression."),
     ("Session IP changes", "*", [], "session_id", 2, "Medium",
      "Verify device continuity. Mobile network changes and proxies can change a client IP."),
-]
-COLUMNS = "rule priority group entity events score threshold start end ips paths sources next_check".split()
+] + EXTRA
+COLUMNS = "rule priority group entity events score threshold start end ips paths sources next_check risk technique".split()
 
 
 def detect(df, minutes=5, thresholds=None):
@@ -43,17 +44,18 @@ def detect(df, minutes=5, thresholds=None):
                 continue
             groups.setdefault(entity, []).append(r)
         for entity, group in groups.items():
+            distinct = DISTINCT.get(name, "ip")
             queue, ips, best = deque(), Counter(), None
             for i, r in enumerate(group):
                 while queue and r.timestamp - queue[0].timestamp > window:
                     old = queue.popleft()
-                    ips[old.ip] -= 1
-                    if not ips[old.ip]:
-                        del ips[old.ip]
+                    ips[getattr(old, distinct)] -= 1
+                    if not ips[getattr(old, distinct)]:
+                        del ips[getattr(old, distinct)]
                 if name == "Success after failures":
                     if r.action == "failure":
                         queue.append(r)
-                        ips[r.ip] += 1
+                        ips[getattr(r, distinct)] += 1
                         continue
                     score = len(queue)
                     if score >= minimum and (best is None or score > best[0]):
@@ -62,8 +64,8 @@ def detect(df, minutes=5, thresholds=None):
                     ips.clear()
                     continue
                 queue.append(r)
-                ips[r.ip] += 1
-                score = len(ips) if name == "Session IP changes" else len(queue)
+                ips[getattr(r, distinct)] += 1
+                score = len(ips) if name in DISTINCT else len(queue)
                 if score >= minimum and (best is None or score > best[0]):
                     best = score, i + 1 - len(queue), i
             if best:
@@ -74,9 +76,10 @@ def detect(df, minutes=5, thresholds=None):
                                     start=hits[0].timestamp, end=hits[-1].timestamp,
                                     ips=len({h.ip for h in hits}), paths=len({h.url for h in hits if h.url}),
                                     sources=", ".join(sorted({h.source for h in hits})),
-                                    next_check=advice))
+                                    next_check=advice, technique=ATTACK.get(name, ""),
+                                    risk=risk(priority, score, minimum, len({h.ip for h in hits}))))
     rank = {"High": 0, "Medium": 1, "Low": 2}
-    return pd.DataFrame(sorted(results, key=lambda a: rank[a["priority"]]), columns=COLUMNS)
+    return pd.DataFrame(sorted(results, key=lambda a: (rank[a["priority"]], -a["risk"])), columns=COLUMNS)
 
 
 def context(df, alert, minutes):

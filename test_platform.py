@@ -44,7 +44,7 @@ class PlatformTests(unittest.TestCase):
 
     def test_exercises(self):
         expected = [set(), {"Account failures", "Success after failures", "Session IP changes"},
-                    {"Application errors", "Server errors"}, {"Firewall denials"}, {"Missing paths"}]
+                    {"Application errors", "Server errors"}, {"Firewall denials"}, {"Missing paths"}, {"Failures across accounts"}]
         for case, names in zip(CASES, expected):
             df = generate(case)
             self.assertEqual(set(detect(df).rule), names)

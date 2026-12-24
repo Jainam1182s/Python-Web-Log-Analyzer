@@ -1,4 +1,8 @@
 import json
+import hashlib
+from collections import Counter
+from triage import mask
+from case_report import pdf
 from pathlib import Path
 
 import pandas as pd
@@ -26,6 +30,9 @@ brand.html(mast.replace('class="mast"', f'class="mast soc-{theme.lower()}"'))
 st.title({"SOC simulation": "Investigate security events", "Live monitoring": "Monitor shop requests",
           "Custom analysis": "Analyze an access log", "Historical replay": "Historical replay"}[mode])
 origin = mode
+masked = False
+dataset = ""
+statuses = ["Unreviewed", "Open", "Investigating", "Escalated", "Resolved", "False positive"]
 if mode == "Historical replay":
     from historical import show_replay
     show_replay()
@@ -34,6 +41,7 @@ if mode == "Historical replay":
 if mode == "Live monitoring":
     source = st.radio("Feed", ["Local shop", "SQLite collector"], key="feed")
     origin = source
+    masked = st.checkbox("Mask identifiers in views and exports", value=False)
     if source == "Local shop":
         st.subheader("Field Notes · local shop")
         st.caption("Only this computer can reach the training site. Open a product or the retired item "
@@ -64,13 +72,30 @@ elif mode == "SOC simulation":
 else:
     upload = st.container().file_uploader("Access logs or JSON Lines", type=["log", "txt", "jsonl"],
                                       accept_multiple_files=True)
-    st.caption("In memory only. Use sanitized files. Reports include identifiers and paths.")
+    st.caption("Streamlit sends files to the Python server. For browser-only processing use the static demo. "
+               "Use sanitized data only. Limit 2 MiB total, 10,000 lines and 8,192 bytes per line.")
+    masked = st.checkbox("Mask IPs, accounts, sessions and paths before display and export", value=True)
+    if upload:
+        if len(upload) > 10 or sum(len(f.getbuffer()) for f in upload) > 2*1024*1024:
+            st.error("Select up to 10 files, at most 2 MiB combined.")
+            st.stop()
+        count = 0
+        digest = hashlib.sha256()
+        for f in upload:
+            raw = f.getvalue()
+            digest.update(len(raw).to_bytes(8, "big"))
+            digest.update(raw)
+            count += raw.count(b"\n") + int(not raw.endswith(b"\n"))
+            if count > 10000 or b"\x00" in raw or any(len(line)>8192 for line in raw.split(b"\n")):
+                st.error("Use plain text within the line limits.")
+                st.stop()
+        dataset = digest.hexdigest()
 
 
 limits = {}
-with st.expander("Rule thresholds"):
+with st.expander("Rule thresholds · 16 rules"):
     minutes = st.slider("Rolling window (minutes)", 1, 60, 5)
-    st.caption("Session IP changes counts distinct IPs. Success after failures counts preceding failures.")
+    st.caption("Diversity rules count distinct paths, accounts or IPs. Success after failures counts preceding failures.")
     for name, _, _, _, default, *_ in RULES:
         limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100, default)
 
@@ -124,6 +149,10 @@ def dashboard():
         st.info("Waiting for events from the selected feed." if mode == "Live monitoring"
                 else "No valid records. Check the format and timezone.")
         return
+    if masked:
+        original = df
+        df = mask(df)
+        st.caption("Masked view · Aliases apply to this batch. Original inputs and stored logs are unchanged.")
     alerts = detect(df, minutes, limits)
     for col, label, value in zip(st.columns(4),
             ["Source IPs", "HTTP client errors", "HTTP server errors", "Findings"],
@@ -137,6 +166,13 @@ def dashboard():
     if mode == "SOC simulation":
         st.download_button("Download synthetic JSON Lines", df.to_json(
             orient="records", lines=True, date_format="iso"), "simulation.jsonl", "application/x-ndjson")
+    top = int(alerts.risk.max()) if not alerts.empty else 0
+    high = int((alerts.priority == "High").sum())
+    st.html(f'<div class="brief"><strong>Investigation queue</strong><span>{high} high priority</span>'
+            f'<span>Peak risk {top} / 100</span><span>{minutes} min window</span></div>')
+    st.caption("16 rules · Base 15 / 40 / 70 by priority. Add 5 per excess unit (up to 20) and 10 for multiple IPs.")
+    st.caption("Risk estimates review priority, not probability. ATT&CK references are hypotheses. "
+               "Case details stay in this session. Export before closing. Notes and owner are unmasked.")
     left, right = st.columns([1, 2], border=True)
     with left:
         st.subheader("Findings")
@@ -144,7 +180,7 @@ def dashboard():
         if alerts.empty:
             st.info("No threshold reached.")
         else:
-            st.dataframe(alerts, column_order=["rule", "priority", "entity", "events"], hide_index=True, width="stretch")
+            st.dataframe(alerts, column_order=["rule", "risk", "priority", "entity", "events"], hide_index=True, width="stretch")
             st.download_button("Export findings", alerts.assign(window_minutes=minutes).to_json(
                 orient="records", date_format="iso"), "findings.json", "application/json")
 
@@ -156,6 +192,10 @@ def dashboard():
             related = context(df, alert, minutes)
             st.write(f"{alert.priority} priority · {alert.events} matching events · "
                      f"{alert.ips} IPs · {alert.sources}")
+            st.markdown(f"**Risk {alert.risk} / 100**")
+            if alert.technique:
+                code = alert.technique.replace(".", "/")
+                st.markdown(f"[ATT&CK hypothesis · {alert.technique}](https://attack.mitre.org/techniques/{code}/)")
             st.markdown("**What to check next**")
             st.info(alert.next_check)
             st.markdown("**Evidence timeline**")
@@ -164,10 +204,29 @@ def dashboard():
             st.dataframe(related, hide_index=True, width="stretch")
             st.download_button("Export context", related.to_json(orient="records", date_format="iso"),
                                "context.json", "application/json")
-            report = dict(source=origin, window_minutes=minutes, thresholds=limits,
+            identity = alert.entity
+            if masked:
+                identity = original.loc[df[alert.group] == alert.entity, alert.group].iloc[0]
+            case_id = hashlib.sha256(json.dumps([origin, dataset, masked, alert.rule, identity,
+                                                alert.start.isoformat()]).encode()).hexdigest()
+            cases = st.session_state.setdefault("reviews", {})
+            saved = cases.get(case_id, {"status":"Unreviewed", "owner":"", "notes":""})
+            st.markdown("**Incident review**")
+            status = st.selectbox("Status", statuses, index=statuses.index(saved["status"]), key="s"+case_id)
+            owner = st.text_input("Owner", value=saved["owner"], max_chars=48, key="o"+case_id)
+            notes = st.text_area("Investigation notes", value=saved["notes"], max_chars=500, key="n"+case_id)
+            incident = dict(status=status, owner=owner, notes=notes)
+            if incident != saved:
+                cases[case_id] = incident
+            if cases:
+                totals = Counter(c["status"] for c in cases.values())
+                st.caption("Session reviews · " + " / ".join(f"{k} {v}" for k, v in totals.items()))
+            report = dict(source=origin + (" (masked)" if masked else ""), incident=incident, window_minutes=minutes, thresholds=limits,
                           finding=json.loads(alerts.loc[[alert.Index]].to_json(
                               orient="records", date_format="iso"))[0],
                           context=json.loads(related.to_json(orient="records", date_format="iso")))
+            st.caption("PDF summary uses ASCII and up to eight related events. JSON preserves full evidence.")
+            st.download_button("Download PDF summary", pdf(report), "investigation.pdf", "application/pdf")
             st.download_button("Download investigation report", json.dumps(report, indent=2),
                                "investigation.json", "application/json")
         else:

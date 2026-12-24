@@ -4,6 +4,14 @@ function readAccess(text) {
   let skipped = 0;
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
+    if(line.length>8192 || line.includes("\0")){skipped++;continue;}
+    if(line.trimStart().startsWith("{")){
+      let row;
+      try{row=jsonEvent(line)}catch{}
+      if(row)result.push(row);else skipped++;
+      if(result.length>2000)throw Error("Limit the file to 2,000 events.");
+      continue;
+    }
     const match = line.length <= 8192 && line.trim().match(
       /^(\S+) \S+ (\S+) \[(\d\d)\/([A-Za-z]{3})\/(\d{4}):(\d\d:\d\d:\d\d) ([+-]\d{4})\] "([A-Z]+) (\/[^ ]*) HTTP\/[\d.]+" ([1-5]\d\d) (?:-|\d+)(?:\s|$)/);
     if (!match) { skipped++; continue; }
@@ -12,13 +20,13 @@ function readAccess(text) {
     const m = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ").indexOf(month)+1;
     const date = year+"-"+String(m).padStart(2,"0")+"-"+day;
     const stamp = Date.parse(date+"T"+clock+offset.slice(0,3)+":"+offset.slice(3));
-    if (parts.length!==4 || parts.some(v=>!/^(0|[1-9]\d{0,2})$/.test(v)||+v>255) ||
+    if (user.length>128 || method.length>24 || target.length>4096 || /[\x00-\x1f]/.test(target) || parts.length!==4 || parts.some(v=>!/^(0|[1-9]\d{0,2})$/.test(v)||+v>255) ||
         !Number.isFinite(stamp) || new Date(date).toISOString().slice(0,10)!==date) {
       skipped++; continue;
     }
     result.push({ip,account:user==="-"?"":user,session_id:"",source:"access",action:"request",
       method,url:target.split(/[?#]/)[0],status:+code,timestamp:new Date(stamp).toISOString()});
-    if (result.length>500) throw Error("Choose a sample with at most 500 valid requests.");
+    if (result.length>2000) throw Error("Choose a sample with at most 2,000 valid events.");
   }
   return {rows:result.sort((a,b)=>a.timestamp.localeCompare(b.timestamp)),skipped};
 }
@@ -33,7 +41,7 @@ function intake(el, original, cases, load) {
     if(!Object.hasOwn(cases,name)) return load(rows,"Synthetic · "+name);
     const ref=String(Math.floor(Math.random()*1000000)).padStart(6,"0");
     const delta=Date.now()-Date.parse(rows[rows.length-1].timestamp);
-    load(rows.map(e=>({...e,account:"demo-"+ref,session_id:"lab-"+ref,
+    load(rows.map(e=>({...e,account:"demo-"+ref+(name==="Cross-account review"?e.account.slice(-2):""),session_id:"lab-"+ref,
       timestamp:new Date(Date.parse(e.timestamp)+delta).toISOString()})), "Synthetic · "+name);
   }
   el("generate").onclick=()=>{
@@ -62,6 +70,7 @@ function intake(el, original, cases, load) {
     exercise();
   };
   el("clear").onclick=()=>{live=[];switchTo("live")};
+  el("mask").onchange=()=>switchTo("custom");
   el("forget").onclick=()=>switchTo("custom");
   el("visit").onclick=async()=>{
     const path=el("product").value, version=generation;
@@ -84,11 +93,13 @@ function intake(el, original, cases, load) {
     load([],"Local file");
     if(!file)return;
     try {
-      if(file.size>1024*1024)throw Error("Choose a file of 1 MiB or less.");
-      const parsed=readAccess(await file.text());
+      if(!/\.(log|txt|jsonl)$/i.test(file.name)||file.size>2*1024*1024)throw Error("Choose a .log, .txt or .jsonl file up to 2 MiB.");
+      const raw=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+      if(raw.includes("\0")||raw.split("\n",10002).length>10001)throw Error("Choose plain text with at most 10,000 lines.");
+      const parsed=readAccess(raw);
       if(version!==generation)return;
-      load(parsed.rows,"Local file");
-      el("message").textContent=parsed.rows.length+" valid requests · "+parsed.skipped+" skipped lines";
+      load(el("mask").checked?aliases(parsed.rows):parsed.rows,el("mask").checked?"Masked file":"Unmasked file");
+      el("message").textContent=parsed.rows.length+" valid events · "+parsed.skipped+" skipped lines";
     }catch(error){if(version===generation)el("message").textContent=error.message}
   };
   switchTo(["live","custom"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "simulation");

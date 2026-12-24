@@ -20,7 +20,7 @@ class UpgradeTests(unittest.TestCase):
         df = sample()
         findings = detect(df)
         self.assertEqual(len(df), 34)
-        self.assertEqual(set(findings.rule), {r[0] for r in RULES})
+        self.assertEqual(set(findings.rule), {r[0] for r in RULES[:8]})
         alert = findings.iloc[0]
         self.assertEqual((alert.entity, alert.events, alert.ips), ("user-17", 4, 2))
         linked = context(df, alert, 5)

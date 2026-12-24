@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Web Log Analyzer · SOC Lab</title>
 <style>
@@ -49,8 +50,8 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <label>Page <select id="product"><option value="store.html">Shop home</option><option value="pen.html">Pen</option><option value="journal.html">Journal</option><option value="cart.html">Cart</option></select></label>
 <button id="visit">Send request</button> <button id="clear">Clear history</button>
 </div>
-<div id="custom" hidden><p>Choose a sanitized IPv4 Common or Combined log. Up to 500 requests and 1 MiB. The file stays in this tab. Exports can include IPs, account names and paths. Use Python for JSON Lines, IPv6 or larger files.</p>
-<input type="file" id="file" aria-label="Access log" accept=".log,.txt"> <button id="forget">Clear file</button></div>
+<div id="custom" hidden><p>Browser only · IPv4 Common, Combined or JSON Lines · 2 MiB, 2,000 events. Use authorized, sanitized data. Changing masking clears the current file and cases.</p>
+<label><input type="checkbox" id="mask" checked> Mask IPs, accounts, sessions and paths</label><br><input type="file" id="file" aria-label="Access log" accept=".log,.txt,.jsonl"> <button id="forget">Clear file</button></div>
 <div role="status" id="message"></div>
 <div class="metrics"><div>Source IPs<b id="sources"></b></div><div>HTTP client errors<b id="clients"></b></div><div>HTTP server errors<b id="servers"></b></div><div>Findings<b id="count"></b></div></div>
 <section>
@@ -60,18 +61,30 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <div class="row"><button id="play">Replay</button><input type="range" min="1" id="cursor" aria-label="Events visible">
 <button id="reset">Reset</button></div>
 </section>
-<details><summary>Rule thresholds · <span id="window"></span></summary>
+<details><summary>16 rules · Thresholds · <span id="window"></span></summary>
 <div id="settings"></div>
-<p>Thresholds count matching events, except for distinct IPs per session and failures before an authentication success. Adjust a value to recalculate findings.</p></details>
+<p>Diversity rules count distinct IPs, accounts or paths. Success after failures counts preceding failures. Adjust a value to recalculate findings.</p></details>
+<details class="guide"><summary>How scoring and privacy work</summary>
+<p>Start at 15, 40 or 70 for low, medium or high. Each unit above threshold adds 5, up to 20. Multiple source IPs add 10. The maximum is 100. Related rules can overlap.</p>
+<p>Files are parsed in this tab. Only the theme preference is saved by this site. Masking replaces four fields with aliases before analysis. Check notes and exports for sensitive information. Clear the file before leaving a shared device.</p>
+<a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/PRIVACY.md" rel="noreferrer" target="_blank">Privacy guide</a></details>
+<div class="brief"><strong>Investigation queue</strong><span id="high"></span><span id="peakRisk"></span><span id="interval"></span></div>
+<p id="queue" role="status"></p>
 <div class="grid">
 <article><h2>Findings</h2><p>Strongest window per rule and entity.</p><button id="exportFindings">Export findings</button><div id="list"></div></article>
 <article id="case"><h2>Automatic investigation</h2><label>Review finding <select id="review"></select></label><p><small id="badge"></small></p><h2 id="title"></h2><p id="summary"></p>
+<div class="signal"><b id="risk"></b><span id="technique"></span></div>
 <h2>What to check next</h2><p id="advice"></p>
 <div class="row"><strong>Evidence timeline</strong><button id="exportContext">Export context</button><label><input id="all" type="checkbox"> All events</label></div>
 <p>Highlighted rows triggered this finding. Other rows provide context.</p>
 <div class="scroll"><table><thead><tr><th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
-<button id="download">Download investigation report</button></article></div>
-<p>An alert is a prompt for review. Check the source and surrounding events before escalating.</p>
+<fieldset id="incident"><legend>Incident review</legend>
+<label>Status <select id="state"><option>Unreviewed</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></label>
+<label>Owner <input id="owner" maxlength="48" placeholder="Analyst alias"></label>
+<textarea id="notes" maxlength="500" rows="3" aria-label="Investigation notes" placeholder="Evidence, reasoning and next steps"></textarea>
+<p>Saved in this tab for this dataset only. Export before switching. Notes and owner are unmasked.</p>
+<button id="pdf">Download PDF summary</button> <button id="download">Download investigation report</button></fieldset></article></div>
+<p>Risk is a triage score, not a probability. ATT&amp;CK links are hypotheses. PDF summaries use ASCII and show up to eight evidence rows. An alert is a prompt for review. Check the source and surrounding events before escalating.</p>
 <script>
 /*ENGINE*/
 start(/*DATA*/);

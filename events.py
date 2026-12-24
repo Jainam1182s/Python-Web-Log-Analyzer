@@ -55,7 +55,7 @@ def normalize(line):
         if type(data["status"]) is not int or not 100 <= data["status"] <= 599:
             raise ValueError("Invalid status")
         path = data["url"].split("?")[0].split("#")[0]
-        if not path.startswith("/") or len(path) > 4096:
+        if any(ord(c) < 32 for c in path) or not path.startswith("/") or len(path) > 4096:
             raise ValueError("Expected path")
         method = data.get("method", "GET")
         if not re.fullmatch("[A-Z]{1,24}", method):
