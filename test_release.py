@@ -53,41 +53,28 @@ class ReleaseTests(unittest.TestCase):
         df=frame(rows)
         found=detect(df)
         self.assertTrue(set(r[0] for r in RULES[8:])<=set(found.rule))
-        script="\n".join(Path(n).read_text("utf8") for n in ["desk.js","preview.js","demo.js"])+r"""
+        script="\n".join(Path(n).read_text("utf8") for n in ["desk.js","lab.js","demo.js"])+r"""
 const assert=require("node:assert/strict");
 const {rows,rules}=JSON.parse(require("fs").readFileSync(0,"utf8"));
-const safe=readAccess(JSON.stringify({...rows[0],token:"private",url:"/ok?token=private"}));
-assert.equal(safe.rows[0].url,"/ok");
-assert.ok(!JSON.stringify(aliases(safe.rows)).includes("private"));
-assert.ok(!JSON.stringify(aliases(safe.rows)).includes("192.0.2."));
-assert.equal(readAccess('{"ip":"x"}').skipped,1);
-assert.equal(readAccess("x".repeat(8193)).skipped,1);
-const example=JSON.stringify(rows[0])+"\n";
-assert.equal(readAccess(example.repeat(1000)).rows.length,1000);
-assert.throws(()=>readAccess(example.repeat(1001)),/1,000/);
-assert.equal(readAccess("\n".repeat(5000)).rows.length,0);
-assert.throws(()=>readAccess("\n".repeat(5000)+"bad"),/5,000/);
+const masked=aliases(rows);
+assert.notEqual(masked[0].ip,rows[0].ip);
+assert.notEqual(masked[0].url,rows[0].url);
+assert.equal(masked[0].ip,masked[1].ip);
 global.Option=class {};
 global.location={hash:"#custom"};
 const controls={};
-const el=id=>controls[id]??={add(){},setAttribute(){}};
+const el=id=>controls[id]??={add(){},setAttribute(){},focus(){},scrollIntoView(){}};
 let loaded;
+el("mask").checked=true;
 intake(el,rows,{},data=>{loaded=data});
-(async()=>{
- const file={name:"sample.jsonl",size:1048577,arrayBuffer:async()=>Buffer.from(example)};
- el("file").files=[file];
- el("file").onchange();
- assert.equal(loaded.length,0);
- await el("analyzeFile").onclick();
- assert.match(el("message").textContent,/1 MiB/);
- assert.equal(loaded.length,0);
- file.size=1048576;
- el("file").onchange();
- await el("analyzeFile").onclick();
- assert.equal(loaded.length,1);
- el("forget").onclick();
- assert.equal(loaded.length,0);
-})().catch(error=>{console.error(error);process.exitCode=1});
+assert.deepEqual(loaded,masked);
+el("mask").checked=false;
+el("mask").onchange();
+assert.deepEqual(loaded,rows);
+el("sample").value="web";
+el("sample").onchange();
+assert.deepEqual(loaded,rows.filter(row=>row.source==="access"));
+assert.ok(!("file" in controls) && !("analyzeFile" in controls));
 const f=analyze(rows,rules,5,{});
 const pdf=casePDF({source:"test",window_minutes:5,finding:{...f[0],next_check:"Review"},
  incident:{owner:"SOC",status:"Open",notes:"test ) endstream"},context:rows});

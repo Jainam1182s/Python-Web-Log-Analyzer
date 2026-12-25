@@ -17,7 +17,8 @@ def sample():
                      ignore_index=True).sort_values("timestamp", kind="stable")
 
 
-if __name__ == "__main__":
+def build_pages(folder):
+    folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime(2026, 10, 10, 9, 3, tzinfo=timezone.utc)
     cases = {name: json.loads(generate(name, now=stamp, ref="sample").to_json(orient="records", date_format="iso"))
              for name in CASES}
@@ -27,7 +28,7 @@ if __name__ == "__main__":
         html = page(route).decode().replace('href="./"', 'href="store.html"')
         html = html.replace('<a href="retired.html">Retired item</a>', '<a href="./">SOC lab</a>')
         html = html.replace("Each page visit makes a real HTTP request. Check the monitoring dashboard for its status.", "Training storefront. Use the SOC lab to measure HTTP responses.")
-        Path(target).write_text(html, encoding="utf8")
+        (folder / target).write_text(html, encoding="utf8")
     payload = json.dumps(dict(policy=POLICY, attack=ATTACK, rules=RULES, cases=cases, events=json.loads(sample().to_json(
         orient="records", date_format="iso"))), ensure_ascii=True).replace("<", r"\u003c")
     html = Path("demo.html").read_text(encoding="utf8")
@@ -37,5 +38,9 @@ if __name__ == "__main__":
     style = Path("soc.css").read_text(encoding="utf8")
     html = html.replace("/*SOC*/", style)
     script = Path("desk.js").read_text(encoding="utf8") + "\n" + Path("lab.js").read_text(encoding="utf8") + "\n" + Path("demo.js").read_text(encoding="utf8")
-    Path("index.html").write_text(html.replace("/*ENGINE*/", script).replace("/*DATA*/", payload),
+    (folder / "index.html").write_text(html.replace("/*ENGINE*/", script).replace("/*DATA*/", payload),
                                   encoding="utf8")
+
+
+if __name__ == "__main__":
+    build_pages(Path("public-build"))

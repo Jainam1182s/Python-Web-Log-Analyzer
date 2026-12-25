@@ -9,7 +9,6 @@ data/
 *.jsonl
 !sample.jsonl
 index.html
-
 replay.html
 *.zpaq
 *.tar.gz
@@ -21,7 +20,6 @@ cart.html
 /traffic.json
 /nasa_replay.py
 /LogFiles/
-/DATA_SOURCES.md
 
 /public-build/
 .env

@@ -25,7 +25,7 @@ def check_site(folder):
     index = (folder / "index.html").read_text("utf8")
     if any(marker in index for marker in ('type="file"', 'fetch(', 'arrayBuffer(', 'XMLHttpRequest')) or "Synthetic data only" not in index:
         raise ValueError("Public site must be synthetic only")
-    if 'id="pdf"' not in index or "function jsonEvent" not in index:
+    if 'id="pdf"' not in index or "function casePDF" not in index or "function intake" not in index:
         raise ValueError("Missing investigation tools")
 
 
@@ -41,10 +41,8 @@ def build(folder):
         if actual != expected:
             raise ValueError(f"Review changes to synthetic fixture {path} before release")
     run(sys.executable, "-m", "unittest", "discover")
-    run(sys.executable, "build_demo.py")
-    folder.mkdir(parents=True, exist_ok=True)
-    for name in PAGES:
-        shutil.copyfile(name, folder / name)
+    from build_demo import build_pages
+    build_pages(folder)
     check_site(folder)
 
 

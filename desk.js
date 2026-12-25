@@ -1,31 +1,3 @@
-// Browser-only processing. Never copy arbitrary fields into the event model.
-function jsonEvent(line) {
-  const x=JSON.parse(line);
-  const actions={auth:["success","failure"],access:["request"],firewall:["deny","allow"],app:["ok","error"]};
-  const action=x.action??"request";
-  if(typeof x.source!=="string" || !Object.hasOwn(actions,x.source) || !actions[x.source].includes(action)) return null;
-  if(typeof x.ip!=="string" || !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(x.ip) ||
-     x.ip.split(".").some(n=>String(+n)!==n||+n>255)) return null;
-  if(typeof x.timestamp!=="string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(x.timestamp) ||
-     new Date(x.timestamp.slice(0,10)).toISOString().slice(0,10)!==x.timestamp.slice(0,10))return null;
-  const row={source:x.source,ip:x.ip,action,timestamp:new Date(x.timestamp).toISOString(),status:0,method:"",url:""};
-  for(const key of ["account","session_id"]){
-    const v=x[key]??"";
-    if(typeof v!=="string" || !/^[\w@.+:-]{0,128}$/.test(v))return null;
-    row[key]=v==="-"?"":v;
-  }
-  if(row.source==="auth"&&!row.account)return null;
-  if(row.source==="access"){
-    if(!Number.isInteger(x.status)||x.status<100||x.status>599||typeof x.url!=="string"||
-       !/^\/[^\s]{0,4095}$/.test(x.url))return null;
-    row.size=Number.isSafeInteger(x.size)&&x.size>0?x.size:0;
-    row.protocol=typeof x.protocol==="string"&&/^HTTP\/[\d.]+$/.test(x.protocol)?x.protocol:"";
-    row.status=x.status;row.url=x.url.split(/[?#]/)[0];row.method=x.method??"GET";
-    if(typeof row.method!=="string"||!/^[A-Z]{1,24}$/.test(row.method))return null;
-  }
-  return row;
-}
-
 function aliases(rows){
   const fields={ip:"IP",account:"Account",session_id:"Session",url:"/Path"};
   const tables=new Map(Object.keys(fields).map(k=>[k,new Map()]));

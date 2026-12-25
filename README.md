@@ -1,55 +1,14 @@
-# Web Log Analyzer | Security monitoring and investigation
+# Web Log Analyzer
 
-**[Open the interactive SOC lab](https://jainam1182s.github.io/Python-Web-Log-Analyzer/)** · [Rules](analyzer.py) · [Collector](collector.py) · [Test cases](test_upgrade.py)
+[Open the synthetic demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/) · [Setup and monitoring](OPERATIONS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [PostgreSQL guide](POSTGRESQL.md)
 
-Collect web and authentication events, group related activity in a rolling window, and investigate what triggered each finding. The Python dashboard runs 40 checks. Docker uses PostgreSQL and the standalone laptop version uses SQLite. The public lab uses only generated examples.
+Investigate suspicious sign-ins, unusual web requests and changes in account activity. The Python dashboard runs 40 checks and links each finding to supporting events. Export a PDF summary, JSON investigation or CSV evidence.
 
-**Choose a workspace** · The desktop opens on **Operational → Overview**. Use Data sources to set up monitoring, then open Live monitoring. Alerts and Investigations use the last dashboard snapshot with its source and time. Reports holds up to 20 recently opened findings per workspace in this session. Large disk scans have a separate paged viewer and exports. Saved reviews persist, with new training reviews written to a separate table. Existing legacy reviews remain in their original store. Dashboard rule preferences are separate per workspace and session.
+## Try an investigation
 
-Switch to **Demonstration** for the guided tour, SOC Simulation, Live simulation, Training shop, Large log lab and privacy exercise. The static site opens in Demonstration and uses synthetic records only. Never send exercise files to a production collector.
+Open **SOC Simulation → Mixed sample** in the demo. Select **Success after failures** to inspect the three failed attempts and the subsequent sign-in. Change the detection window to one minute and check which events still qualify.
 
-**[Private monitoring and Trust Center](PRIVACY.md)** — Choose **Live monitoring → Private agent** for local analysis with sharing off. An optional, separate team portal accepts severity counts and approved rule numbers. [Try the synthetic privacy preview](https://jainam1182s.github.io/Python-Web-Log-Analyzer/#live) after starting the simulated feed. The team service requires PostgreSQL and an external identity provider. Keep the Streamlit dashboard private.
-
-**[Learn PostgreSQL](POSTGRESQL.md)** · **[Connect your website](OPERATIONS.md#connect-your-website)**
-
-**Website monitoring** — Open **Operational → Data sources → Website → Connect Website**. Verify your domain once and choose an authorized log on Windows or pair a forwarding agent. Leave the dashboard process running to monitor new lines in the background. Saved connections recheck ownership on startup. [Try the three-step simulation](https://jainam1182s.github.io/Python-Web-Log-Analyzer/#live).
-
-**[Deployment and detection guide](OPERATIONS.md)** · [24 behavior checks](behavior.yaml) · [Behavior tests](test_behavior.py)
-
-**Identity investigation** — Select **Demonstration → SOC Simulation → Identity to export**. Seven synthetic events link MFA prompts, a successful login, a role change and a bulk export. Select **Sign-in followed by sensitive actions** to inspect related findings. Verify who authorized the export. The public demo includes this guided exercise plus 16 core rules for synthetic samples. Full behavior analysis and stored reviews run in Python.
-
-**One-minute walkthrough** — Open Demonstration → SOC Simulation, choose Mixed sample and inspect **Success after failures**. Three failed sign-ins followed by a success span two IPs. The account links them. Look for **Match** rows in the timeline, check nearby **Context**, then save a decision and download the report. A successful sign-in warrants verification with the account owner.
-
-**How it works** — `events.py` normalizes input, `collector.py` stores live records, `analyzer.py` detects patterns and `app.py` presents findings. The static demo shares the core rule definitions and a JavaScript implementation tested against Python.
-
-**[Log Analysis](#large-files)** — Drop your files and choose **Start analysis**. The dashboard selects the processing method automatically. To practice, open **SOC Simulation** and choose a batch exercise. The public demo includes a short walkthrough without the large dataset.
-
-**Live review** — Choose the last 5, 15 or 60 minutes in the Python dashboard to exclude stale activity. The rule window controls how close together events must be. The event time range controls which events are analyzed. All loaded events includes older samples.
-
-| Mode | Python dashboard | Public browser lab |
-| --- | --- | --- |
-| Live monitoring | Connect a verified site and agent, follow a collector or private agent | Replay a synthetic seven-event identity incident |
-| SOC Simulation | Run small scenarios or use the Large log lab, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
-| Log Analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Compare two built-in samples with optional masking |
-
-GitHub Pages contains synthetic exercises only. Real logs, website checks and saved investigations stay in your own deployment.
-
-## Make your own logs
-
-1. Launch the Python dashboard below. Select **Demonstration → Training shop → Start local shop** and open **Visit the shop**.
-2. Click **Journal**, **Pen** and **Cart**. Open **Retired item** for a real 404. The dashboard polls every three seconds. For a short exercise, turn off **Require two distinct paths for repeated 404s**, lower **Missing paths** to 2 and open the retired item twice within five minutes.
-3. Review the finding and download its JSON investigation report with the threshold, recommended checks and nearby evidence. These requests demonstrate how ordinary broken links can trigger a finding.
-4. Choose **Stop local shop** when finished. The shop binds to a random loopback port and accepts no credentials or orders. It stores normalized GET records in `data/storefront.sqlite3`, drops query strings and records unrecognized paths as `/unknown`. The shop runs until stopped or the Python process exits. Other local tabs share its state.
-
-Small **SOC Simulation** exercises run in memory. Choose normal browsing, a sign-in review, application errors, firewall denials, cross-account review or missing pages. Each new run replaces the exercise and uses generated identifiers. Use **Download synthetic JSON Lines** to try the same data in **Log Analysis**. These exercises generate records without sending requests to other systems.
-
-## Investigate the sign-in
-
-1. Open the lab and select **Success after failures**. The highlighted events show three failures for `user-17` and an authentication success at 09:01:30 UTC. Verify who signed in using MFA and device records before concluding that the account was compromised.
-2. Set the detection window to one minute. The first failure now falls outside the window and the finding disappears. Reset and select **Run again** to see when each rule first fires.
-3. Select **Repeated denials**. Five HTTP 401s are followed by a 200. An HTTP response alone cannot establish the login outcome, and a shared IP cannot establish identity.
-
-The default mixed exercise contains 34 synthetic records and eight findings. The public site has no connection to your local database.
+The public lab uses generated records only. It supports 16 core checks and a guided identity incident. To monitor authorized logs, run the private dashboard locally.
 
 ## Run locally
 
@@ -63,11 +22,27 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-Under **SOC Simulation**, **Mixed sample** opens the full case and **Access sample** isolates the original 20 HTTP requests.
+Open [the dashboard](http://127.0.0.1:8501) on this computer. Keep Streamlit on loopback for a single trusted operator.
+
+| Workspace | Where to start |
+| --- | --- |
+| Operational | Use **Log Analysis** for files or **Data sources** to configure a website, private agent or collector. Open **Live monitoring** to follow incoming events. |
+| Demonstration | Use **SOC Simulation** for generated cases, **Training shop** for local requests or **Large log lab** for batch exercises. |
+
+**Alerts** and **Investigations** use the latest dashboard snapshot. **Reports** holds up to 20 recently opened findings per workspace in the current session. Large scans have a separate paged viewer. Choose **Save review** to retain a decision.
+
+For monitoring without sending events off the log computer, use the [private agent](PRIVACY.md). The [website wizard](OPERATIONS.md#connect-your-website) verifies domain control and requires an authorized log source. A website URL alone cannot provide private logs.
+
+## Make your own logs
+
+1. Launch the Python dashboard. Select **Demonstration → Training shop → Start local shop** and open **Visit the shop**.
+2. Click **Journal**, **Pen** and **Cart**. Open **Retired item** for a real 404. The dashboard polls every three seconds. For a short exercise, turn off **Require two distinct paths for repeated 404s**, lower **Missing paths** to 2 and open the retired item twice within five minutes.
+3. Review the finding and download its JSON investigation report with the threshold, recommended checks and nearby evidence. These requests demonstrate how ordinary broken links can trigger a finding.
+4. Choose **Stop local shop** when finished. The shop binds to a random loopback port and accepts no credentials or orders. It stores normalized GET records in `data/storefront.sqlite3`, drops query strings and records unrecognized paths as `/unknown`. The shop runs until stopped or the Python process exits. Other local tabs share its state.
 
 ## Large files
 
-**Your files** — On the Windows laptop, open **Log Analysis → Choose files on this computer**. Select up to ten closed, authorized UTF-8 Common, Combined or JSON Lines files (`.log`, `.txt`, `.jsonl`). Choose **Start analysis**. The native Windows dialog reads directly from disk without an upload limit or inbox copy. It requires Tk and a loopback-only server. Available disk space and memory still limit scan size.
+**Your files** — On Windows, open **Log Analysis → Choose files on this computer**. Select up to ten closed, authorized UTF-8 Common, Combined or JSON Lines files (`.log`, `.txt`, `.jsonl`). Choose **Start analysis**. The native Windows dialog reads directly from disk without an upload limit or inbox copy. It requires Tk and a loopback-only server. Available disk space and memory still limit scan size.
 
 **Other options** — Streamlit drag and drop buffers uploads (128 MiB total). The optional inbox accepts closed snapshots in `data/inbox/` when no files are selected.
 
@@ -100,13 +75,7 @@ python large.py "C:\logs\access.log"
 
 ## Stream events into SQLite
 
-In a second terminal in the project directory, pipe a line-oriented source to the collector. For a quick local exercise, run the following once in a fresh database and watch **Live monitoring → SQLite collector**:
-
-```powershell
-Get-Content sample.jsonl | ForEach-Object { $_; Start-Sleep -Seconds 1 } | .\.venv\Scripts\python.exe collector.py
-```
-
-For continuous input from an existing log, replace the example path with your log location:
+Select **Operational → Live monitoring → Log Collector**. In a second PowerShell terminal, replace the example path with an authorized log file.
 
 ```powershell
 Get-Content -LiteralPath 'C:\logs\access.log' -Tail 0 -Wait | .\.venv\Scripts\python.exe collector.py
