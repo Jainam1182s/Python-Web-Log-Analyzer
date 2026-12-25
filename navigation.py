@@ -54,9 +54,20 @@ def overview(demo, section):
         st.caption("Private workspace · "+str(len(hosts))+" configured websites")
         actions = [("Connect a source", "Data sources"), ("Analyze a file", "Log Analysis"),
                    ("View live events", "Live monitoring")]
-    for col, (label, target) in zip(st.columns(3), actions):
-        with col:
-            action(label, target)
+    hints = ([
+        ("map", "See the steps from detection to a report."),
+        ("science", "Investigate a set of synthetic events."),
+        ("play_circle", "Watch seven events arrive in sequence.")
+    ] if demo else [
+        ("add_link", "Set up a website, private agent or collector."),
+        ("description", "Scan existing logs from this computer."),
+        ("monitor_heart", "Check new activity on a connected feed.")
+    ])
+    with st.container(key="quick"):
+        for col, (label, target), (icon, hint) in zip(st.columns(3), actions, hints):
+            with col:
+                st.button(label, icon=f":material/{icon}:", on_click=go, args=(target,), use_container_width=True)
+                st.caption(hint)
     if not demo and hosts:
         st.subheader("Website health")
         for host in hosts:
@@ -68,9 +79,9 @@ def overview(demo, section):
     snap = section.get("scan")
     if not snap:
         with st.container(border=True):
-            st.subheader("Choose an exercise" if demo else "Start monitoring")
-            st.write("Follow an incident from the first sign-in to the final report." if demo else
-                     "Connect your website or open a log file. Your latest dashboard analysis will appear here.")
+            st.subheader("Suggested exercise" if demo else "Waiting for your first analysis")
+            st.write("Open Live simulation to trace repeated MFA prompts, a role change and a bulk export." if demo else
+                     "Your event timeline and findings will appear here after you open a feed or scan a file.")
             if not demo:
                 action("Explore with training data", "Overview", "Demonstration")
         return

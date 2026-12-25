@@ -61,7 +61,10 @@ function intake(el, original, cases, load) {
     el("menu").setAttribute("aria-expanded",String(open));
   }
   const narrow=()=>typeof matchMedia==="function" && matchMedia("(max-width:850px)").matches;
-  el("menu").onclick=()=>menu(el("rail").hidden);
+  el("menu").onclick=()=>{
+    menu(el("rail").hidden);
+    if(narrow() && !el("rail").hidden)el("rail").scrollIntoView({block:"start"});
+  };
   if(narrow()) menu(false);
   function focusPanel(id){
     if(narrow())menu(false);

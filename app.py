@@ -39,7 +39,8 @@ mode = {"Training shop":"Live monitoring", "Live simulation":"SOC Simulation",
 mast = (ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label)
 accent = "training" if demo else "operations"
 brand.html(mast.replace('class="mast"', f'class="mast {accent} soc-{theme.lower()}"'))
-st.caption(label+"   /   "+page)
+if page!="Overview":
+    st.caption(label+"   /   "+page)
 st.title({"Overview":"Training overview" if demo else "Security overview"}.get(page,page))
 if page in {"Overview","Guided tour","Alerts","Reports","Privacy","Privacy demo","Settings"}:
     nav.center(page, section, demo)
