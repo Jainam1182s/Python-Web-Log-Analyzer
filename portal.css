@@ -1,0 +1,6 @@
+body{font:16px/1.6 system-ui;background:#0b1726;color:#e9f2fc;margin:0}
+main{max-width:830px;margin:auto;padding:5vw}header{display:flex;justify-content:space-between;align-items:center;color:#61e2c1}
+h1{font-size:clamp(2rem,6vw,3.5rem);letter-spacing:-.04em;line-height:1.1}
+article,details{background:#13273c;border:1px solid #294662;padding:1.2rem;border-radius:1rem;margin:1rem 0}
+button,select{border:none;border-radius:.5rem;background:#69e0bf;padding:.65rem 1rem;font:inherit;font-weight:600;color:#09202c;cursor:pointer;margin:.3rem}
+button+button{background:#ffc29b}summary{cursor:pointer}p,code{overflow-wrap:anywhere}code{color:#9ae8ff}

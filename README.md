@@ -4,6 +4,8 @@
 
 Collect web and authentication events, group related activity in a rolling window, and investigate what triggered each finding. The Python dashboard runs 40 checks. Docker uses PostgreSQL and the standalone laptop version uses SQLite. The public lab uses only generated examples.
 
+**[Private monitoring and Trust Center](PRIVACY.md)** — Choose **Live monitoring → Private agent** for local analysis with sharing off. An optional, separate team portal accepts severity counts and approved rule numbers. [Try the synthetic privacy preview](https://jainam1182s.github.io/Python-Web-Log-Analyzer/#live) after starting the simulated feed. The team service requires PostgreSQL and an external identity provider. Keep the Streamlit dashboard private.
+
 **[Learn PostgreSQL](POSTGRESQL.md)** · **[Connect your website](OPERATIONS.md#connect-your-website)**
 
 **Website monitoring** — Open **Live monitoring → Website → Connect Website**. Verify your domain once and choose an authorized log on Windows or pair a forwarding agent. Leave the dashboard process running to monitor new lines in the background. Saved connections recheck ownership on startup. [Try the three-step simulation](https://jainam1182s.github.io/Python-Web-Log-Analyzer/#live).

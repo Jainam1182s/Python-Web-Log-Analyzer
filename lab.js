@@ -32,6 +32,8 @@ function intake(el, original, cases, load) {
     el("results").hidden=el("replayCase").hidden=!connected;
     el("resetSite").hidden=step===0;
     el("resetSite").textContent=connected?"Disconnect":"Start over";
+    el("trust").hidden=!connected;
+    if(!connected && el("forget").onclick) el("forget").onclick();
     if(connected) replay();
     else load(original,"Synthetic · preview");
   }
@@ -44,6 +46,7 @@ function intake(el, original, cases, load) {
     }
     el("headline").textContent={simulation:"Investigate security events",
       live:"Monitor websites and logs",custom:"Analyze a synthetic sample"}[next];
+    if(next!=="live" && el("forget").onclick)el("forget").onclick();
     el("results").hidden=false;
     if(next==="live") setup();
     else if(next==="custom") sample();

@@ -41,7 +41,7 @@ dataset = ""
 exercise_size = 0
 statuses = ["Unreviewed", "Open", "Investigating", "Escalated", "Resolved", "False positive"]
 if mode == "Live monitoring":
-    source = st.radio("Feed", ["Local shop", storage.backend()+" collector", "Website"], key="feed")
+    source = st.radio("Feed", ["Local shop", storage.backend()+" collector", "Website", "Private agent"], key="feed")
     origin = source
     horizon = st.selectbox("Event time range", [0, 5, 15, 60],
                            format_func=lambda n: f"Last {n} minutes" if n else "All loaded events")
@@ -60,6 +60,18 @@ if mode == "Live monitoring":
                 shop.stop()
                 st.rerun()
         st.caption("Only local shop requests are stored in data/storefront.sqlite3.")
+    elif source == "Private agent":
+        if not site_ui.private():
+            st.stop()
+        import private_agent
+        st.caption("Local detection · Sharing is off by default. Keep the agent running independently.")
+        with st.expander("Set up or change privacy settings"):
+            st.write("In your project terminal, select a log you are authorized to read. Only new lines are monitored.")
+            st.code('python private_agent.py setup\npython private_agent.py run')
+            st.write("Use preview to see the exact summary. Pairing is optional and requires a configured team portal.")
+            st.code("python private_agent.py preview\npython private_agent.py pair\npython private_agent.py unpair")
+            st.caption("On Windows you can use .\\PrivateAgent.ps1 Start after setup instead of leaving a terminal open.")
+            st.caption("The private feed holds up to 10,000 events for 24 hours. Reports you save are separate.")
     elif source == "Website":
         website = site_ui.select_site()
         origin = "Website / " + website
@@ -106,6 +118,8 @@ if mode == "Log Analysis":
 
 def load():
     if mode == "Live monitoring":
+        if source == "Private agent":
+            return private_agent.display(), 0
         if source == "Website":
             return site_ui.live(website), 0
         return (recent(SHOP_DB) if source == "Local shop" else recent()), 0

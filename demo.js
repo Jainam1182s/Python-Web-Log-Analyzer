@@ -129,6 +129,28 @@ function start({events, rules, cases, attack, policy}) {
     for(const a of findings)a.technique=attack[a.rule]||"";
     if(origin==="Synthetic · Identity to export")
       findings.push(...identityPreview(visible,policy,minutes));
+    const preview=()=>{
+      const names=[...rules,...Object.values(policy)].map(r=>r[0]);
+      const counts={high:0,medium:0,low:0,categories:[]};
+      for(const f of findings) counts[f.priority.toLowerCase()]++;
+      if(el("shareRules").checked)
+        counts.categories=[...new Set(findings.map(f=>names.indexOf(f.rule)+1))].sort((a,b)=>a-b);
+      el("payload").textContent=JSON.stringify(counts);
+      if(el("share").disabled)el("receipt").textContent="Simulated team view · "+el("payload").textContent;
+    };
+    el("shareRules").onchange=preview;
+    el("share").onclick=()=>{
+      el("share").disabled=el("shareRules").disabled=true;
+      el("forget").disabled=false;
+      preview();
+    };
+    el("forget").onclick=()=>{
+      el("share").disabled=el("shareRules").disabled=el("shareRules").checked=false;
+      el("forget").disabled=true;
+      el("receipt").textContent="Sharing off · Simulated copy removed.";
+      preview();
+    };
+    preview();
     el("high").textContent=findings.filter(a=>a.priority==="High").length+" high priority";
     el("peakRisk").textContent="Peak risk "+findings.reduce((v,a)=>Math.max(v,a.risk),0)+" / 100";
     el("interval").textContent=el("window").textContent=minutes+" min window";

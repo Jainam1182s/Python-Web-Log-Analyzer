@@ -56,7 +56,7 @@ def wizard():
         if local:
             st.write("Select one authorized .log, .txt or .jsonl file. Monitoring starts at the end and follows new lines.")
         else:
-            st.write("Start the receiver, then run the log agent on the machine that has the logs. "
+            st.write("Private receiver only. This forwards event records including identifiers. Use Private agent for summary sharing. Start the receiver, then run the log agent on the machine that has the logs. "
                      "Remote servers need a private HTTPS connection. See OPERATIONS.md.")
         if st.button("Choose file and start monitoring" if local else "Start receiver and create key", type="primary"):
             try:

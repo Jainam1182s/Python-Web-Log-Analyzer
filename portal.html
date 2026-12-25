@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team alerts · Web Log Analyzer</title><link rel="stylesheet" href="/portal.css">
+<main>
+<header><b>Web Log Analyzer / Team</b><button id="logout" hidden>Close session</button></header>
+<h1>Security summaries</h1>
+<p id="status" role="status">Sign in through your organization to view alerts.</p>
+<button id="login">Sign in with your organization</button>
+<section id="team" hidden>
+<button id="refresh">Refresh</button>
+<div id="items"></div>
+<article id="owner" hidden>
+<h2>Pair a private agent</h2>
+<p>Run <code>python private_agent.py pair</code> on the log computer. Use this portal’s HTTPS address and paste the credential there. It expires after 30 days.</p>
+<label>Keep summaries for <select id="days"><option>1</option><option selected>7</option><option>30</option></select> days</label>
+<p><label><input type="checkbox" id="agree"> I authorize sharing severity counts and any rule numbers selected on the agent.</label></p>
+<button id="issue">Create credential</button>
+<div hidden id="secret"><p>Copy now. This credential will only appear once.</p><code id="key"></code> <button id="hide">Hide</button></div>
+<details><summary>Recent access and changes</summary><div id="audit"></div></details>
+</article></section>
+<details><summary>Trust Center</summary>
+<p>Raw events stay with the private agent. It sends counts and optional rule numbers once a minute. The service sees connection addresses and times. The latest snapshot replaces the display. Counts are not cumulative.</p>
+<p>Owners can revoke a device and remove its summaries. Access records use a pseudonymous actor reference and are retained for 30 days. Expired data is hidden immediately and cleared hourly while online. Backups and infrastructure logs follow the operator’s policy.</p>
+<p>Run <code>python private_agent.py unpair</code> to stop sharing at the source. Stop the worker before erasing its local data. Reports, original logs and other private dashboards are separate.</p>
+</details></main><script src="/portal.js"></script></html>

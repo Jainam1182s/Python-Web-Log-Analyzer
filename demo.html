@@ -61,6 +61,14 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <button id="advance"></button>
 <button id="replayCase" hidden>Replay seven events</button>
 <button id="resetSite" hidden>Disconnect</button></fieldset>
+<details id="trust"><summary>Trust Center · Preview sharing</summary>
+<p>Private agent · Events, IPs, accounts, paths and sessions stay on the log computer. This exercise uses only synthetic events in your browser.</p>
+<label><input id="shareRules" type="checkbox"> Include detection rule numbers</label>
+<p>Exact summary preview</p><code id="payload"></code>
+<p><button id="share">Simulate consent</button> <button id="forget" disabled>Revoke and delete</button></p>
+<p role="status" id="receipt">Sharing off · No data leaves this page.</p>
+<p>In the optional team portal an owner can choose 1, 7 or 30 days of retention. The service sees arrival times and network addresses. Access records last 30 days.</p>
+</details>
 </div>
 <div id="custom" hidden>
 <p>Only built-in synthetic records are available here. <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#large-files">Run the project locally for your own logs</a>.</p>
