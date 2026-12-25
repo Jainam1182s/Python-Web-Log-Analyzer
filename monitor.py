@@ -62,13 +62,18 @@ class Site:
         self.host, self.proof = host, proof
         self.digest = hashlib.sha256(key.encode()).digest()
         self.stop = threading.Event()
+        self.dirty = threading.Event()
+        self.dirty.set()
         self.samples = deque(maxlen=60)
         self.valid_until = time.monotonic()+120
         self.lock = threading.Lock()
 
-    def allowed(self, key):
-        return (not self.stop.is_set() and time.monotonic() < self.valid_until and
+    def matches(self, key):
+        return (not self.stop.is_set() and
                 secrets.compare_digest(self.digest, hashlib.sha256(key.encode()).digest()))
+
+    def allowed(self, key):
+        return self.matches(key) and time.monotonic() < self.valid_until
 
     def check(self):
         row = {"checked_utc":datetime.now(timezone.utc).isoformat(timespec="seconds")}

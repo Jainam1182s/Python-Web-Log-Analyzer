@@ -24,8 +24,10 @@ START = threading.Lock()
 def authorize(host, request):
     site = monitor.SITES.get(host)
     auth = request.headers.get("authorization", "")
-    if not site or not auth.startswith("Bearer ") or not site.allowed(auth[7:]):
+    if not site or not auth.startswith("Bearer ") or not site.matches(auth[7:]):
         raise HTTPException(403, "Verified connection and current key required")
+    if time.monotonic() >= site.valid_until:
+        raise HTTPException(503, "Waiting for website verification")
     return site
 
 
@@ -77,8 +79,10 @@ async def ingest(host: str, request: Request):
             row["criticality"] = "standard"
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
         raise HTTPException(422, "Send 1 to 100 valid normalized events") from None
-    authorize(host, request)
+    site = authorize(host, request)
     created = await run_in_threadpool(save_batch, host, delivery, rows)
+    if created:
+        site.dirty.set()
     return {"accepted":len(rows) if created else 0, "duplicate":not bool(created)}
 
 

@@ -3,6 +3,7 @@ import hashlib
 from collections import Counter
 from triage import mask
 import storage
+import site_ui
 from incident import linked, tools
 from behavior import POLICY
 from pathlib import Path
@@ -19,6 +20,8 @@ from shop import SHOP_DB, shop
 
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="Web Log Analyzer · SOC Lab", layout="wide")
+if site_ui.private():
+    site_ui.connections.restore()
 st.html("<style>" + (ROOT / "soc.css").read_text(encoding="utf8") + "</style>")
 identity, appearance = st.columns([3, 1.45], vertical_alignment="center")
 brand = identity.empty()
@@ -58,7 +61,6 @@ if mode == "Live monitoring":
                 st.rerun()
         st.caption("Only local shop requests are stored in data/storefront.sqlite3.")
     elif source == "Website":
-        import site_ui
         website = site_ui.select_site()
         origin = "Website / " + website
     else:

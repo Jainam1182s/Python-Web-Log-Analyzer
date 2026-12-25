@@ -12,9 +12,23 @@ from events import MAX_LINE, parse_log_line
 from monitor import domain
 
 
-def forward(path, host, key, client, state, *, once=False, from_start=False):
+def source_id(host, path):
+    return hashlib.sha256((host+str(path.resolve())).encode()).hexdigest()
+
+
+def start_at_end(path, host, state):
     state.parent.mkdir(parents=True, exist_ok=True)
-    source = hashlib.sha256((host+str(path.resolve())).encode()).hexdigest()
+    with path.open("rb") as stream:
+        info = os.fstat(stream.fileno())
+        cursor = dict(source=source_id(host, path), file=str((info.st_dev, info.st_ino)),
+                      offset=info.st_size)
+    state.write_text(json.dumps(cursor))
+
+
+def forward(path, host, key, client, state, *, once=False, from_start=False, deliver=None):
+    """A local delivery callback processes one batch. Network agents loop until stopped."""
+    state.parent.mkdir(parents=True, exist_ok=True)
+    source = source_id(host, path)
     cursor = json.loads(state.read_text()) if state.exists() else {}
     if cursor and cursor["source"] != source:
         raise ValueError("Use a separate checkpoint for each website and file")
@@ -54,10 +68,13 @@ def forward(path, host, key, client, state, *, once=False, from_start=False):
                 chunks.append(content)
                 size += len(content)
             end = stream.tell()
+            caught_up = end >= info.st_size or end == offset
         if chunks:
             body = b"".join(chunks)
             delivery = hashlib.sha256(f"{source}:{identity}:{offset}:".encode()+body).hexdigest()
-            while True:
+            if deliver is not None:
+                deliver(delivery, [json.loads(line) for line in chunks])
+            while deliver is None:
                 try:
                     res = client.post(f"/v1/sites/{host}/events", content=body, headers={
                         "Authorization":"Bearer "+key, "X-Delivery-ID":delivery,
@@ -79,6 +96,8 @@ def forward(path, host, key, client, state, *, once=False, from_start=False):
             temp.write_text(json.dumps(current))
             temp.replace(state)
             cursor = current
+        if deliver is not None:
+            return skipped, caught_up
         if end == offset:
             if once:
                 return

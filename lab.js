@@ -18,14 +18,34 @@ function intake(el, original, cases, load) {
     load(cases["Identity to export"],"Synthetic · Identity to export");
     el("play").click();
   }
+  let step=0;
+  function setup(){
+    const connected=step===3;
+    el("guide").textContent=[
+      "1 of 3 · Use the fictional shop as your website.",
+      "2 of 3 · In the local app, publish a verification file to prove you control the domain.",
+      "3 of 3 · Follow the shop’s synthetic access and identity logs.",
+      "Connected · Seven simulated events. Investigate repeated MFA prompts, a role change and a bulk export."
+    ][step];
+    el("advance").textContent=["Continue","Simulate verification","Start monitoring",""][step];
+    el("advance").hidden=connected;
+    el("results").hidden=el("replayCase").hidden=!connected;
+    el("resetSite").hidden=step===0;
+    el("resetSite").textContent=connected?"Disconnect":"Start over";
+    if(connected) replay();
+    else load(original,"Synthetic · preview");
+  }
+  el("advance").onclick=()=>{step++;setup()};
+  el("resetSite").onclick=()=>{step=0;setup()};
   function switchTo(next){
     for(const id of ["simulation","live","custom"]){
       el(id).hidden=id!==next;
       el(id+"Btn").setAttribute("aria-pressed",String(id===next));
     }
     el("headline").textContent={simulation:"Investigate security events",
-      live:"Follow an identity incident",custom:"Analyze a synthetic sample"}[next];
-    if(next==="live") replay();
+      live:"Monitor websites and logs",custom:"Analyze a synthetic sample"}[next];
+    el("results").hidden=false;
+    if(next==="live") setup();
     else if(next==="custom") sample();
     else exercise();
   }

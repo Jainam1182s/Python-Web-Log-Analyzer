@@ -22,10 +22,17 @@ For a dedicated existing PostgreSQL database configure `SOC_DATABASE_URL` in the
 
 The dashboard is for one trusted operator. Use the loopback launch in the README. Start with **Live monitoring → Local shop** for a completely local exercise. To use a real website you need both control of a public HTTPS domain and permission to read its logs.
 
-1. In **Live monitoring → Website**, enter its HTTPS homepage, for example `https://shop.example` with your own domain substituted. Choose **Create verification code**.
-2. Serve that code alone at the exact path shown, `/.well-known/web-log-analyzer.txt`. Keep this public proof file available. Choose **Verify and connect**. Only public IPv4 DNS results and default HTTPS port 443 are supported. TLS verification is required. No redirects, arbitrary paths or private addresses are followed.
-3. Store the separate private agent key securely. Hide it before sharing the screen. Reconnect to rotate it. Connections, keys and the most recent 60 health samples live in memory, so verify again after restarting. Removing the proof suspends the monitor when the next check sees a mismatch. Choose **Disconnect website** to revoke access immediately. Network errors can interrupt checks.
-4. On the machine running the dashboard, open a second PowerShell terminal in the project. With the project environment active, use the following commands. Enter the private key when prompted. Never put it in the public proof file.
+1. Choose **Live monitoring → Website → Connect Website**, enter the HTTPS homepage and select **Continue**.
+2. Download the verification file. Publish it unchanged at the displayed address under `/.well-known/web-log-analyzer.txt` and keep it there. Select **Verify website**. This requires a public IPv4 address, a valid HTTPS certificate on port 443 and no redirects.
+3. On the loopback Windows desktop choose **On this computer → Choose file and start monitoring**. Pick one sanitized, actively written access log or supported JSON Lines file. A URL alone cannot provide server logs. Visit your site and check for new events. Existing lines are skipped at setup. For a separate server or container see the agent instructions below.
+
+Keep one private dashboard process running. After the first browser visit, closing the tab is fine. Launch with `python dashboard.py` for automatic recovery even before a browser opens. The usual Streamlit command restores connections on first page load. No Windows startup task is installed. The app checks ownership before resuming, polls the file every second and runs default detection on the most recent 10,000 events when data changes. Review counts are in memory. Use a saved scan for complete coverage during heavy traffic.
+
+Keep the ignored data directory private. It stores the public proof, source path, checkpoint and key digest. Disconnect removes the connection and invalidates its key. Saved events and checkpoints remain. A missing proof stops collection until ownership is restored and rechecked. Temporary network failures pause ingestion after two minutes. To replace a source or rotate a key, disconnect and repeat setup.
+
+### Forward logs from a separate agent
+
+Choose **Start receiver and create key**. Copy the private key once into a secure store and hide it before presenting. Never publish it. Keep the agent running separately. For a same-machine agent open a second PowerShell terminal with the project environment active. For remote delivery configure the private HTTPS endpoint described below first.
 
 ```powershell
 $env:SOC_AGENT_KEY = (Get-Credential -UserName agent -Message 'Enter agent key as password').GetNetworkCredential().Password

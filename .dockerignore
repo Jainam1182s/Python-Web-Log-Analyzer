@@ -5,6 +5,7 @@
 !backend.py
 !monitor.py
 !site_ui.py
+!connections.py
 !agent.py
 !analyzer.py
 !behavior.py

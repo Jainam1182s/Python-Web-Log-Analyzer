@@ -55,13 +55,18 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#large-files" target="_blank" rel="noopener noreferrer">Run the exercise locally ↗</a></details>
 </div>
 <div id="live" hidden>
-<p><strong>Synthetic feed · shop.example</strong> · Watch seven events arrive. Check when repeated MFA prompts become a wider incident involving a role change and a bulk export.</p>
-<button id="replayCase">Replay seven events</button>
+<fieldset><legend>Connect Website · Simulation</legend>
+<p>shop.example · Synthetic data only. No network connection or credentials required.</p>
+<p id="guide" role="status"></p>
+<button id="advance"></button>
+<button id="replayCase" hidden>Replay seven events</button>
+<button id="resetSite" hidden>Disconnect</button></fieldset>
 </div>
 <div id="custom" hidden>
 <p>Only built-in synthetic records are available here. <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#large-files">Run the project locally for your own logs</a>.</p>
 <label>Sample <select id="sample"><option value="mixed">Mixed sources</option><option value="web">Web requests</option></select></label>
 <label><input type="checkbox" id="mask" checked> Mask identifiers</label></div>
+<div id="results">
 <div role="status" id="message"></div>
 <div class="metrics"><div>Source IPs<b id="sources"></b></div><div>HTTP client errors<b id="clients"></b></div><div>HTTP server errors<b id="servers"></b></div><div>Findings<b id="count"></b></div></div>
 <section>
@@ -102,6 +107,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <p>Saved in this tab for this dataset only. Export before switching. Notes and owner are unmasked.</p>
 <button id="pdf">Download PDF summary</button> <button id="download">Download investigation report</button></fieldset></article></div>
 <p>Risk is a triage score, not a probability. ATT&amp;CK links are hypotheses. PDF summaries use ASCII and show up to eight evidence rows. An alert is a prompt for review. Check the source and surrounding events before escalating.</p>
+</div>
 <script>
 /*ENGINE*/
 start(/*DATA*/);

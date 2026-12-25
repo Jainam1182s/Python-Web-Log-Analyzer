@@ -6,7 +6,7 @@ Collect web and authentication events, group related activity in a rolling windo
 
 **[Learn PostgreSQL](POSTGRESQL.md)** · **[Connect your website](OPERATIONS.md#connect-your-website)**
 
-**Website monitoring** — Open Live monitoring → Website, verify an HTTPS domain using a proof file and start the agent to send authorized logs to the local FastAPI receiver. Website health and log ingestion are separate. The agent forwards new lines without manual uploads. The Python dashboard remains a private, single-operator tool.
+**Website monitoring** — Open **Live monitoring → Website → Connect Website**. Verify your domain once and choose an authorized log on Windows or pair a forwarding agent. Leave the dashboard process running to monitor new lines in the background. Saved connections recheck ownership on startup. [Try the three-step simulation](https://jainam1182s.github.io/Python-Web-Log-Analyzer/#live).
 
 **[Deployment and detection guide](OPERATIONS.md)** · [24 behavior checks](behavior.yaml) · [Behavior tests](test_behavior.py)
 
