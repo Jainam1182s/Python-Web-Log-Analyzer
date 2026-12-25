@@ -2,7 +2,9 @@ import json
 import hashlib
 from collections import Counter
 from triage import mask
-from case_report import pdf
+import storage
+from incident import linked, tools
+from behavior import POLICY
 from pathlib import Path
 
 import pandas as pd
@@ -12,7 +14,7 @@ from analyzer import RULES, context, detect, prepare_events
 from collector import LIMIT, recent
 from large_ui import EXERCISES, intake, workspace
 from parser import parse_log_file
-from scenarios import CASES, generate
+from scenarios import CASES, generate, identity_case
 from shop import SHOP_DB, shop
 
 ROOT = Path(__file__).resolve().parent
@@ -24,11 +26,11 @@ theme = appearance.radio("Theme", ["Dark", "Light", "System"], horizontal=True, 
                                      key="theme", label_visibility="collapsed") or "System"
 mode = st.radio("Workspace", ["SOC Simulation", "Live monitoring", "Log Analysis"],
                 horizontal=True, key="workspace", label_visibility="collapsed")
-label = {"Live monitoring": "Operational · SQLite", "Log Analysis": "Operational · Local"}.get(
+label = {"Live monitoring": "Operational · "+storage.backend(), "Log Analysis": "Operational · Local"}.get(
     mode, "Demonstration")
 mast = (ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label)
 brand.html(mast.replace('class="mast"', f'class="mast soc-{theme.lower()}"'))
-st.title({"SOC Simulation": "Investigate security events", "Live monitoring": "Monitor shop requests",
+st.title({"SOC Simulation": "Investigate security events", "Live monitoring": "Monitor websites and logs",
           "Log Analysis": "Analyze local logs"}[mode])
 origin = mode
 masked = False
@@ -36,7 +38,7 @@ dataset = ""
 exercise_size = 0
 statuses = ["Unreviewed", "Open", "Investigating", "Escalated", "Resolved", "False positive"]
 if mode == "Live monitoring":
-    source = st.radio("Feed", ["Local shop", "SQLite collector"], key="feed")
+    source = st.radio("Feed", ["Local shop", storage.backend()+" collector", "Website"], key="feed")
     origin = source
     horizon = st.selectbox("Event time range", [0, 5, 15, 60],
                            format_func=lambda n: f"Last {n} minutes" if n else "All loaded events")
@@ -55,11 +57,15 @@ if mode == "Live monitoring":
                 shop.stop()
                 st.rerun()
         st.caption("Only local shop requests are stored in data/storefront.sqlite3.")
+    elif source == "Website":
+        import site_ui
+        website = site_ui.select_site()
+        origin = "Website / " + website
     else:
-        st.caption("External events from collector.py · data/triage.sqlite3")
+        st.caption("External events from collector.py · "+storage.backend())
     st.caption(f"Updates every 3 seconds · Latest {LIMIT:,} arrivals")
 elif mode == "SOC Simulation":
-    case = st.selectbox("Exercise", ["Mixed sample", "Access sample", *CASES, *EXERCISES], key="exercise_choice")
+    case = st.selectbox("Exercise", ["Mixed sample", "Access sample", "Identity to export", *CASES, *EXERCISES], key="exercise_choice")
     exercise_size = EXERCISES.get(case, 0)
     origin = "Synthetic / " + case
     st.caption("Select a finding, check the matching events and export your review.")
@@ -70,11 +76,14 @@ elif mode == "SOC Simulation":
         st.write(case)
 
 else:
-    upload, inbox_file = intake()
+    upload, local_files = intake()
 
 
 limits = {}
-with st.expander("Detection settings · 16 rules"):
+with st.expander("Detection settings · 40 rules"):
+    st.caption(f"Storage · {storage.backend()} · Log history and saved reviews")
+    st.caption("16 adjustable rules and 24 behavior checks. Edit behavior.yaml to tune the latter.")
+    st.table([dict(Check=v[0], Minimum=v[1], Priority=v[2]) for v in POLICY.values()])
     dedup = st.checkbox("Count identical events once", True, key="dedup")
     varied = st.checkbox("Require two distinct paths for repeated 404s", True, key="varied")
     st.caption("Identical normalized records can be genuine requests in the same millisecond. "
@@ -89,18 +98,22 @@ settings = dict(minutes=minutes, thresholds=limits, dedup=dedup, varied=varied)
 if exercise_size:
     workspace(settings, statuses, count=exercise_size)
 if mode == "Log Analysis":
-    dataset = workspace(settings, statuses, upload, inbox_file)
+    dataset = workspace(settings, statuses, upload, local_files)
     masked = st.checkbox("Mask identifiers in tables and reports", True)
 
 
 def load():
     if mode == "Live monitoring":
+        if source == "Website":
+            return site_ui.live(website), 0
         return (recent(SHOP_DB) if source == "Local shop" else recent()), 0
     if mode == "Log Analysis":
         streams = upload
         for stream in streams:
             stream.seek(0)
     else:
+        if case=="Identity to export":
+            return identity_case(),0
         if case in CASES:
             return st.session_state.exercise, 0
         streams = [ROOT / "sample.log"]
@@ -143,7 +156,7 @@ def dashboard():
                 st.info("No events in this time range. Select All loaded events to inspect older records.")
                 return
     st.caption(f"{origin}  /  UTC  /  {len(df):,} events  /  " +
-               ("Persistent SQLite storage" if mode == "Live monitoring" else f"{skipped:,} lines skipped"))
+               ("Persistent storage" if mode == "Live monitoring" else f"{skipped:,} lines skipped"))
     if df.empty:
         st.info("Waiting for events from the selected feed." if mode == "Live monitoring"
                 else "No valid records. Check the format and timezone.")
@@ -152,12 +165,17 @@ def dashboard():
     removed = repeats if dedup else 0
     st.caption(f"{len(df):,} analyzed · {repeats:,} identical repeats · {removed:,} excluded · "
                f"404 path minimum {2 if varied else 1}")
+    matches = {}
+    alerts = detect(df, minutes, limits, matches=matches, varied_paths=varied)
     if masked:
         original = df
         df = mask(df)
         st.caption("Masked view · Aliases apply to this batch. Original inputs and stored logs are unchanged.")
-    matches = {}
-    alerts = detect(df, minutes, limits, matches=matches, varied_paths=varied)
+        raw_matches, matches = matches, {}
+        for i, a in alerts.iterrows():
+            visible = df.loc[original[a.group]==a.entity,a.group].iloc[0]
+            matches[a.rule,visible] = raw_matches[a.rule,a.entity]
+            alerts.at[i,"entity"] = visible
     for col, label, value in zip(st.columns(4),
             ["Source IPs", "HTTP client errors", "HTTP server errors", "Findings"],
             [df.ip.nunique(), df.status.between(400, 499).sum(), (df.status >= 500).sum(), len(alerts)]):
@@ -174,9 +192,9 @@ def dashboard():
     high = int((alerts.priority == "High").sum())
     st.html(f'<div class="brief"><strong>Investigation queue</strong><span>{high} high priority</span>'
             f'<span>Peak risk {top} / 100</span><span>{minutes} min window</span></div>')
-    st.caption("16 rules · Base 15 / 40 / 70 by priority. Add 5 per excess unit (up to 20) and 10 for multiple IPs.")
+    st.caption("40 checks · Risk ranks triage priority. Behavior baselines use earlier events in this analysis.")
     st.caption("Risk estimates review priority, not probability. ATT&CK references are hypotheses. "
-               "Case details stay in this session. Export before closing. Notes and owner are unmasked.")
+               "Save reviews under Incident timeline to retain them. Notes and owner are unmasked.")
     left, right = st.columns([1, 2], border=True)
     with left:
         st.subheader("Findings")
@@ -195,10 +213,14 @@ def dashboard():
             alert = options[st.selectbox("Review finding", list(options))]
             related = context(df, alert, minutes).copy()
             triggers = matches[alert.rule, alert.entity]
+            related = df.loc[sorted(set(related.index) | triggers)].copy()
             related.insert(0, "evidence", ["Match" if i in triggers else "Context" for i in related.index])
             st.write(f"{alert.priority} priority · {alert.events} matching events · "
                      f"{alert.ips} IPs · {alert.sources}")
             st.markdown(f"**Risk {alert.risk} / 100**")
+            st.caption(f"{alert.confidence} · {alert.reason}")
+            if alert.critical:
+                st.warning("Critical asset involved")
             if alert.technique:
                 code = alert.technique.replace(".", "/")
                 st.markdown(f"[ATT&CK hypothesis · {alert.technique}](https://attack.mitre.org/techniques/{code}/)")
@@ -236,9 +258,8 @@ def dashboard():
                               orient="records", date_format="iso"))[0],
                           context=json.loads(related.to_json(orient="records", date_format="iso")))
             st.caption("PDF summary uses ASCII and up to eight related events. JSON preserves full evidence.")
-            st.download_button("Download PDF summary", pdf(report), "investigation.pdf", "application/pdf")
-            st.download_button("Download investigation report", json.dumps(report, indent=2),
-                               "investigation.json", "application/json")
+            timeline = linked(report["finding"],json.loads(alerts.to_json(orient="records",date_format="iso")))
+            tools(report,timeline,case_id)
         else:
             st.caption("Review the Event explorer for requests below the configured thresholds.")
     ip = st.selectbox("Investigate a source IP", ["All"] + sorted(df.ip.unique()), key="ip_choice")

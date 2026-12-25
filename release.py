@@ -23,6 +23,8 @@ def check_site(folder):
                                           "traffic.json", "replay.html", "historical replay", "/*engine*/", "/*data*/")):
             raise ValueError(f"Unexpected archive reference or incomplete build in {name}")
     index = (folder / "index.html").read_text("utf8")
+    if any(marker in index for marker in ('type="file"', 'fetch(', 'arrayBuffer(', 'XMLHttpRequest')) or "Synthetic data only" not in index:
+        raise ValueError("Public site must be synthetic only")
     if 'id="pdf"' not in index or "function jsonEvent" not in index:
         raise ValueError("Missing investigation tools")
 

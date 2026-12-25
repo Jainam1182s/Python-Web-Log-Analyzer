@@ -1,0 +1,95 @@
+# Running the SOC lab
+
+## Choose one runtime
+
+For a laptop demo use the Python command in the README with the project virtual environment. SQLite handles the feed, saved scans and reviews. No database service is required. The Windows picker works only on a loopback desktop.
+
+For the PostgreSQL deployment install Docker with Compose. From the repository, create a private, ignored `.env` containing `DB_ADMIN_PASSWORD` and `ANALYST_PASSWORD` with distinct random values. For a fresh checkout, this Python command generates both without printing them or overwriting an existing file.
+
+```powershell
+python -c "import secrets; open('.env','x').writelines(k+'='+secrets.token_hex(24)+chr(10) for k in ('DB_ADMIN_PASSWORD','ANALYST_PASSWORD'))"
+docker compose up --build --wait
+Get-Content sample.jsonl | docker compose exec -T dashboard python collector.py
+```
+
+Visit http://127.0.0.1:8501 and select **Live monitoring → PostgreSQL collector**. Stop any standalone dashboard using that port first. Use `docker compose down` to stop while retaining the volumes. Preserve credentials with the database. Changing the environment file alone does not rotate an initialized role's password.
+
+The database has no published port. The non-admin role owns its application schema and can create scan schemas. Docker's workspace volume is separate from the host. The isolated shop exercise requires a host Python session for the browser to reach it. Use the collector in Compose.
+
+For a dedicated existing PostgreSQL database configure `SOC_DATABASE_URL` in the server environment or set `SOC_POSTGRES=1` with libpq settings. Use a dedicated application role with its own writable schema and database CREATE privilege, a trusted search path and encrypted transport for remote deployments. Set the same configuration for the collector and dashboard. A configured connection failure stops database work. No automatic copy or failover occurs. Previously saved SQLite scans can still be opened from the same local data directory.
+
+## Connect your website
+
+The dashboard is for one trusted operator. Use the loopback launch in the README. Start with **Live monitoring → Local shop** for a completely local exercise. To use a real website you need both control of a public HTTPS domain and permission to read its logs.
+
+1. In **Live monitoring → Website**, enter its HTTPS homepage, for example `https://shop.example` with your own domain substituted. Choose **Create verification code**.
+2. Serve that code alone at the exact path shown, `/.well-known/web-log-analyzer.txt`. Keep this public proof file available. Choose **Verify and connect**. Only public IPv4 DNS results and default HTTPS port 443 are supported. TLS verification is required. No redirects, arbitrary paths or private addresses are followed.
+3. Store the separate private agent key securely. Hide it before sharing the screen. Reconnect to rotate it. Connections, keys and the most recent 60 health samples live in memory, so verify again after restarting. Removing the proof suspends the monitor when the next check sees a mismatch. Choose **Disconnect website** to revoke access immediately. Network errors can interrupt checks.
+4. On the machine running the dashboard, open a second PowerShell terminal in the project. With the project environment active, use the following commands. Enter the private key when prompted. Never put it in the public proof file.
+
+```powershell
+$env:SOC_AGENT_KEY = (Get-Credential -UserName agent -Message 'Enter agent key as password').GetNetworkCredential().Password
+python agent.py https://shop.example "C:\logs\access.log"
+```
+
+Replace both example values. The agent starts at the end of a new file, then checks for appended lines each second. To practice, use `python agent.py https://shop.example sample.jsonl --once` with your verified host. This sends the sample into the site's feed, so use a training site. After stopping with Ctrl+C, run `Remove-Item Env:SOC_AGENT_KEY` in that terminal.
+
+For another machine, run the agent with the same Python dependencies on the log host and use a managed private HTTPS reverse proxy to the loopback receiver or an authenticated encrypted tunnel. Set SOC_RECEIVER to the HTTPS origin without a path for a proxy. Do not expose the dashboard or raw HTTP receiver publicly. Restrict proxy access to your agent and enforce request and rate limits. No remote proxy is provided. In Compose, the receiver is inside the dashboard container. Run the agent there with a read-only log mount or use the standalone launch.
+
+**Data flow** — The monitor checks the proof and then the homepage each minute. Status, time to response headers, certificate days remaining and missing header names describe availability and configuration only. Check logs separately. The agent forwards normalized lines, without URL queries, in batches of at most 100. Use sanitized input, because account names and paths can still be sensitive. Missing MFA or audit fields limit the available rules.
+
+**Recovery** — Checkpoints in data/agent track each file and endpoint. Only one agent should follow a given source. A retry of the same delivery is deduplicated. Truncation and replaced files are detected on polling, but rapid rotations, incomplete writes, skipped invalid lines and downtime can cause gaps. Keep original logs. Delivery is not guaranteed. A configured database outage does not silently fall back to another store.
+
+**API** — Connected sites activate FastAPI on 127.0.0.1 port 8765. GET /health reports service status. The routes below require the site's bearer key. Possession allows reads as well as writes. Protect it accordingly.
+
+| Route | Purpose |
+| --- | --- |
+| POST /v1/sites/{host}/events | Newline-delimited normalized records, 512 KiB maximum, X-Delivery-ID of 64 lowercase hex digits |
+| GET /v1/sites/{host}/status | Latest health sample |
+| GET /v1/sites/{host}/findings | Recompute with the default five-minute window over the latest 10,000 arrivals |
+
+The dashboard refreshes every three seconds while open. It can use different thresholds. Detection runs on dashboard refresh or an API query. There is no background alert dispatcher. Site batches are stored separately by verified host in site_batches, in the local reviews database or PostgreSQL. Reconnecting the same host reopens that history. Retention is manual. Do not reassign a domain across operators without isolating the database.
+
+## What gets stored
+
+- Live records use the collector database or PostgreSQL live_events. The live view evaluates the last 10,000 arrivals on refresh. Choose a full saved scan for complete coverage.
+- A scan uses an isolated PostgreSQL schema or SQLite file. Tables hold events, rejects, findings and the settings snapshot. PostgreSQL streams batches with COPY and commits the completed scan atomically. Plan for indexes, sorting, transaction logs and backups.
+- Selecting Save review appends a timestamped decision, note, owner, rule and evidence digest to reviews. History displays the last 30 entries for the selected finding and masking mode. Draft edits remain session-only. A False positive decision is feedback for manual tuning. It never suppresses future alerts automatically.
+- Timeline entries relate overlapping windows with the same grouping field and entity. Inspect the actual matching events. A report covers the selected finding, and saved scan exports cover the current page of up to 100 events. The summary PDF includes at most eight evidence rows. To verify a JSON evidence array, hash the UTF-8 bytes of Python `json.dumps(report["context"], sort_keys=True, separators=(",",":"))` with SHA-256. The digest is a consistency check, not proof of origin.
+- SQLite file retention only affects recognized local scans. PostgreSQL administrators must manage database backups and retention, including old scan schemas and reviews. Test restoration on a separate instance. Do not share this unauthenticated dashboard publicly.
+
+## Behavioral checks
+
+The 16 core rules use a configurable rolling window. The 24 additional checks use [behavior.yaml](behavior.yaml) and [behavior.py](behavior.py). Restart after changing the policy. Re-run the tests and review the behavior of both positive and benign examples. Do not set a minimum above its history capacity. Dates and clock hours are UTC.
+
+| IDs | Signal and minimum units |
+|---|---|
+| 17–18 | Distinct failed accounts on one asset across at least three IPs, or a success following a spread of failures from one IP. Neither establishes which credentials were tried. |
+| 19–24 | New country after prior logins, implied km/h over at least 500 km, MFA challenge count, days since login, new privileged device after prior logins and reset followed by an IP/device change. Validate travel, VPN and administrative activity. |
+| 25–29 | Upstream WAF category count or sensitive-read audit count. No payload scanning. A WAF signal can describe blocked activity. |
+| 30–33 | Different denied paths, requests within one second, admin denials before a 2xx and devices sharing a session across IPs. Check proxies, crawlers and network changes. |
+| 34–36 | API minute spike, invalid tokens and distinct denied resources. Compare the active minute with at least five earlier active minutes in the last hour. |
+| 37–40 | Large response in bytes, exported record count, unusual UTC hour and different sensitive actions after a login. Verify authorized automation and account ownership. |
+
+Historical comparisons use only earlier observations in the same scan or loaded live slice. Login history holds 64 successes per account. A new hour must be more than three hours from all observed hours. The transfer baseline holds up to 32 previous responses and requires at least five. API and download baselines use the greater of a median multiplier (3 or 5) and median plus six median absolute deviations. These are adjustable heuristics. Sparse input, incomplete coverage or prior abuse can bias them. Most rolling histories cap at 256 observations. The engine evicts least-recently-used state after 50,000 active keys. A burst shows threshold evidence and API examples retain recent requests. Memory, storage and processing time depend on event mix.
+
+Risk is triage priority. Behavior checks add 10 for multiple IPs and 15 for a critical asset to the severity base, capped at 100. Confidence distinguishes individual indicators from multi-signal patterns. Neither is a probability. The incident timeline and ATT&CK mappings are investigation aids.
+
+## Additional sanitized JSON Lines inputs
+
+Use the timestamp and IP fields from the README. Include an account for identity, cloud and user-specific checks. Accept only pseudonyms for device, asset, resource and session_id. Provide an uppercase two-letter country and approximate geo as a latitude,longitude string only when authorized. IP address geolocation is not inferred. Use privileged true for administrative logins and criticality critical for important assets.
+
+| source | Supported action or field |
+|---|---|
+| auth, identity, linux | failure, success, mfa, reset |
+| windows | event_code 4624 or 4625 mapped to an authentication outcome |
+| waf | sqli, xss, traversal, upload from trusted upstream verdicts |
+| api, gateway | request, denied, invalid_token, download, export |
+| cloud | role_change, sensitive_read, export, download |
+| dns | query or blocked for contextual review, resource as a domain alias |
+
+Use size for download bytes and records for export counts. These inputs are normalized JSON adapters. Convert raw EVTX, journal or vendor messages before import. Do not supply cookies, passwords, raw tokens or unrestricted request bodies.
+
+## Validation
+
+Run `python -m unittest discover` and `python test_accuracy.py` for the synthetic checks. The original accuracy report measures the 16 core rules. The separate behavior suite checks one positive and one near miss per new rule and verifies paged evidence on reordered files. Run `docker compose exec -T -e SOC_DB_TEST=1 dashboard python -m unittest test_database` only on a disposable test deployment. This test writes synthetic data. Use `python large.py --demo 1000000` with the desired backend to benchmark an isolated scan. No benchmark dataset is distributed.

@@ -2,11 +2,19 @@
 
 **[Open the interactive SOC lab](https://jainam1182s.github.io/Python-Web-Log-Analyzer/)** · [Rules](analyzer.py) · [Collector](collector.py) · [Test cases](test_upgrade.py)
 
-Collect web and authentication events, group related activity in a rolling window, and investigate what triggered each finding. The local app uses Python, Pandas and SQLite. The public lab processes files in the browser.
+Collect web and authentication events, group related activity in a rolling window, and investigate what triggered each finding. The Python dashboard runs 40 checks. Docker uses PostgreSQL and the standalone laptop version uses SQLite. The public lab uses only generated examples.
+
+**[Learn PostgreSQL](POSTGRESQL.md)** · **[Connect your website](OPERATIONS.md#connect-your-website)**
+
+**Website monitoring** — Open Live monitoring → Website, verify an HTTPS domain using a proof file and start the agent to send authorized logs to the local FastAPI receiver. Website health and log ingestion are separate. The agent forwards new lines without manual uploads. The Python dashboard remains a private, single-operator tool.
+
+**[Deployment and detection guide](OPERATIONS.md)** · [24 behavior checks](behavior.yaml) · [Behavior tests](test_behavior.py)
+
+**Identity investigation** — Select **SOC Simulation → Identity to export**. Seven synthetic events link MFA prompts, a successful login, a role change and a bulk export. Select **Sign-in followed by sensitive actions** to inspect related findings. Verify who authorized the export. The public demo includes this guided exercise plus 16 core rules for synthetic samples. Full behavior analysis and stored reviews run in Python.
 
 **One-minute walkthrough** — Open SOC Simulation, choose Mixed sample and inspect **Success after failures**. Three failed sign-ins followed by a success span two IPs. The account links them. Look for **Match** rows in the timeline, check nearby **Context**, then save a decision and download the report. A successful sign-in warrants verification with the account owner.
 
-**How it works** — `events.py` normalizes input, `collector.py` stores live records, `analyzer.py` detects patterns and `app.py` presents findings. The static demo uses the same rule definitions and a JavaScript implementation tested against Python.
+**How it works** — `events.py` normalizes input, `collector.py` stores live records, `analyzer.py` detects patterns and `app.py` presents findings. The static demo shares the core rule definitions and a JavaScript implementation tested against Python.
 
 **[Log Analysis](#large-files)** — Drop your files and choose **Start analysis**. The dashboard selects the processing method automatically. To practice, open **SOC Simulation** and choose a batch exercise. The public demo includes a short walkthrough without the large dataset.
 
@@ -14,11 +22,11 @@ Collect web and authentication events, group related activity in a rolling windo
 
 | Mode | Python dashboard | Public browser lab |
 | --- | --- | --- |
-| Live monitoring | Start a local shop and watch its GET requests arrive in SQLite, or follow the existing collector | Send a real GET to one of four shop pages and see the HTTP response for this tab |
-| SOC Simulation | Run seven small scenarios or two batch sizes, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
-| Log Analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Process IPv4 Common, Combined or JSON Lines locally in the browser. One file up to 1 MiB, 5,000 lines and 1,000 valid events |
+| Live monitoring | Connect a verified site and agent, follow a collector or start the local shop | Replay a synthetic seven-event identity incident |
+| SOC Simulation | Run eight small scenarios or two batch sizes, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
+| Log Analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Compare two built-in samples with optional masking |
 
-Public live monitoring measures this browser's own requests to the GitHub Pages demo. It retains up to 100 responses in memory. It has no server log access. File contents stay in the browser. Reports can include identifiers and paths, so review exports before sharing.
+GitHub Pages contains synthetic exercises only. Real logs, website checks and saved investigations stay in your own deployment.
 
 ## Make your own logs
 
@@ -35,7 +43,7 @@ Small **SOC Simulation** exercises run in memory. Choose normal browsing, a sign
 2. Set the detection window to one minute. The first failure now falls outside the window and the finding disappears. Reset and select **Run again** to see when each rule first fires.
 3. Select **Repeated denials**. Five HTTP 401s are followed by a 200. An HTTP response alone cannot establish the login outcome, and a shared IP cannot establish identity.
 
-The default mixed exercise contains 34 synthetic records and eight findings. The public site has no connection to your SQLite database.
+The default mixed exercise contains 34 synthetic records and eight findings. The public site has no connection to your local database.
 
 ## Run locally
 
@@ -53,10 +61,12 @@ Under **SOC Simulation**, **Mixed sample** opens the full case and **Access samp
 
 ## Large files
 
-**Your files** — In **Log Analysis**, upload up to ten authorized UTF-8 Common, Combined or JSON Lines files (`.log`, `.txt`, `.jsonl`, 128 MiB total). Choose **Start analysis**. Streamlit buffers uploads. To avoid buffering or process a larger file, place a closed snapshot in `data/inbox/` and refresh with no uploads selected.
+**Your files** — On the Windows laptop, open **Log Analysis → Choose files on this computer**. Select up to ten closed, authorized UTF-8 Common, Combined or JSON Lines files (`.log`, `.txt`, `.jsonl`). Choose **Start analysis**. The native Windows dialog reads directly from disk without an upload limit or inbox copy. It requires Tk and a loopback-only server. Available disk space and memory still limit scan size.
 
-- Uploads up to 2 MiB, 10,000 lines and 8,192 bytes per line use in-memory analysis. Clear uploads when done.
-- Larger uploads and inbox files create local SQLite scans. For multiple uploads, line numbers follow the combined file order. Clear the selection to access previous file scans. Re-run to apply new settings.
+**Other options** — Streamlit drag and drop buffers uploads (128 MiB total). The optional inbox accepts closed snapshots in `data/inbox/` when no files are selected.
+
+- Selections up to 2 MiB, 10,000 lines and 8,192 bytes per line use in-memory analysis. Clear uploads when done.
+- Larger selections and inbox files create database scans. For multiple files, line numbers follow the combined selection order. Clear the selection to access previous file scans. Re-run to apply new settings.
 
 **Synthetic exercises**
 
@@ -72,13 +82,13 @@ python large.py --demo 1000000
 python large.py "C:\logs\access.log"
 ```
 
-**How it scales** — [large.py](large.py) reads one line at a time, commits up to 5,000 lines per batch (earlier at 8 MiB of serialized values) and indexes SQLite by source, time and investigation fields. After ingestion, each rule reads matching events ordered by entity, UTC time and original line. The same rolling-window function powers both Python analysis paths. Boundaries between batches do not reset detection. Separate saved scans are independent.
+**How it scales** — [large.py](large.py) reads one line at a time, writes up to 5,000 lines per batch (earlier at 8 MiB of serialized values) and indexes events by source, time and investigation fields. After ingestion, each core rule reads matching events ordered by entity, UTC time and original line. The behavior checks use an additional chronological pass. The same rolling-window function powers both Python analysis paths. Boundaries between batches do not reset detection. Separate saved scans are independent.
 
 **Event identity** — In saved scans, use an optional JSON `event_id` of up to 128 letters (ASCII), digits, dots, underscores, colons or hyphens. Duplicate checks include that ID and all normalized fields. Different IDs preserve otherwise identical attempts. The same ID with changed fields is retained. Without IDs, identical normalized events can collapse even when genuine. Disable deduplication to count every valid line.
 
 **Limits** — The disk workflow bypasses upload limits. It requires space for the input, database, indexes and temporary sorting. Memory grows with the busiest single entity's active rule window. Lines over 65,536 bytes are drained and flagged. Compressed archives and arbitrary binary logs are unsupported. Use a stable snapshot. Live monitoring separately shows the latest 10,000 arrivals.
 
-**Reproducible example** — The million-record exercise produces 1,000,000 valid records, one excluded repeat, two extra rejected lines and two findings with defaults. A local run took 36.39 seconds for the scan on a 107.2 MiB input and produced a 280.5 MiB database. Workload and hardware affect throughput. The generator uses temporary input and keeps the resulting scan locally.
+**Reproducible example** — The million-record exercise produces 1,000,000 valid records, one excluded repeat, two extra rejected lines and two findings with defaults. Workload and hardware affect throughput. The generator uses temporary input and keeps the resulting scan locally.
 
 **Retention** — Each successful scan rotates to a new database in `data/runs/`. Scans persist by default. Adding `--keep-runs 5` to a scan command permanently removes older recognized scan databases beyond the newest five across all inputs, including exercises. Export what you need first. Original logs are untouched. Apply retention only when nobody else is using the scans.
 
@@ -129,7 +139,7 @@ Choose **Repeated records**. It contains eight visits to one missing page and on
 
 Run `python test_accuracy.py` to compare precision, recall, F1 and false positives on labeled synthetic examples. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
 
-## Detection rules
+## Core detection rules
 
 Each rule uses an inclusive rolling five-minute window by default. Change the window from 1 to 60 minutes and adjust thresholds under Detection settings. Settings apply to the current session.
 
@@ -154,11 +164,11 @@ Each rule uses an inclusive rolling five-minute window by default. Change the wi
 
 ## Incident review
 
-Try **Cross-account review**, select a finding, choose a status and add an analyst alias and notes. Download the PDF summary or JSON evidence before leaving. Reviews are temporary and tied to a rule, entity and window start. Recalculating a window may select a different review. The browser resets reviews on dataset changes. Streamlit retains reviews for the current session. The PDF is an ASCII summary of up to eight related records. JSON contains the full context.
+Try **Cross-account review**, select a finding, choose a status and add an analyst alias and notes. Download the PDF summary or JSON evidence before leaving. Choose **Save review** in the Python incident timeline for a persistent revision. The executive brief, CSV and evidence hash are available in the exports panel. Recalculating a window may select a different review. The browser resets reviews on dataset changes. Unsaved drafts are temporary. The PDF is an ASCII summary of up to eight related records. JSON includes the displayed evidence page on saved scans.
 
-Risk starts at 15, 40 or 70 for low, medium or high. Add 5 per unit above threshold up to 20, then 10 for multiple source IPs, capped at 100. This heuristic prioritizes review. Overlapping rules are possible. No probability or confirmed incident is implied.
+Core rule risk starts at 15, 40 or 70 for low, medium or high. Add 5 per unit above threshold up to 20, then 10 for multiple source IPs, capped at 100. This heuristic prioritizes review. Overlapping rules are possible. No probability or confirmed incident is implied.
 
-ATT&CK hypotheses use [password guessing](https://attack.mitre.org/techniques/T1110/001/) for account failures, [password spraying](https://attack.mitre.org/techniques/T1110/003/) for failures across accounts and [valid accounts](https://attack.mitre.org/techniques/T1078/) for success after failures. Logs alone cannot confirm credential reuse, intent or compromise. Other rules remain unmapped.
+ATT&CK hypotheses use [password guessing](https://attack.mitre.org/techniques/T1110/001/) for account failures, [password spraying](https://attack.mitre.org/techniques/T1110/003/) for failures across accounts and [valid accounts](https://attack.mitre.org/techniques/T1078/) for success after failures. Logs alone cannot confirm credential reuse, intent or compromise. See behavior.yaml for additional mappings.
 
 Read [privacy and handling](PRIVACY.md) and [security boundaries](SECURITY.md) before importing any file.
 
@@ -166,6 +176,6 @@ The analyzer returns the strongest qualifying window for each rule and entity, k
 
 ## Test and deploy
 
-Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Run `python release.py` to execute the tests and build the five public pages under `public-build/`. Open `public-build/index.html` for offline browser analysis, or use `python -m http.server 8787 --bind 127.0.0.1 --directory public-build` for the storefront exercise.
+Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Run `python release.py` to execute the tests and build the five public pages under `public-build/`. Open `public-build/index.html` for the offline synthetic lab.
 
 From a reviewed checkout with Git push access, `python release.py --publish` runs the same checks and pushes just the verified pages to the configured origin's gh-pages branch. GitHub Pages publishes from that branch. Changes to the synthetic samples require deliberate review of the fixture IDs in release.py. Never serve the source directory or include private archives in a build.

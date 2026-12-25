@@ -49,3 +49,15 @@ def generate(case, *, now=None, ref=None):
     if case == "Repeated records":
         events.extend([events[-1].copy(), events[-1].copy()])
     return frame([normalize(json.dumps(event)) for event in events])
+
+
+def identity_case():
+    """One synthetic identity and its subsequent cloud audit events."""
+    rows = []
+    for i,(source,action) in enumerate([("identity","mfa")]*4 + [("identity","success"),
+                                     ("cloud","role_change"),("cloud","export")]):
+        rows.append(normalize(json.dumps(dict(source=source,action=action,account="training-01",
+            ip="192.0.2.44",device="tablet-7",asset="billing",criticality="critical",
+            session_id="training-session",timestamp=f"2026-01-01T12:00:{i:02d}Z",
+            records=12000 if action=="export" else 0))))
+    return frame(rows)

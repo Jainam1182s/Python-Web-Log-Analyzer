@@ -24,3 +24,8 @@ cart.html
 /DATA_SOURCES.md
 
 /public-build/
+.env
+.env.*
+.secrets/
+*.pem
+*.key

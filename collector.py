@@ -5,6 +5,8 @@ import argparse
 import json
 import sqlite3
 import sys
+import storage
+from contextlib import nullcontext
 
 from events import frame, parse_log_line, bounded_lines
 
@@ -26,6 +28,10 @@ def collect(stream, path=DB, *, batch=1, keep=None):
     pending = []
 
     def commit():
+        if db is None:
+            storage.collect_batch(pending,keep)
+            pending.clear()
+            return
         with db:
             db.executemany("INSERT INTO events(payload) VALUES (?)", pending)
             if keep is not None:
@@ -34,7 +40,7 @@ def collect(stream, path=DB, *, batch=1, keep=None):
         pending.clear()
 
     accepted = skipped = 0
-    with closing(connect(path)) as db:
+    with (nullcontext(None) if path == DB and storage.remote() else closing(connect(path))) as db:
         for line in stream:
             row = parse_log_line(line)
             if row is None:
@@ -51,6 +57,8 @@ def collect(stream, path=DB, *, batch=1, keep=None):
 
 
 def recent(path=DB):
+    if path == DB and storage.remote():
+        return frame([json.loads(v) for v, in reversed(storage.recent_events(LIMIT))])
     with closing(connect(path)) as db:
         rows = db.execute("SELECT payload FROM events ORDER BY id DESC LIMIT ?", (LIMIT,)).fetchall()
     return frame([json.loads(r[0]) for r in reversed(rows)])

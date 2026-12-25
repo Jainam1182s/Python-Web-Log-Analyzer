@@ -1,6 +1,7 @@
 """Event-time correlation. Keep the strongest window per rule and entity."""
 from collections import Counter, deque
 import pandas as pd
+from behavior import inspect_events
 from triage import EXTRA, DISTINCT, ATTACK, risk
 
 # name, source, matching values, group key, threshold, priority, next check
@@ -22,7 +23,7 @@ RULES = [
     ("Session IP changes", "*", [], "session_id", 2, "Medium",
      "Verify device continuity. Mobile network changes and proxies can change a client IP."),
 ] + EXTRA
-COLUMNS = "rule priority group entity events score threshold start end ips paths sources next_check risk technique".split()
+COLUMNS = "rule priority group entity events score threshold start end ips paths sources next_check risk technique confidence reason critical".split()
 
 
 def prepare_events(df, deduplicate=True):
@@ -94,6 +95,15 @@ def detect(df, minutes=5, thresholds=None, *, matches=None, varied_paths=False):
                                     sources=", ".join(sorted({h.source for h in hits})),
                                     next_check=advice, technique=ATTACK.get(name, ""),
                                     risk=risk(priority, score, minimum, len({h.ip for h in hits}))))
+    for item in results:
+        item.update(confidence="Indicator", reason="Rolling window", critical=False)
+    if "criticality" in df:
+        stream = df.reset_index(drop=True).rename_axis("line").reset_index().sort_values("timestamp", kind="stable")
+        for item in inspect_events(stream.itertuples(index=False), minutes):
+            lines = item.pop("lines")
+            if matches is not None:
+                matches[item["rule"],item["entity"]] = set(lines)
+            results.append(item)
     rank = {"High": 0, "Medium": 1, "Low": 2}
     return pd.DataFrame(sorted(results, key=lambda a: (rank[a["priority"]], -a["risk"])), columns=COLUMNS)
 

@@ -36,4 +36,8 @@ def mask(frame):
         aliases = {}
         result[field] = [aliases.setdefault(v, f"{prefix}-{len(aliases)+1}") if v else ""
                          for v in frame[field]]
+    for field in ("asset","resource","device","country","geo"):
+        if field in result:
+            aliases = {}
+            result[field] = [aliases.setdefault(v, f"{field}-{len(aliases)+1}") if v else "" for v in result[field]]
     return result

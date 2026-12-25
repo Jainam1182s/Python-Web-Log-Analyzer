@@ -41,7 +41,7 @@ class LargeTests(unittest.TestCase):
         self.path.write_text("\n".join(map(json.dumps,rows)),encoding="utf8")
         for enabled in (True,False):
             expected = detect(prepare_events(frame(rows),enabled)[0],varied_paths=enabled)
-            self.assertEqual(set(expected.rule), {r[0] for r in RULES})
+            self.assertEqual(set(expected.rule), {r[0] for r in RULES} | {'Possible credential stuffing'})
             path,_ = large.analyze(self.path,self.folder,dedup=enabled,varied=enabled,batch=3)
             with closing(sqlite3.connect(path)) as db:
                 result = [json.loads(x[0]) for x in db.execute("SELECT detail FROM findings")]
@@ -108,3 +108,39 @@ class LargeTests(unittest.TestCase):
             app.radio(key="workspace").set_value("Log Analysis").run()
             self.assertFalse(app.metric)
             self.assertFalse(app.exception)
+
+    def test_desktop_files(self):
+        # One oversized line routes the selection to SQLite. No joining copy.
+        first = self.folder/"part1.jsonl"
+        base = dict(timestamp="2026-01-01T00:00:00Z", source="auth", ip="192.0.2.1",
+                    account="unit")
+        rows = [json.dumps(dict(base, event_id=str(i), action=action))
+                for i,action in enumerate(["failure"]*3+["success"])]
+        first.write_text("\n".join(rows[:2]), encoding="utf8")
+        self.path.write_text("\n".join(rows[2:]+["x"*65537]), encoding="utf8")
+        with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder/"inbox"), \
+             patch("large_ui.desktop_enabled",return_value=True), \
+             patch("large_ui.choose_local",return_value=(first,self.path)), \
+             patch("large_ui.combine",side_effect=AssertionError("Copied source")):
+            app = AppTest.from_file("app.py",default_timeout=30).run()
+            app.radio(key="workspace").set_value("Log Analysis").run()
+            next(b for b in app.button if b.label=="Choose files on this computer").click().run()
+            next(b for b in app.button if b.label=="Start analysis").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual([m.value for m in app.metric],["4","0","1","2"])
+            self.assertEqual(app.dataframe[-1].value.line.tolist(),[1,2,3,4])
+            next(b for b in app.button if b.label=="Clear selection").click().run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.session_state.filtered_state.get("local_paths"))
+
+    def test_desktop_small(self):
+        with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder), \
+             patch("large_ui.desktop_enabled",return_value=True), \
+             patch("large_ui.choose_local",return_value=(Path("sample.jsonl"),)):
+            app = AppTest.from_file("app.py",default_timeout=30).run()
+            app.radio(key="workspace").set_value("Log Analysis").run()
+            next(b for b in app.button if b.label=="Choose files on this computer").click().run()
+            next(b for b in app.button if b.label=="Start analysis").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.metric[-1].value,"6")
+            self.assertEqual(large.completed(self.folder),[])

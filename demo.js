@@ -58,13 +58,38 @@ function analyze(events, rules, minutes, limits, varied=false) {
   return findings.sort((a,b)=>rank[a.priority]-rank[b.priority] || b.risk-a.risk);
 }
 
-function start({events, rules, cases, attack}) {
+// Small synthetic walkthrough. The full behavior engine runs in Python.
+function identityPreview(events, policy, minutes) {
+  const alerts=[];
+  function signal(n, hits, score, confidence) {
+    const [rule,threshold,priority,technique,advice]=policy[n];
+    if(!hits.length || score<threshold)return;
+    const start=hits[0].timestamp, end=hits.at(-1).timestamp;
+    if(Date.parse(end)-Date.parse(start)>minutes*60000)return;
+    alerts.push({rule,threshold,priority,technique,advice,start,end,group:"account",entity:hits[0].account,
+      hits,events:hits.length,score,risk:85,critical:true,confidence});
+  }
+  const prompts=events.filter(e=>e.action==="mfa");
+  signal(21,prompts,prompts.length,"Indicator");
+  const exports=events.filter(e=>e.action==="export");
+  signal(38,exports,exports[0]?.records||0,"Indicator");
+  const chain=events.filter(e=>["success","role_change","export"].includes(e.action));
+  if(chain[0]?.action==="success")signal(40,chain,chain.length-1,"Corroborated signals");
+  return alerts;
+}
+
+function start({events, rules, cases, attack, policy}) {
   const el = id => document.getElementById(id);
   const node = (tag,text) => {
     const item = document.createElement(tag);
     item.textContent = text;
     return item;
   };
+  for(const [name,,priority,,advice] of Object.values(policy)){
+    const tr=node("tr","");
+    for(const label of [name,priority,advice])tr.append(node("td",label));
+    el("catalog").append(tr);
+  }
   const clock = stamp => stamp.slice(0,19).replace('T',' ');
   const cursor = el("cursor");
   cursor.max = cursor.value = events.length;
@@ -102,6 +127,8 @@ function start({events, rules, cases, attack}) {
     el("quality").textContent=visible.length+" analyzed · "+batch.repeats+" identical repeats · "+removed+" excluded · 404 path minimum "+(varied?2:1);
     findings = analyze(visible,rules,minutes,limits,varied);
     for(const a of findings)a.technique=attack[a.rule]||"";
+    if(origin==="Synthetic · Identity to export")
+      findings.push(...identityPreview(visible,policy,minutes));
     el("high").textContent=findings.filter(a=>a.priority==="High").length+" high priority";
     el("peakRisk").textContent="Peak risk "+findings.reduce((v,a)=>Math.max(v,a.risk),0)+" / 100";
     el("interval").textContent=el("window").textContent=minutes+" min window";
@@ -168,7 +195,11 @@ function start({events, rules, cases, attack}) {
         paths:new Set(hits.map(e=>e.url).filter(Boolean)).size,
         sources:[...new Set(hits.map(e=>e.source))].sort().join(", ")};
     };
-    report={duplicate_count:batch.repeats,excluded_duplicates:removed,deduplicate:dedup,minimum_404_paths:varied?2:1,generated_utc:new Date().toISOString(),events_analyzed:visible.length,source:origin,window_minutes:minutes,
+    const timeline=chosen?findings.filter(a=>a.entity===chosen.entity && a.group===chosen.group &&
+      a.start<=chosen.end && a.end>=chosen.start).map(clean):[];
+    el("linked").textContent=chosen?[chosen.confidence||"Indicator",chosen.critical?"Critical asset (+15)":"",
+      timeline.length>1?"Overlapping findings · "+timeline.map(a=>a.rule).join(" / "):""].filter(Boolean).join(" · "):"";
+    report={timeline,duplicate_count:batch.repeats,excluded_duplicates:removed,deduplicate:dedup,minimum_404_paths:varied?2:1,generated_utc:new Date().toISOString(),events_analyzed:visible.length,source:origin,window_minutes:minutes,
       thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),
       finding:chosen?clean(chosen):null,context:rows.map(e=>({...e,evidence:chosen?.hits.includes(e)?"Match":"Context"}))};
     el("incident").hidden=!chosen;
@@ -201,7 +232,7 @@ function start({events, rules, cases, attack}) {
     el("rows").replaceChildren(...(el("all").checked?visible:rows).map(e=>{
       const row = node("tr","");
       if (chosen?.hits.includes(e)) row.className = "hit";
-      for (const v of [chosen?.hits.includes(e)?"Match":"Context",clock(e.timestamp),e.source,e.status||e.action,e.ip,e.account,e.session_id,e.url])
+      for (const v of [chosen?.hits.includes(e)?"Match":"Context",clock(e.timestamp),e.source,e.records?e.action+' · '+e.records:e.status||e.action,e.ip,e.account,e.session_id,e.url])
         row.append(node("td",v||"—"));
       return row;
     }));
@@ -244,7 +275,7 @@ function start({events, rules, cases, attack}) {
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
   intake(el,events,cases,(rows,label)=>{
-    if(label!=="Live · this tab" || origin!==label || !rows.length)reviews.clear();
+    reviews.clear();
     events=rows;
     origin=label;
     selected=null;

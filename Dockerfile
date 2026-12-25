@@ -1,0 +1,8 @@
+FROM python:3.11-slim
+WORKDIR /opt/analyzer
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home analyst && mkdir data && chown analyst data
+COPY *.py *.html *.css *.yaml sample.log sample.jsonl ./
+USER analyst
+ENV PYTHONDONTWRITEBYTECODE=1
+CMD ["python","-m","streamlit","run","app.py","--server.address=0.0.0.0","--server.port=8501","--server.maxUploadSize=128","--server.headless=true","--browser.gatherUsageStats=false"]

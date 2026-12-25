@@ -22,6 +22,9 @@ def pdf(report):
         return 732
 
     lines = [
+        report.get("executive_summary",""),
+        f.get("confidence","Indicator")+" | "+f.get("reason","Rolling window"),
+        "Evidence SHA-256 "+report.get("evidence_sha256","not supplied"),
         "Analysis snapshot: " + report.get("generated_utc", "UTC"),
         f'Excluded duplicates: {report.get("excluded_duplicates", 0)} | Minimum 404 paths: {report.get("minimum_404_paths", 1)}',
         f'{report["source"]}   /   UTC   /   {report["window_minutes"]} min window',

@@ -2,6 +2,9 @@
 from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
+import subprocess
+import sys
 import json
 from pathlib import Path
 import secrets
@@ -11,7 +14,8 @@ import tempfile
 import streamlit as st
 
 import large
-from case_report import pdf
+import storage
+from incident import tools, linked
 
 
 def page(label, total, size, key):
@@ -27,25 +31,105 @@ EXERCISES["Saved batch exercises"] = -1
 UPLOAD_LIMIT = 128 * 1024**2
 
 
+LOG_TYPES = {".log", ".txt", ".jsonl"}
+
+
+def desktop_enabled():
+    return (sys.platform == "win32" and st.get_option("server.address") in {"127.0.0.1", "::1"}
+            and st.context.ip_address is None)
+
+
+def choose_local():
+    """Only the desktop dialog supplies paths. Run Tk in its own main thread."""
+    dialog = """
+import tkinter as tk
+from tkinter import filedialog
+import json
+root = tk.Tk()
+root.withdraw()
+root.attributes("-topmost", True)
+files = filedialog.askopenfilenames(parent=root, title="Choose authorized logs for local analysis",
+    filetypes=[("Log files", "*.log *.txt *.jsonl")])
+root.destroy()
+print(json.dumps(files))
+"""
+    result = subprocess.run([sys.executable, "-I", "-c", dialog], capture_output=True,
+                            creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+    return tuple(Path(name) for name in json.loads(result.stdout))
+
+
+def desktop_selection():
+    if not desktop_enabled():
+        return None
+    if st.button("Choose files on this computer", type="primary"):
+        try:
+            chosen = choose_local()
+            if chosen:
+                if len(chosen) > 10 or any(p.suffix.lower() not in LOG_TYPES or not p.is_file()
+                                            or p.is_symlink() for p in chosen):
+                    st.error("Choose up to ten regular .log, .txt or .jsonl files.")
+                    st.stop()
+                st.session_state.local_paths = chosen
+                st.session_state.pop("last_input", None)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            st.error("The Windows file dialog could not open. Use the additional options below.")
+    st.caption("Read up to ten files directly from disk · No upload size limit · LOG, TXT or JSONL")
+    paths = st.session_state.get("local_paths")
+    if not paths:
+        return None
+    if st.button("Clear selection"):
+        st.session_state.pop("local_paths", None)
+        st.session_state.pop("last_input", None)
+        return None
+    try:
+        sizes = [p.stat().st_size for p in paths]
+        for path, size in zip(paths, sizes):
+            st.text(f"{path.name}  ·  {size / 1024**2:,.2f} MiB")
+        if sum(sizes) <= 2 * 1024**2:
+            # Use the existing in-memory review for small selections only.
+            files = []
+            for path, size in zip(paths, sizes):
+                with path.open("rb") as stream:
+                    content = stream.read(size+1)
+                if len(content) != size:
+                    raise OSError("Source changed")
+                files.append(BytesIO(content))
+            if not classify(files)[0]:
+                return files, None
+        return [], paths
+    except OSError:
+        st.error("A selected file changed or became unavailable. Clear it and select a closed log.")
+        st.stop()
+
+
 def intake():
-    """One selection and one action. Keep very large files out of Streamlit uploads."""
+    selected = desktop_selection()
+    if selected is not None:
+        return selected
+    if desktop_enabled():
+        with st.expander("Other options · drag and drop or inbox"):
+            return browser_selection()
+    return browser_selection()
+
+
+def browser_selection():
     uploads = st.container().file_uploader("Select log files", type=["log", "txt", "jsonl"],
                                accept_multiple_files=True, key="logs")
     st.caption("Authorized UTF-8 files only · Up to 10 uploads, 128 MiB combined. "
-               "For larger files, place a closed file in data/inbox and refresh.")
+               "For larger files, select directly on the local desktop or use data/inbox.")
     if uploads:
         if len(uploads) > 10 or sum(len(f.getbuffer()) for f in uploads) > UPLOAD_LIMIT:
             st.error("Select up to 10 files totaling 128 MiB or use data/inbox.")
             st.stop()
         return uploads, None
     large.INBOX.mkdir(parents=True, exist_ok=True)
-    names = sorted(p.name for p in large.INBOX.iterdir() if p.suffix.lower() in {".log",".jsonl",".txt"}
+    names = sorted(p.name for p in large.INBOX.iterdir() if p.suffix.lower() in LOG_TYPES
                    and p.is_file() and not p.is_symlink())
     st.button("Refresh files and runs")
     if names:
         name = st.selectbox("Files in data/inbox", names, index=None, placeholder="Select a local file")
         if name:
-            return [], large.INBOX / name
+            return [], (large.INBOX / name,)
     return [], None
 
 
@@ -75,23 +159,26 @@ def combine(uploads, dest):
                 stream.write(b"\n")
 
 
-def scan(options, uploads, inbox_file, count):
+def scan(options, uploads, local_files, count):
     bar = st.progress(0., "Preparing input")
     try:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/"input.log"
             if count:
                 large.synthetic(path, count)
-            elif inbox_file:
-                path = inbox_file
-                if path.resolve().parent != large.INBOX.resolve() or not path.is_file() or path.is_symlink():
-                    raise ValueError("Invalid input")
+            elif local_files:
+                native = desktop_enabled() and local_files == st.session_state.get("local_paths")
+                for item in local_files:
+                    if (not item.is_file() or item.is_symlink() or item.suffix.lower() not in LOG_TYPES
+                            or (not native and item.resolve().parent != large.INBOX.resolve())):
+                        raise ValueError("Invalid input")
+                path = local_files
             else:
                 combine(uploads, path)
             target, _ = large.analyze(path, demo=bool(count), progress=lambda n,msg: bar.progress(n,text=msg),
                                       **options)
         return target.stem
-    except (OSError, sqlite3.Error, ValueError):
+    except (OSError, sqlite3.Error, storage.psycopg.Error, ValueError):
         bar.empty()
         st.error("Scan failed. Check free space, permissions and whether the input changed.")
         st.stop()
@@ -99,11 +186,11 @@ def scan(options, uploads, inbox_file, count):
 
 def history(statuses, count=0, selected=None):
     runs = {}
-    for path in large.completed(large.RUNS):
+    for path in sorted(large.completed(large.RUNS)+storage.saved(large.RUNS),reverse=True):
         if selected and path.stem != selected:
             continue
         try:
-            with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as db:
+            with closing(storage.open_scan(path)) as db:
                 summary = json.loads(db.execute("SELECT detail FROM summary").fetchone()[0])
         except (sqlite3.Error, OSError, ValueError, TypeError):
             continue
@@ -126,48 +213,48 @@ def history(statuses, count=0, selected=None):
     run = st.selectbox("Saved scan · UTC · newest first", list(runs), key=key)
     masked = st.checkbox("Mask identifiers in tables and reports", True, key=f"mask-{count}")
     try:
-        uri = runs[run].resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as db:
+        with closing(storage.open_scan(runs[run])) as db:
             review(db, run, masked, statuses)
     except (sqlite3.Error, OSError):
         st.error("This scan is unavailable. Refresh the run list.")
 
 
-def workspace(options, statuses, uploads=(), inbox_file=None, count=0):
+def workspace(options, statuses, uploads=(), local_files=None, count=0):
     if count == -1:
         st.button("Refresh saved exercises")
         history(statuses, count=count)
         st.stop()
     if count:
         st.caption(f"Generate {count:,} valid events plus two rejected lines. "
-                   "Each run saves a local scan. Settings apply to the next run.")
+                   "Each run saves a database scan. Settings apply to the next run.")
         if st.button("Generate and analyze", type="primary"):
             st.session_state[f"history-{count}"] = scan(options, (), None, count)
         history(statuses, count=count)
         st.stop()
-    if not uploads and not inbox_file:
+    if not uploads and not local_files:
         st.session_state.pop("last_input", None)
         history(statuses)
         st.stop()
-    if inbox_file:
+    if local_files:
         try:
-            meta = inbox_file.stat()
-            disk, identity = True, (inbox_file.name, meta.st_size, meta.st_mtime_ns)
+            disk = True
+            identity = tuple((p, info.st_size, info.st_mtime_ns)
+                             for p in local_files for info in [p.stat()])
         except OSError:
             st.error("File no longer available. Refresh the list.")
             st.stop()
     else:
         disk, identity = classify(uploads)
     if disk:
-        st.caption("This scan saves normalized records in data/runs. Settings apply to the next scan. "
+        st.caption("This scan saves normalized records in the configured database. Settings apply to the next scan. "
                    "Clear the selection to browse previous scans.")
-        if len(uploads)>1:
-            st.caption("Evidence line numbers follow the combined upload order.")
+        if len(uploads or local_files)>1:
+            st.caption("Evidence line numbers follow the combined file order.")
     else:
         st.caption("In-memory analysis · Clear the files to browse saved scans.")
     if st.button("Start analysis", type="primary"):
         st.session_state.pop("last_input", None)
-        st.session_state.last_input = (identity, scan(options, uploads, inbox_file, 0) if disk else None)
+        st.session_state.last_input = (identity, scan(options, uploads, local_files, 0) if disk else None)
     prior, saved = st.session_state.get("last_input", (None, None))
     if prior != identity:
         st.stop()
@@ -186,10 +273,14 @@ def review(db, run, masked, statuses):
         tag = hashlib.blake2s((field+value).encode(), key=salt, digest_size=6).hexdigest()
         return field + "-" + tag
 
+    columns = large.available(db)
+
     def table(rows):
         for row in rows:
-            event = dict(zip(["line", *large.COLUMNS], row))
-            for field in ("ip","account","session_id","url","event_id"):
+            event = dict(zip(["line", *columns], row))
+            for field in ("ip","account","session_id","url","event_id","device","geo","country","asset","resource"):
+                if field not in event:
+                    continue
                 event[field] = alias(field, event[field])
             yield event
 
@@ -197,6 +288,7 @@ def review(db, run, masked, statuses):
     source = "Synthetic exercise" if stats.get("synthetic") else "Local scan"
     valid, excluded = stats["valid"], stats["excluded_duplicates"]
     st.subheader(source)
+    st.caption(f"Review history · {storage.backend()}")
     for col, name, number in zip(st.columns(4), ["Analyzed", "Excluded repeats", "Rejected", "Findings"],
                                  [valid-excluded, excluded, stats["rejected"], stats["findings"]]):
         col.metric(name, f"{number:,}")
@@ -211,7 +303,7 @@ def review(db, run, masked, statuses):
                 "SELECT * FROM rejects ORDER BY line LIMIT 100 OFFSET ?", (pos,))], hide_index=True)
     if st.toggle("Explore stored records including repeats"):
         first = st.number_input("Starting source line", 1, max(1, stats["lines"]), key=run+"line")
-        rows = db.execute(f"SELECT line,{','.join(large.COLUMNS)} FROM events WHERE line>=? ORDER BY line LIMIT 100",
+        rows = db.execute(f"SELECT line,{','.join(columns)} FROM events WHERE line>=? ORDER BY line LIMIT 100",
                           (first,))
         st.dataframe(list(table(rows)), hide_index=True)
     if not stats["findings"]:
@@ -228,10 +320,14 @@ def review(db, run, masked, statuses):
                           format_func=lambda i: " · ".join(str(findings[i][2][k])
                                                           for k in ("priority","rule","entity")))
     fid, original, item = findings[choice]
-    key = f"{run}-{fid}-case"
+    key = f"{run}-{fid}-case-{masked}"
     st.write(f"Risk {item['risk']}/100 · Score {item['score']} / threshold {item['threshold']} · "
              f"{item['events']:,} matching records")
     st.caption(item["next_check"])
+    st.caption(f"{item.get('confidence','Indicator')} · {item.get('reason','Rolling window')} · "
+               f"{item.get('technique') or 'No ATT&CK mapping'}")
+    if item.get("critical"):
+        st.warning("Critical asset involved")
     offset = page("Evidence", item["events"], 100, key+"page")
     rows = list(table(large.evidence(db, original, offset)))
     st.dataframe(rows, hide_index=True)
@@ -243,6 +339,6 @@ def review(db, run, masked, statuses):
     report = dict(stats, source=source, generated_utc=datetime.now(timezone.utc).isoformat(),
                   incident=incident, finding=item, masked=masked, coverage=coverage,
                   context=[dict(r,evidence="Match") for r in rows])
-    st.download_button("Download PDF summary", pdf(report), "scan.pdf", "application/pdf")
-    st.download_button("Download investigation report", json.dumps(report, indent=2),
-                       "scan.json", "application/json")
+    candidates = (json.loads(d) for d, in db.execute("SELECT detail FROM findings"))
+    timeline = linked(original,candidates)
+    tools(report,timeline,run+"-"+str(fid)+"-"+str(masked))

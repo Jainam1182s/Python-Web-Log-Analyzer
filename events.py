@@ -14,7 +14,50 @@ ACTIONS = {"auth": ("failure", "success"), "firewall": ("deny", "allow"),
 FIELDS = "timestamp source ip account session_id action method url status size protocol".split()
 
 
-def normalize(line, *, track_id=False):
+# Accept sanitized JSON exports, never arbitrary provider payloads.
+BASE_FIELDS = FIELDS.copy()
+EXTRA_FIELDS = "provider device country geo privileged asset criticality resource records".split()
+FIELDS += EXTRA_FIELDS
+ACTIONS.update(auth=("failure","success","mfa","reset"), waf=("sqli","xss","traversal","upload"),
+               api=("request","denied","invalid_token","download","export"),
+               cloud=("role_change","export","sensitive_read","download"), dns=("query","blocked"))
+PROVIDERS = {"identity":"auth","windows":"auth","linux":"auth","gateway":"api"}
+
+
+def enrich(data, row):
+    provider = data.get("provider") or data["source"]
+    if provider not in ACTIONS and provider not in PROVIDERS:
+        raise ValueError("Unknown provider")
+    if PROVIDERS.get(provider,provider)!=row["source"]:
+        raise ValueError("Provider mismatch")
+    row["provider"] = provider
+    for key in ("device","asset","resource"):
+        value = data.get(key,"")
+        if not re.fullmatch(r"[\w@.+:-]{0,128}",value):
+            raise ValueError("Expected alias")
+        row[key] = value
+    row["country"] = data.get("country","")
+    if not re.fullmatch("[A-Z]{2}|",row["country"]):
+        raise ValueError("Invalid country")
+    if data.get("geo"):
+        lat,lon = map(float,data["geo"].split(","))
+        if not (-90<=lat<=90 and -180<=lon<=180):
+            raise ValueError("Invalid coordinates")
+        row["geo"] = f"{lat},{lon}"
+    row["privileged"] = int(data.get("privileged") in (1,True))
+    row["criticality"] = data.get("criticality") or "standard"
+    if row["criticality"] not in ("standard","critical"):
+        raise ValueError("Unknown criticality")
+    for name in ("records","size"):
+        if name=="size" and row["source"]=="access":
+            continue
+        value = data.get(name,0)
+        if type(value) is not int or not 0 <= value <= 2**63-1:
+            raise ValueError("Invalid counter")
+        row[name] = value
+
+
+def normalize(line, *, track_id=False, parse_ip=ip_address):
     if isinstance(line, bytes):
         line = line.decode("utf-8", errors="replace")
     line = line.strip()
@@ -35,13 +78,15 @@ def normalize(line, *, track_id=False):
                     url=url, protocol=proto, status=int(status), size=int(size.replace("-", "0")))
     if time.tzinfo is None or not 1700 <= time.year <= 2250:
         raise ValueError("Expected timestamp with UTC offset")
-    source = data["source"]
+    source = PROVIDERS.get(data["source"], data["source"])
+    if data["source"] == "windows" and "event_code" in data:
+        data["action"] = {4624:"success",4625:"failure"}[int(data["event_code"])]
     action = data.get("action", "request")
     if action not in ACTIONS[source]:
         raise ValueError("Unknown action")
     row = dict.fromkeys(FIELDS, "")
     row.update(timestamp=time.astimezone(timezone.utc).isoformat(timespec="milliseconds"),
-               source=source, ip=str(ip_address(data["ip"])), action=action,
+               source=source, ip=str(parse_ip(data["ip"])), action=action,
                status=0, size=0)
     for key in ("account", "session_id"):
         value = data.get(key, "")
@@ -63,6 +108,7 @@ def normalize(line, *, track_id=False):
         row.update(method=method, url=path, status=data["status"],
                    size=min(max(int(data.get("size", 0)), 0), 2**63-1),
                    protocol=data.get("protocol", "") if match_protocol(data) else "")
+    enrich(data,row)
     if track_id:
         event_id = data.get("event_id", "")
         if not re.fullmatch(r"[a-zA-Z0-9_.:-]{0,128}", event_id):
@@ -83,7 +129,7 @@ def parse_log_line(line):
 
 
 def frame(rows, skipped=0):
-    df = pd.DataFrame(rows, columns=FIELDS)
+    df = pd.DataFrame(rows, columns=FIELDS).fillna("")
     df["timestamp"] = pd.to_datetime(df.timestamp, utc=True, format="ISO8601")
     df = df.sort_values("timestamp", kind="stable").reset_index(drop=True)
     df.attrs["skipped"] = skipped
