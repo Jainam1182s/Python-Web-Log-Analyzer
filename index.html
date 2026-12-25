@@ -54,7 +54,9 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 :root[data-soc-theme=light],:root:has(.soc-light){color-scheme:light}
 body,.stApp{background:var(--floor);color:var(--ink);font:15px/1.5 system-ui}
 body:has(>.mast),.stMainBlockContainer{max-width:1220px;margin:auto;padding:32px 4% 64px}
-.stApp [data-testid=stHeader]{background:transparent;height:0}
+.stApp [data-testid=stHeader]{background:transparent;height:0;pointer-events:none}
+.stApp [data-testid=stHeader] [data-testid=stToolbar]{pointer-events:none!important}
+.stApp [data-testid=stExpandSidebarButton]{pointer-events:auto!important}
 .stApp :is([data-testid=stToolbarActions],[data-testid=stAppDeployButton],.stAppDeployButton,#MainMenu,[data-testid=stDecoration]){display:none!important}
 .stApp .stMainBlockContainer{padding-top:20px}
 .mast,.modes,.pulse,.legend{display:flex;align-items:center;gap:10px}
@@ -167,7 +169,7 @@ textarea{width:100%;resize:vertical}
 .st-key-workspace [role=radiogroup] label>div:first-child{position:absolute;opacity:0}
 .st-key-workspace [role=radiogroup] label:has(input:checked),.rail button[aria-pressed=true]{background:var(--tint);border-left-color:var(--accent);color:var(--accent)}
 .st-key-workspace label:hover,.rail a:hover{background:var(--tint)}
-.st-key-workspace label:focus-within,:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.st-key-workspace label:focus-within,:focus-visible:not([role=combobox]){outline:2px solid var(--accent);outline-offset:2px}
 .stApp:has(.training),body:has(.rail){--accent:light-dark(#6642c1,#bca7ff);--tint:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .stApp:has(.operations){--accent:light-dark(#087668,#5bdfca)}
 .stApp .mast em{color:var(--accent);background:var(--tint)}
@@ -186,6 +188,68 @@ body:has(.rail){max-width:none;padding:0}
 .shell code{overflow-wrap:anywhere}
 @media(max-width:850px){.shell{display:block}.rail{position:static;width:auto;min-height:0;max-height:none;border:0}.rail nav{grid-template-columns:repeat(2,1fr)}.rail small,.rail strong{grid-column:1/-1}.shell main{padding:16px}.rail :is(button,a){font-size:14px}}
 
+/* Keep short pages aligned with long investigations. */
+.stApp .stMainBlockContainer{margin:0 auto;padding-top:2rem}
+.stApp:has(.operations){--tint:color-mix(in srgb,var(--accent) 11%,var(--panel))}
+.stApp [data-testid=stSidebarUserContent]{padding:0 0 1.5rem}
+.stApp .st-key-workspace [role=radiogroup]{width:100%;gap:1px}
+.stApp .st-key-workspace [role=radiogroup] label{width:100%;min-height:40px}
+.stApp .st-key-workspace [role=radiogroup] label:has(input:checked) p{color:var(--accent)!important;font-weight:600}
+.stApp [data-testid=stToolbar] [data-testid=stStatusWidget]{display:none!important}
+.stApp [data-testid=stExpandSidebarButton]{width:44px;height:44px;background:var(--panel);color:var(--ink)}
+.stApp .st-key-theme{width:100%;display:flex;justify-content:flex-end}
+.stApp .st-key-quick [data-testid=stColumn]{padding:16px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.stApp .st-key-quick [data-testid=stColumn] [data-testid=stVerticalBlock]{gap:8px}
+.stApp .st-key-quick button[kind]{color:var(--accent)!important;background:var(--tint)!important;border-color:transparent!important;min-height:44px}
+.stApp .st-key-quick button[kind]:hover{border-color:var(--accent)!important}
+.stApp:has([data-testid=stExpandSidebarButton]) .stMainBlockContainer{padding-top:4.6rem}
+@media(max-width:960px){
+ .stApp .st-key-quick [data-testid=stColumn]{padding:12px}
+ .stApp .st-key-theme label{padding:6px;white-space:nowrap}
+}
+@media(max-width:640px){
+ .stApp .stMainBlockContainer{padding:4.3rem 16px 3rem}
+ .stApp .st-key-theme [role=radiogroup]{width:100%;margin:0;display:grid;grid-template-columns:repeat(3,1fr)}
+ .stApp .st-key-theme label{justify-content:center;min-height:38px}
+ .stApp .mast{gap:4px}
+ .stApp .mast em{font-size:10px;padding:6px 9px}
+ .stApp .st-key-workspace [role=radiogroup] label{min-height:44px}
+ .stApp [data-testid=stMetric]{padding:10px}
+ .stApp [data-testid=stMetricLabel] p{font-size:12px}
+ .stApp .legend{font-size:11px;gap:4px}
+ .stApp .st-key-quick [data-testid=stHorizontalBlock]{gap:10px}
+}
+.stApp [data-testid=stExpandSidebarButton] span,
+.stApp [data-testid=stSidebar] button[kind=headerNoPadding] span{color:var(--ink)!important}
+.stApp [data-testid=stExpandSidebarButton]{border:1px solid var(--line)}
+.stApp [data-testid=stLinkButton] a{color:var(--ink)!important;background:var(--panel)!important;border-color:var(--line)!important}
+.stApp .st-key-workspace [data-testid=stRadio],.stApp .st-key-theme [data-testid=stRadio]{width:100%}
+.stApp [data-baseweb=select]:focus-within{outline:2px solid var(--accent);outline-offset:1px;border-radius:10px}
+@media(max-width:1050px){
+ .stApp [data-testid=stHorizontalBlock]:has(.st-key-theme),
+ .stApp .st-key-quick [data-testid=stHorizontalBlock]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .stApp [data-testid=stHorizontalBlock]:has(> [data-testid=stColumn] [data-testid=stMetric]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .stApp :is([data-testid=stHorizontalBlock]:has(.st-key-theme),.st-key-quick [data-testid=stHorizontalBlock],[data-testid=stHorizontalBlock]:has([data-testid=stMetric]))>[data-testid=stColumn]{width:100%!important;min-width:0!important;max-width:none!important}
+ .stApp .st-key-quick [data-testid=stColumn]{padding:10px 12px}
+ .stApp .st-key-quick [data-testid=stColumn] [data-testid=stVerticalBlock]{gap:4px}
+}
+/* Keep public training controls reachable at phone and tablet widths. */
+.shell .mast em{color:var(--accent);background:var(--tint)}
+.shell main{margin-block:0}
+.shell :is(button,select,.rail a){min-height:44px}
+.shell .rail :is(button,a){overflow-wrap:anywhere}
+@media(max-width:850px){
+ .shell .rail{padding:10px 16px}
+ .shell .rail nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shell .rail small{margin-top:8px}
+ .shell .rail :is(button,a){padding:9px 6px}
+ .shell .theme-switch{display:grid;width:100%;grid-template-columns:repeat(3,1fr)}
+ .shell .mast{gap:8px}
+ .shell #menu{margin-bottom:10px}
+ .shell .mast em{font-size:10px;padding:6px 8px}
+ .shell .mast a{font-size:13px}
+}
+
 </style>
 <div class="shell"><aside class="rail" id="rail"><nav aria-label="Training navigation">
 <small>Workspace</small><strong>Demonstration</strong>
@@ -200,7 +264,7 @@ body:has(.rail){max-width:none;padding:0}
 <button id="privacyBtn">Privacy demo</button>
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#readme">Run locally ↗</a></nav></aside>
 <main><button id="menu" aria-controls="rail" aria-expanded="true">☰ Navigation</button>
-<div class="mast"><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer" target="_blank" rel="noopener"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#60e3cd" rx="10"/><path d="M5 19h7l4-10 5 18 4-8h6" fill="none" stroke="#081321" stroke-width="3" stroke-linejoin="round"/></svg>Web Log Analyzer &nbsp; / &nbsp; SOC Lab</a><em>Demonstration</em><div class="theme-switch" role="group" aria-label="Theme">
+<div class="mast"><a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer" target="_blank" rel="noopener"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#60e3cd" rx="10"/><path d="M5 19h7l4-10 5 18 4-8h6" fill="none" stroke="#081321" stroke-width="3" stroke-linejoin="round"/></svg>Web Log Analyzer</a><em>Demonstration</em><div class="theme-switch" role="group" aria-label="Theme">
 <button data-theme="dark">Dark</button><button data-theme="light">Light</button><button data-theme="system">System</button>
 </div>
 <script>
@@ -436,7 +500,10 @@ function intake(el, original, cases, load) {
     el("menu").setAttribute("aria-expanded",String(open));
   }
   const narrow=()=>typeof matchMedia==="function" && matchMedia("(max-width:850px)").matches;
-  el("menu").onclick=()=>menu(el("rail").hidden);
+  el("menu").onclick=()=>{
+    menu(el("rail").hidden);
+    if(narrow() && !el("rail").hidden)el("rail").scrollIntoView({block:"start"});
+  };
   if(narrow()) menu(false);
   function focusPanel(id){
     if(narrow())menu(false);
