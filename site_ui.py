@@ -102,7 +102,8 @@ def select_site():
             st.write("Set SOC_AGENT_KEY privately. For remote logs configure SOC_RECEIVER first. Keep the agent running.")
             st.code(f'python agent.py https://{host} "path/to/access.log"')
     st.caption("Keep the dashboard process running. Closing the tab is fine. Disconnecting keeps saved events.")
-    if st.button("Disconnect website"):
+    confirm = st.checkbox("Confirm disconnection of "+host, key="confirm-"+host)
+    if st.button("Disconnect website",disabled=not confirm):
         connections.disconnect(host)
         st.rerun()
     return host

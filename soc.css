@@ -18,7 +18,8 @@
 :root[data-soc-theme=light],:root:has(.soc-light){color-scheme:light}
 body,.stApp{background:var(--floor);color:var(--ink);font:15px/1.5 system-ui}
 body:has(>.mast),.stMainBlockContainer{max-width:1220px;margin:auto;padding:32px 4% 64px}
-.stApp [data-testid=stHeader]{display:none}
+.stApp [data-testid=stHeader]{background:transparent;height:0}
+.stApp :is([data-testid=stToolbarActions],[data-testid=stAppDeployButton],.stAppDeployButton,#MainMenu,[data-testid=stDecoration]){display:none!important}
 .stApp .stMainBlockContainer{padding-top:20px}
 .mast,.modes,.pulse,.legend{display:flex;align-items:center;gap:10px}
 .mast,.legend{justify-content:space-between;flex-wrap:wrap}
@@ -121,3 +122,30 @@ textarea{width:100%;resize:vertical}
 @media(max-width:680px){.brief strong{width:100%}.brief span{font-size:12px;padding:5px}}
 
 #quality{font-variant-numeric:tabular-nums;font-size:14px;margin:8px 0}#dedup,#varied{min-width:0}
+
+/* Workspace navigation */
+[data-testid=stSidebar]{background:var(--panel);border-right:1px solid var(--line)}
+[data-testid=stSidebar] [data-testid=stSidebarUserContent]{padding-top:1rem}
+.st-key-workspace [role=radiogroup]{display:grid;gap:3px}
+.st-key-workspace [role=radiogroup] label{padding:8px 12px;border-radius:8px;margin:0;cursor:pointer;color:var(--muted);border-left:3px solid transparent}
+.st-key-workspace [role=radiogroup] label>div:first-child{position:absolute;opacity:0}
+.st-key-workspace [role=radiogroup] label:has(input:checked),.rail button[aria-pressed=true]{background:var(--tint);border-left-color:var(--accent);color:var(--accent)}
+.st-key-workspace label:hover,.rail a:hover{background:var(--tint)}
+.st-key-workspace label:focus-within,:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stApp:has(.training),body:has(.rail){--accent:light-dark(#6642c1,#bca7ff);--tint:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.stApp:has(.operations){--accent:light-dark(#087668,#5bdfca)}
+.stApp .mast em{color:var(--accent);background:var(--tint)}
+.stApp .stMainBlockContainer{padding-top:42px}
+body:has(.rail){max-width:none;padding:0}
+.shell{display:flex;align-items:flex-start}
+.shell main{max-width:1260px;min-width:0;margin:auto;flex:1;padding:24px 3vw 64px}
+.rail{position:sticky;top:0;min-height:100vh;max-height:100vh;overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:24px 16px;width:238px;flex:none}
+.rail nav{display:grid;gap:4px;margin:0}
+.rail :is(a,button){display:block;text-align:left;padding:10px 12px;color:var(--ink);font:inherit;text-decoration:none;border:0;border-left:3px solid transparent;border-radius:8px}
+.rail small{display:block;margin:20px 12px 6px;letter-spacing:.12em;text-transform:uppercase}
+.rail strong{display:block;padding:10px 12px;background:var(--tint);color:var(--accent);border-radius:8px}
+#menu{margin-bottom:14px;font-size:14px}
+.shell [hidden]{display:none!important}
+.shell :is(article,details,fieldset){scroll-margin:20px;min-width:0}
+.shell code{overflow-wrap:anywhere}
+@media(max-width:850px){.shell{display:block}.rail{position:static;width:auto;min-height:0;max-height:none;border:0}.rail nav{grid-template-columns:repeat(2,1fr)}.rail small,.rail strong{grid-column:1/-1}.shell main{padding:16px}.rail :is(button,a){font-size:14px}}

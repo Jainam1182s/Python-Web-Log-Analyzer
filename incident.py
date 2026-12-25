@@ -42,6 +42,12 @@ def tools(report, timeline, identifier):
     enrich(report,timeline)
     key = hashlib.sha256(identifier.encode()).hexdigest()
     f = report["finding"]
+    area = st.session_state.get("area","Operational")
+    reports = st.session_state.setdefault("desk-"+area,{}).setdefault("reports",{})
+    reports.pop(key,None)
+    reports[key] = report
+    if len(reports)>20:
+        reports.pop(next(iter(reports)))
     with st.expander("Incident timeline and review history"):
         st.write(report["executive_summary"])
         st.caption("Same entity and overlapping time. The evidence export covers the selected finding.")
@@ -50,7 +56,7 @@ def tools(report, timeline, identifier):
         if st.button("Save review",key="save-"+key):
             entry = dict(report["incident"],utc=report["generated_utc"],rule=f["rule"],
                          evidence_sha256=report["evidence_sha256"])
-        saved = review_history(key,entry)
+        saved = review_history(key,entry,training=area=="Demonstration")
         st.caption(f"{backend()} · Last 30 saved revisions. False positive decisions support manual tuning.")
         if saved:
             st.table(saved)

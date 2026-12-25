@@ -70,8 +70,9 @@ class LargeTests(unittest.TestCase):
         self.path.write_bytes(Path("sample.jsonl").read_bytes())
         with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder):
             app = AppTest.from_file("app.py", default_timeout=30).run()
+            app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
-            app.selectbox[0].set_value(self.path.name).run()
+            next(w for w in app.selectbox if w.label=="Files in data/inbox").set_value(self.path.name).run()
             next(b for b in app.button if b.label=="Start analysis").click().run()
             self.assertFalse(app.exception)
             self.assertEqual([m.value for m in app.metric],["14","0","0","6"])
@@ -88,6 +89,7 @@ class LargeTests(unittest.TestCase):
         with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder), \
              patch("streamlit.delta_generator.DeltaGenerator.file_uploader",return_value=uploads):
             app = AppTest.from_file("app.py",default_timeout=30).run()
+            app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             self.assertFalse(app.metric)
             next(b for b in app.button if b.label=="Start analysis").click().run()
@@ -102,9 +104,12 @@ class LargeTests(unittest.TestCase):
             large.synthetic(self.path,10000)
             large.analyze(self.path,demo=True)
             app = AppTest.from_file("app.py",default_timeout=30).run()
+            app.selectbox(key="area").set_value("Demonstration").run()
+            app.radio(key="workspace").set_value("Large log lab").run()
             app.selectbox(key="exercise_choice").set_value("Saved batch exercises").run()
             self.assertFalse(app.exception)
             self.assertEqual(app.metric[0].value,"9,999")
+            app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             self.assertFalse(app.metric)
             self.assertFalse(app.exception)
@@ -123,6 +128,7 @@ class LargeTests(unittest.TestCase):
              patch("large_ui.choose_local",return_value=(first,self.path)), \
              patch("large_ui.combine",side_effect=AssertionError("Copied source")):
             app = AppTest.from_file("app.py",default_timeout=30).run()
+            app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             next(b for b in app.button if b.label=="Choose files on this computer").click().run()
             next(b for b in app.button if b.label=="Start analysis").click().run()
@@ -138,6 +144,7 @@ class LargeTests(unittest.TestCase):
              patch("large_ui.desktop_enabled",return_value=True), \
              patch("large_ui.choose_local",return_value=(Path("sample.jsonl"),)):
             app = AppTest.from_file("app.py",default_timeout=30).run()
+            app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             next(b for b in app.button if b.label=="Choose files on this computer").click().run()
             next(b for b in app.button if b.label=="Start analysis").click().run()

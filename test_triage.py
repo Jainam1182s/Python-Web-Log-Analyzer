@@ -32,6 +32,8 @@ class TriageTests(unittest.TestCase):
 
     def test_dashboard(self):
         app = AppTest.from_file("app.py").run(timeout=30)
+        app.selectbox(key="area").set_value("Demonstration").run()
+        app.radio(key="workspace").set_value("SOC Simulation").run()
         self.assertFalse(app.exception)
         app.selectbox(key="exercise_choice").set_value("Access sample").run()
         self.assertEqual(list(app.dataframe[0].value.events), [5, 8])

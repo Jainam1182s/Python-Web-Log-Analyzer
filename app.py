@@ -4,6 +4,8 @@ from collections import Counter
 from triage import mask
 import storage
 import site_ui
+import navigation as nav
+import time
 from incident import linked, tools
 from behavior import POLICY
 from pathlib import Path
@@ -27,25 +29,44 @@ identity, appearance = st.columns([3, 1.45], vertical_alignment="center")
 brand = identity.empty()
 theme = appearance.radio("Theme", ["Dark", "Light", "System"], horizontal=True, index=2,
                                      key="theme", label_visibility="collapsed") or "System"
-mode = st.radio("Workspace", ["SOC Simulation", "Live monitoring", "Log Analysis"],
-                horizontal=True, key="workspace", label_visibility="collapsed")
-label = {"Live monitoring": "Operational · "+storage.backend(), "Log Analysis": "Operational · Local"}.get(
-    mode, "Demonstration")
+if "next_page" in st.session_state:
+    st.session_state.workspace = st.session_state.pop("next_page")
+demo, page = nav.sidebar()
+label = "Demonstration" if demo else "Operational"
+section = st.session_state.setdefault("desk-"+label, {})
+mode = {"Training shop":"Live monitoring", "Live simulation":"SOC Simulation",
+        "Large log lab":"SOC Simulation", "Data sources":"Live monitoring"}.get(page,page)
 mast = (ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label)
-brand.html(mast.replace('class="mast"', f'class="mast soc-{theme.lower()}"'))
-st.title({"SOC Simulation": "Investigate security events", "Live monitoring": "Monitor websites and logs",
-          "Log Analysis": "Analyze local logs"}[mode])
+accent = "training" if demo else "operations"
+brand.html(mast.replace('class="mast"', f'class="mast {accent} soc-{theme.lower()}"'))
+st.caption(label+"   /   "+page)
+st.title({"Overview":"Training overview" if demo else "Security overview"}.get(page,page))
+if page in {"Overview","Guided tour","Alerts","Reports","Privacy","Privacy demo","Settings"}:
+    nav.center(page, section, demo)
+    st.stop()
+if page == "Investigations" and "scan" not in section:
+    st.info("Open an analysis or feed first. Large scans include their own evidence viewer.")
+    st.stop()
 origin = mode
 masked = False
 dataset = ""
 exercise_size = 0
+horizon = 0
 statuses = ["Unreviewed", "Open", "Investigating", "Escalated", "Resolved", "False positive"]
 if mode == "Live monitoring":
-    source = st.radio("Feed", ["Local shop", storage.backend()+" collector", "Website", "Private agent"], key="feed")
+    if demo:
+        source = "Local shop"
+    else:
+        sources = ["Website","Private agent","Log Collector"]
+        if page == "Data sources":
+            st.caption("Add or manage an authorized source. Private agent keeps detection on this computer.")
+        source = st.selectbox("Data source", sources, index=sources.index(section.get("source","Website")))
+        section["source"] = source
     origin = source
-    horizon = st.selectbox("Event time range", [0, 5, 15, 60],
+    if page != "Data sources":
+        horizon = st.selectbox("Event time range", [0, 5, 15, 60],
                            format_func=lambda n: f"Last {n} minutes" if n else "All loaded events")
-    masked = st.checkbox("Mask identifiers in views and exports", value=False)
+        masked = st.checkbox("Mask identifiers in views and exports", value=False, key=label+"-mask")
     if source == "Local shop":
         st.subheader("Field Notes · local shop")
         st.caption("Only this computer can reach the training site. Open a product or the retired item "
@@ -73,13 +94,37 @@ if mode == "Live monitoring":
             st.caption("On Windows you can use .\\PrivateAgent.ps1 Start after setup instead of leaving a terminal open.")
             st.caption("The private feed holds up to 10,000 events for 24 hours. Reports you save are separate.")
     elif source == "Website":
-        website = site_ui.select_site()
+        if page == "Data sources":
+            website = site_ui.select_site()
+            section["website"] = website
+        else:
+            names = sorted(site_ui.monitor.SITES)
+            if not names:
+                st.info("No website connected. Choose another source or connect a website.")
+                nav.action("Connect website", "Data sources")
+                st.stop()
+            preferred = section.get("website")
+            website = st.selectbox("Connected website",names, index=names.index(preferred) if preferred in names else 0)
+            section["website"] = website
         origin = "Website / " + website
     else:
-        st.caption("External events from collector.py · "+storage.backend())
+        st.caption("Authorized event stream · "+storage.backend())
+        if page=="Data sources":
+            st.write("Pipe newline-delimited records into the collector from a terminal on this computer.")
+            st.code('Get-Content -LiteralPath "C:\\logs\\access.log" -Tail 0 -Wait | python collector.py')
+            st.markdown("[Collector setup](https://github.com/Jainam1182s/Python-Web-Log-Analyzer#readme)")
+    if page == "Data sources":
+        nav.action("Open live monitoring", "Live monitoring")
+        st.stop()
     st.caption(f"Updates every 3 seconds · Latest {LIMIT:,} arrivals")
 elif mode == "SOC Simulation":
-    case = st.selectbox("Exercise", ["Mixed sample", "Access sample", "Identity to export", *CASES, *EXERCISES], key="exercise_choice")
+    choices = list(EXERCISES) if page=="Large log lab" else ["Mixed sample","Access sample","Identity to export",*CASES]
+    if page=="Live simulation":
+        case = "Identity to export"
+        if st.button("Replay seven events") or "start" not in section:
+            section["start"] = time.monotonic()
+    else:
+        case = st.selectbox("Exercise", choices, key="exercise_choice")
     exercise_size = EXERCISES.get(case, 0)
     origin = "Synthetic / " + case
     st.caption("Select a finding, check the matching events and export your review.")
@@ -89,26 +134,36 @@ elif mode == "SOC Simulation":
             st.session_state.last_case = case
         st.write(case)
 
-else:
+elif mode == "Log Analysis":
     upload, local_files = intake()
 
 
 limits = {}
-with st.expander("Detection settings · 40 rules"):
-    st.caption(f"Storage · {storage.backend()} · Log history and saved reviews")
-    st.caption("16 adjustable rules and 24 behavior checks. Edit behavior.yaml to tune the latter.")
-    st.table([dict(Check=v[0], Minimum=v[1], Priority=v[2]) for v in POLICY.values()])
-    dedup = st.checkbox("Count identical events once", True, key="dedup")
-    varied = st.checkbox("Require two distinct paths for repeated 404s", True, key="varied")
-    st.caption("Identical normalized records can be genuine requests in the same millisecond. "
-               "Disable these filters to review every repeat, including a single broken link.")
-    minutes = st.slider("Rolling window (minutes)", 1, 60, 5)
-    st.caption("Diversity rules count distinct paths, accounts or IPs. Success after failures counts preceding failures.")
-    for name, _, _, _, default, *_ in RULES:
-        limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100, default)
+prefs = section.get("rules", {})
+if page!="Investigations":
+    for key, value in {"dedup":prefs.get("dedup",True),"varied":prefs.get("varied",True),
+                       "mins":prefs.get("minutes",5),**prefs.get("thresholds",{})}.items():
+        st.session_state.setdefault(label+key,value)
+    with st.expander("Detection settings · 40 rules", expanded=page=="Detection rules"):
+        st.caption(f"Storage · {storage.backend()} · Log history and saved reviews")
+        st.caption("16 adjustable rules and 24 behavior checks. Edit behavior.yaml to tune the latter.")
+        st.table([dict(Check=v[0], Minimum=v[1], Priority=v[2]) for v in POLICY.values()])
+        dedup = st.checkbox("Count identical events once", True, key=label+"dedup")
+        varied = st.checkbox("Require two distinct paths for repeated 404s", True, key=label+"varied")
+        st.caption("Identical normalized records can be genuine requests in the same millisecond. "
+                   "Disable these filters to review every repeat, including a single broken link.")
+        minutes = st.slider("Rolling window (minutes)", 1, 60, 5, key=label+"mins")
+        st.caption("Diversity rules count distinct paths, accounts or IPs. Success after failures counts preceding failures.")
+        for name, _, _, _, default, *_ in RULES:
+            limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100, default, key=label+name)
 
 
-settings = dict(minutes=minutes, thresholds=limits, dedup=dedup, varied=varied)
+    settings = dict(minutes=minutes, thresholds=limits, dedup=dedup, varied=varied)
+    section["rules"] = settings
+    if page=="Detection rules":
+        st.button("Restore default thresholds", on_click=nav.reset, args=(section,label))
+        st.caption("Settings apply to dashboard analyses in this workspace for this session. Background agents use defaults.")
+        st.stop()
 if exercise_size:
     workspace(settings, statuses, count=exercise_size)
 if mode == "Log Analysis":
@@ -129,7 +184,10 @@ def load():
             stream.seek(0)
     else:
         if case=="Identity to export":
-            return identity_case(),0
+            rows = identity_case()
+            if page=="Live simulation":
+                rows = rows.head(1+int(time.monotonic()-section["start"]))
+            return rows,0
         if case in CASES:
             return st.session_state.exercise, 0
         streams = [ROOT / "sample.log"]
@@ -157,8 +215,7 @@ def activity(df):
         st.caption("Chart shows the latest 500 active minutes. Metrics cover all loaded events.")
 
 
-@st.fragment(run_every=3 if mode == "Live monitoring" else None)
-def dashboard():
+def analyze():
     df, skipped = load()
     as_of = pd.Timestamp.now(tz="UTC")
     if mode == "Live monitoring" and not df.empty:
@@ -204,6 +261,24 @@ def dashboard():
     if mode == "SOC Simulation":
         st.download_button("Download synthetic JSON Lines", df.to_json(
             orient="records", lines=True, date_format="iso"), "simulation.jsonl", "application/x-ndjson")
+    ids = {}
+    for alert in alerts.itertuples():
+        identity = original.loc[df[alert.group]==alert.entity,alert.group].iloc[0] if masked else alert.entity
+        ids[alert.Index] = hashlib.sha256(json.dumps([origin,dataset,masked,alert.rule,identity,
+                                                     alert.start.isoformat()]).encode()).hexdigest()
+    snap = section["scan"] = dict(alerts=alerts, count=len(df), ips=df.ip.nunique(), ids=ids,
+        labels=[f"{a.rule} / {a.entity}" for a in alerts.itertuples()],
+        caption=f"{origin} · {as_of:%Y-%m-%d %H:%M:%S} UTC",
+        timeline=df.timestamp.dt.floor("min").value_counts().sort_index().tail(500),
+        details=(df,alerts,matches,origin,dataset,masked,as_of,repeats,removed,horizon,mode,settings))
+    section.pop("choice",None)
+    return snap
+
+
+def review(snap):
+    df,alerts,matches,origin,dataset,masked,as_of,repeats,removed,horizon,mode,options = snap["details"]
+    minutes, limits, dedup, varied = (options[x] for x in ("minutes","thresholds","dedup","varied"))
+    st.caption(snap["caption"])
     top = int(alerts.risk.max()) if not alerts.empty else 0
     high = int((alerts.priority == "High").sum())
     st.html(f'<div class="brief"><strong>Investigation queue</strong><span>{high} high priority</span>'
@@ -226,7 +301,7 @@ def dashboard():
         st.subheader("Automatic investigation")
         if not alerts.empty:
             options = {f"{a.rule} / {a.entity}": a for a in alerts.itertuples()}
-            alert = options[st.selectbox("Review finding", list(options))]
+            alert = options[st.selectbox("Review finding", list(options), index=section.get("choice",0))]
             related = context(df, alert, minutes).copy()
             triggers = matches[alert.rule, alert.entity]
             related = df.loc[sorted(set(related.index) | triggers)].copy()
@@ -248,12 +323,8 @@ def dashboard():
             st.dataframe(related, hide_index=True, width="stretch")
             st.download_button("Export context", related.to_json(orient="records", date_format="iso"),
                                "context.json", "application/json")
-            identity = alert.entity
-            if masked:
-                identity = original.loc[df[alert.group] == alert.entity, alert.group].iloc[0]
-            case_id = hashlib.sha256(json.dumps([origin, dataset, masked, alert.rule, identity,
-                                                alert.start.isoformat()]).encode()).hexdigest()
-            cases = st.session_state.setdefault("reviews", {})
+            case_id = snap["ids"][alert.Index]
+            cases = section.setdefault("reviews", {})
             saved = cases.get(case_id, {"status":"Unreviewed", "owner":"", "notes":""})
             st.markdown("**Incident review**")
             status = st.selectbox("Status", statuses, index=statuses.index(saved["status"]), key="s"+case_id)
@@ -278,7 +349,11 @@ def dashboard():
             tools(report,timeline,case_id)
         else:
             st.caption("Review the Event explorer for requests below the configured thresholds.")
-    ip = st.selectbox("Investigate a source IP", ["All"] + sorted(df.ip.unique()), key="ip_choice")
+    explore(df)
+
+
+def explore(df):
+    ip = st.selectbox("Investigate a source IP", ["All"] + sorted(df.ip.unique()), key="ip_choice" if demo else "operational_ip")
     view = df if ip == "All" else df[df.ip == ip]
     timeline, profile = st.tabs(["Event explorer", "Traffic profile"])
     with timeline:
@@ -295,6 +370,27 @@ def dashboard():
                                        ["status", "url", "ip"]):
                 col.write(label)
                 col.dataframe(view.loc[view[key].astype(bool), key].value_counts().head(10).rename("Events"))
+
+
+@st.fragment(run_every=3 if mode == "Live monitoring" else 1 if page=="Live simulation" else None)
+def dashboard():
+    if page == "Investigations":
+        review(section["scan"])
+        return
+    snap = analyze()
+    if snap is None:
+        return
+    if demo or mode == "Log Analysis":
+        review(snap)
+        return
+    alerts = snap["alerts"]
+    if not alerts.empty:
+        st.subheader("Recent findings")
+        st.dataframe(alerts[["priority","rule","entity","events","end"]].head(8), hide_index=True, width="stretch")
+        if st.button("Open alert queue"):
+            st.session_state.next_page = "Alerts"
+            st.rerun()
+    explore(snap["details"][0])
 
 
 dashboard()

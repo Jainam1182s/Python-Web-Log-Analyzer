@@ -110,13 +110,14 @@ def operational(table):
         db.close()
 
 
-def review_history(key, entry=None):
+def review_history(key, entry=None, training=False):
+    table = "training_reviews" if training else "reviews"
     mark = "%s" if remote() else "?"
-    with operational("reviews") as db:
+    with operational(table) as db:
         if entry is not None:
-            db.execute(f"INSERT INTO reviews(case_key,payload) VALUES ({mark},{mark})",
+            db.execute(f"INSERT INTO {table}(case_key,payload) VALUES ({mark},{mark})",
                        (key,json.dumps(entry)))
-        rows = db.execute(f"SELECT payload FROM reviews WHERE case_key={mark} ORDER BY id DESC LIMIT 30",(key,))
+        rows = db.execute(f"SELECT payload FROM {table} WHERE case_key={mark} ORDER BY id DESC LIMIT 30",(key,))
         return [json.loads(v) for v, in rows]
 
 

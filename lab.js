@@ -45,17 +45,40 @@ function intake(el, original, cases, load) {
       el(id+"Btn").setAttribute("aria-pressed",String(id===next));
     }
     el("headline").textContent={simulation:"Investigate security events",
-      live:"Monitor websites and logs",custom:"Analyze a synthetic sample"}[next];
+      live:"Simulate live monitoring",custom:"Analyze a synthetic sample"}[next];
     if(next!=="live" && el("forget").onclick)el("forget").onclick();
     el("results").hidden=false;
     if(next==="live") setup();
     else if(next==="custom") sample();
     else exercise();
   }
-  for(const id of ["simulation","live","custom"])el(id+"Btn").onclick=()=>switchTo(id);
   el("generate").onclick=()=>{exercise();el("play").click()};
   el("exercise").onchange=()=>{el("generate").disabled=!Object.hasOwn(cases,el("exercise").value);exercise()};
   el("sample").onchange=el("mask").onchange=sample;
   el("replayCase").onclick=replay;
+  function menu(open){
+    el("rail").hidden=!open;
+    el("menu").setAttribute("aria-expanded",String(open));
+  }
+  const narrow=()=>typeof matchMedia==="function" && matchMedia("(max-width:850px)").matches;
+  el("menu").onclick=()=>menu(el("rail").hidden);
+  if(narrow()) menu(false);
+  function focusPanel(id){
+    if(narrow())menu(false);
+    const panel=el(id);
+    if(panel.tagName==="DETAILS")panel.open=true;
+    panel.tabIndex=-1;
+    panel.focus();
+    panel.scrollIntoView({block:"start"});
+  }
+  for(const [btn,id] of Object.entries({alerts:"alertPanel",investigate:"case",reports:"incident",rules:"rulePanel",tour:"tour"})){
+    el(btn+"Btn").onclick=()=>{
+      if(id!=="tour" && el("results").hidden) return focusPanel("guide");
+      focusPanel(id);
+    };
+  }
+  el("batchBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("batch")};
+  el("privacyBtn").onclick=()=>{if(el("live").hidden)switchTo("live");focusPanel(step===3?"trust":"guide")};
+  for(const id of ["simulation","live","custom"])el(id+"Btn").onclick=()=>{switchTo(id);focusPanel("headline")};
   switchTo(["live","custom"].includes(location.hash.slice(1))?location.hash.slice(1):"simulation");
 }

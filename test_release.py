@@ -27,12 +27,14 @@ class ReleaseTests(unittest.TestCase):
 
     def test_review(self):
         app = AppTest.from_file("app.py", default_timeout=30).run()
+        app.selectbox(key="area").set_value("Demonstration").run()
+        app.radio(key="workspace").set_value("SOC Simulation").run()
         status = next(w for w in app.selectbox if w.label=="Status")
         status.set_value("Investigating").run()
         app.text_area[0].set_value("Check MFA").run()
         self.assertFalse(app.exception)
-        self.assertEqual(next(iter(app.session_state["reviews"].values()))["notes"],"Check MFA")
-        self.assertEqual(next(iter(app.session_state["reviews"].values()))["status"],"Investigating")
+        self.assertEqual(next(iter(app.session_state["desk-Demonstration"]["reviews"].values()))["notes"],"Check MFA")
+        self.assertEqual(next(iter(app.session_state["desk-Demonstration"]["reviews"].values()))["status"],"Investigating")
 
     def test_pdf(self):
         f = detect(generate("Cross-account review")).iloc[0].to_dict()

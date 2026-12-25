@@ -4,17 +4,21 @@
 
 Collect web and authentication events, group related activity in a rolling window, and investigate what triggered each finding. The Python dashboard runs 40 checks. Docker uses PostgreSQL and the standalone laptop version uses SQLite. The public lab uses only generated examples.
 
+**Choose a workspace** · The desktop opens on **Operational → Overview**. Use Data sources to set up monitoring, then open Live monitoring. Alerts and Investigations use the last dashboard snapshot with its source and time. Reports holds up to 20 recently opened findings per workspace in this session. Large disk scans have a separate paged viewer and exports. Saved reviews persist, with new training reviews written to a separate table. Existing legacy reviews remain in their original store. Dashboard rule preferences are separate per workspace and session.
+
+Switch to **Demonstration** for the guided tour, SOC Simulation, Live simulation, Training shop, Large log lab and privacy exercise. The static site opens in Demonstration and uses synthetic records only. Never send exercise files to a production collector.
+
 **[Private monitoring and Trust Center](PRIVACY.md)** — Choose **Live monitoring → Private agent** for local analysis with sharing off. An optional, separate team portal accepts severity counts and approved rule numbers. [Try the synthetic privacy preview](https://jainam1182s.github.io/Python-Web-Log-Analyzer/#live) after starting the simulated feed. The team service requires PostgreSQL and an external identity provider. Keep the Streamlit dashboard private.
 
 **[Learn PostgreSQL](POSTGRESQL.md)** · **[Connect your website](OPERATIONS.md#connect-your-website)**
 
-**Website monitoring** — Open **Live monitoring → Website → Connect Website**. Verify your domain once and choose an authorized log on Windows or pair a forwarding agent. Leave the dashboard process running to monitor new lines in the background. Saved connections recheck ownership on startup. [Try the three-step simulation](https://jainam1182s.github.io/Python-Web-Log-Analyzer/#live).
+**Website monitoring** — Open **Operational → Data sources → Website → Connect Website**. Verify your domain once and choose an authorized log on Windows or pair a forwarding agent. Leave the dashboard process running to monitor new lines in the background. Saved connections recheck ownership on startup. [Try the three-step simulation](https://jainam1182s.github.io/Python-Web-Log-Analyzer/#live).
 
 **[Deployment and detection guide](OPERATIONS.md)** · [24 behavior checks](behavior.yaml) · [Behavior tests](test_behavior.py)
 
-**Identity investigation** — Select **SOC Simulation → Identity to export**. Seven synthetic events link MFA prompts, a successful login, a role change and a bulk export. Select **Sign-in followed by sensitive actions** to inspect related findings. Verify who authorized the export. The public demo includes this guided exercise plus 16 core rules for synthetic samples. Full behavior analysis and stored reviews run in Python.
+**Identity investigation** — Select **Demonstration → SOC Simulation → Identity to export**. Seven synthetic events link MFA prompts, a successful login, a role change and a bulk export. Select **Sign-in followed by sensitive actions** to inspect related findings. Verify who authorized the export. The public demo includes this guided exercise plus 16 core rules for synthetic samples. Full behavior analysis and stored reviews run in Python.
 
-**One-minute walkthrough** — Open SOC Simulation, choose Mixed sample and inspect **Success after failures**. Three failed sign-ins followed by a success span two IPs. The account links them. Look for **Match** rows in the timeline, check nearby **Context**, then save a decision and download the report. A successful sign-in warrants verification with the account owner.
+**One-minute walkthrough** — Open Demonstration → SOC Simulation, choose Mixed sample and inspect **Success after failures**. Three failed sign-ins followed by a success span two IPs. The account links them. Look for **Match** rows in the timeline, check nearby **Context**, then save a decision and download the report. A successful sign-in warrants verification with the account owner.
 
 **How it works** — `events.py` normalizes input, `collector.py` stores live records, `analyzer.py` detects patterns and `app.py` presents findings. The static demo shares the core rule definitions and a JavaScript implementation tested against Python.
 
@@ -24,15 +28,15 @@ Collect web and authentication events, group related activity in a rolling windo
 
 | Mode | Python dashboard | Public browser lab |
 | --- | --- | --- |
-| Live monitoring | Connect a verified site and agent, follow a collector or start the local shop | Replay a synthetic seven-event identity incident |
-| SOC Simulation | Run eight small scenarios or two batch sizes, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
+| Live monitoring | Connect a verified site and agent, follow a collector or private agent | Replay a synthetic seven-event identity incident |
+| SOC Simulation | Run small scenarios or use the Large log lab, replay them by importing exported JSON Lines, or inspect the original samples | Select an exercise, choose **Generate new run** and review findings as the timeline advances |
 | Log Analysis | Combine sanitized IPv4/IPv6 Common, Combined and JSON Lines logs | Compare two built-in samples with optional masking |
 
 GitHub Pages contains synthetic exercises only. Real logs, website checks and saved investigations stay in your own deployment.
 
 ## Make your own logs
 
-1. Launch the Python dashboard below. Select **Live monitoring → Local shop → Start local shop** and open **Visit the shop**.
+1. Launch the Python dashboard below. Select **Demonstration → Training shop → Start local shop** and open **Visit the shop**.
 2. Click **Journal**, **Pen** and **Cart**. Open **Retired item** for a real 404. The dashboard polls every three seconds. For a short exercise, turn off **Require two distinct paths for repeated 404s**, lower **Missing paths** to 2 and open the retired item twice within five minutes.
 3. Review the finding and download its JSON investigation report with the threshold, recommended checks and nearby evidence. These requests demonstrate how ordinary broken links can trigger a finding.
 4. Choose **Stop local shop** when finished. The shop binds to a random loopback port and accepts no credentials or orders. It stores normalized GET records in `data/storefront.sqlite3`, drops query strings and records unrecognized paths as `/unknown`. The shop runs until stopped or the Python process exits. Other local tabs share its state.
@@ -72,7 +76,7 @@ Under **SOC Simulation**, **Mixed sample** opens the full case and **Access samp
 
 **Synthetic exercises**
 
-1. Open **SOC Simulation** and select **Batch investigation** for 100,000 or 1,000,000 records.
+1. Open **Demonstration → Large log lab** and select **Batch investigation** for 100,000 or 1,000,000 records.
 2. Choose **Generate and analyze**. Watch the progress and inspect the new saved scan. To revisit an earlier run, choose **Saved batch exercises**, including custom sizes from the CLI.
 3. Choose **Success after failures** in the exercise. Lines 4,999–5,000 are in one batch and lines 5,001–5,002 are in the next. Three failures and a success link to the same account. Verify the success independently before escalating.
 4. Review matching source lines, add a decision and export before switching findings. JSON includes the current evidence page (up to 100 matches). PDF previews up to eight. The explorer can jump to a source line, including excluded copies. Rejected records have line numbers and reasons only.

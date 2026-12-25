@@ -2,6 +2,7 @@
 !Dockerfile
 !requirements.txt
 !app.py
+!navigation.py
 !backend.py
 !monitor.py
 !site_ui.py

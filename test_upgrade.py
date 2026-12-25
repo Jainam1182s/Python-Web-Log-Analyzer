@@ -29,7 +29,9 @@ class UpgradeTests(unittest.TestCase):
 
     def test_evidence_labels(self):
         app = AppTest.from_file("app.py", default_timeout=30).run()
-        self.assertEqual(len(app.radio(key="workspace").options), 3)
+        app.selectbox(key="area").set_value("Demonstration").run()
+        app.radio(key="workspace").set_value("SOC Simulation").run()
+        self.assertNotIn("Live monitoring",app.radio(key="workspace").options)
         rows = app.dataframe[1].value
         self.assertEqual(rows.evidence.value_counts().to_dict(), {"Match": 4, "Context": 6})
         self.assertEqual(rows[rows.evidence == "Match"].action.tolist(), ["failure"]*3 + ["success"])
@@ -42,8 +44,9 @@ class UpgradeTests(unittest.TestCase):
                 source="access", status=200, url="/", account="", session_id="",
                 method="GET", action="request", size=0, protocol="")])):
             app = AppTest.from_file("app.py", default_timeout=30).run()
+            app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Live monitoring").run()
-            app.radio(key="feed").set_value("SQLite collector").run()
+            next(w for w in app.selectbox if w.label=="Data source").set_value("Log Collector").run()
             next(s for s in app.selectbox if s.label=="Event time range").set_value(5).run()
             self.assertFalse(app.exception)
             self.assertIn("No events in this time range", app.info[0].value)
@@ -90,14 +93,17 @@ class UpgradeTests(unittest.TestCase):
 
     def test_dashboard_modes(self):
         app = AppTest.from_file("app.py", default_timeout=30).run()
+        app.selectbox(key="area").set_value("Demonstration").run()
+        app.radio(key="workspace").set_value("SOC Simulation").run()
         app.selectbox(key="exercise_choice").set_value("Mixed sample").run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.dataframe[0].value), 8)
         app.slider[0].set_value(1).run()
         self.assertNotIn("Success after failures", app.dataframe[0].value.rule.values)
         with patch("collector.recent", return_value=parse_log_file("sample.jsonl")):
+            app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Live monitoring").run()
-            app.radio(key="feed").set_value("SQLite collector").run()
+            next(w for w in app.selectbox if w.label=="Data source").set_value("Log Collector").run()
             self.assertFalse(app.exception)
             self.assertEqual(int(app.metric[0].value), 3)
 

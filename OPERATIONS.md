@@ -12,7 +12,7 @@ docker compose up --build --wait
 Get-Content sample.jsonl | docker compose exec -T dashboard python collector.py
 ```
 
-Visit http://127.0.0.1:8501 and select **Live monitoring → PostgreSQL collector**. Stop any standalone dashboard using that port first. Use `docker compose down` to stop while retaining the volumes. Preserve credentials with the database. Changing the environment file alone does not rotate an initialized role's password.
+Visit http://127.0.0.1:8501 and select **Operational → Live monitoring → Log Collector**. Stop any standalone dashboard using that port first. Use `docker compose down` to stop while retaining the volumes. Preserve credentials with the database. Changing the environment file alone does not rotate an initialized role's password.
 
 The database has no published port. The non-admin role owns its application schema and can create scan schemas. Docker's workspace volume is separate from the host. The isolated shop exercise requires a host Python session for the browser to reach it. Use the collector in Compose.
 
@@ -20,9 +20,9 @@ For a dedicated existing PostgreSQL database configure `SOC_DATABASE_URL` in the
 
 ## Connect your website
 
-The dashboard is for one trusted operator. Use the loopback launch in the README. Start with **Live monitoring → Local shop** for a completely local exercise. To use a real website you need both control of a public HTTPS domain and permission to read its logs.
+The dashboard is for one trusted operator. Use the loopback launch in the README. Start with **Demonstration → Training shop** for a completely local exercise. To use a real website you need both control of a public HTTPS domain and permission to read its logs.
 
-1. Choose **Live monitoring → Website → Connect Website**, enter the HTTPS homepage and select **Continue**.
+1. Choose **Operational → Data sources → Website → Connect Website**, enter the HTTPS homepage and select **Continue**.
 2. Download the verification file. Publish it unchanged at the displayed address under `/.well-known/web-log-analyzer.txt` and keep it there. Select **Verify website**. This requires a public IPv4 address, a valid HTTPS certificate on port 443 and no redirects.
 3. On the loopback Windows desktop choose **On this computer → Choose file and start monitoring**. Pick one sanitized, actively written access log or supported JSON Lines file. A URL alone cannot provide server logs. Visit your site and check for new events. Existing lines are skipped at setup. For a separate server or container see the agent instructions below.
 
