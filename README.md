@@ -1,6 +1,6 @@
 # Web Log Analyzer
 
-![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) ![SQLite](https://img.shields.io/badge/Storage-SQLite-096D71?logo=sqlite&logoColor=white)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Main project: PostgreSQL](https://img.shields.io/badge/Main%20project-PostgreSQL-336791?logo=postgresql&logoColor=white)](OPERATIONS.md) ![Local demo: SQLite](https://img.shields.io/badge/Local%20demo-SQLite-096D71?logo=sqlite&logoColor=white)
 
 **Trace a security alert back to the events that triggered it.** Investigate sign-ins, web requests and account activity, then export a PDF summary, a JSON investigation or CSV evidence.
 
@@ -27,6 +27,8 @@
 [Setup and monitoring](OPERATIONS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [PostgreSQL](POSTGRESQL.md) · [Large files](#large-files) · [Incident review](#incident-review)
 
 ## Run locally
+
+The main deployment uses **PostgreSQL**. Follow the [deployment guide](OPERATIONS.md) to configure it. The local demo below uses **SQLite** for live events, saved scans and reviews, so you can try it without running a database server.
 
 Use Python 3.11 and a virtual environment. In PowerShell:
 
@@ -90,6 +92,8 @@ python large.py "C:\logs\access.log"
 **Retention** — Each successful scan rotates to a new database in `data/runs/`. Scans persist by default. Adding `--keep-runs 5` to a scan command permanently removes older recognized scan databases beyond the newest five across all inputs, including exercises. Export what you need first. Original logs are untouched. Apply retention only when nobody else is using the scans.
 
 ## Stream events into SQLite
+
+This example uses the local demo configuration. The PostgreSQL deployment stores live events in `live_events`.
 
 Select **Operational → Live monitoring → Log Collector**. In a second PowerShell terminal, replace the example path with an authorized log file.
 
