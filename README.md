@@ -1,14 +1,30 @@
 # Web Log Analyzer
 
-[Open the synthetic demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/) · [Setup and monitoring](OPERATIONS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [PostgreSQL guide](POSTGRESQL.md)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) ![SQLite](https://img.shields.io/badge/Storage-SQLite-096D71?logo=sqlite&logoColor=white)
 
-Investigate suspicious sign-ins, unusual web requests and changes in account activity. The Python dashboard runs 40 checks and links each finding to supporting events. Export a PDF summary, JSON investigation or CSV evidence.
+**Trace a security alert back to the events that triggered it.** Investigate sign-ins, web requests and account activity, then export a PDF summary, a JSON investigation or CSV evidence.
+
+**[Open the live demo ↗](https://jainam1182s.github.io/Python-Web-Log-Analyzer/)** · [Quick start](#run-locally) · [Detection rules](#core-detection-rules) · [Input formats](#input-formats) · [Testing](#test-and-deploy)
 
 ## Try an investigation
 
-Open **SOC Simulation → Mixed sample** in the demo. Select **Success after failures** to inspect the three failed attempts and the subsequent sign-in. Change the detection window to one minute and check which events still qualify.
+**Three failed sign-ins, then a success.** Did someone mistype a password, or does the account need a closer look?
 
-The public lab uses generated records only. It supports 16 core checks and a guided identity incident. To monitor authorized logs, run the private dashboard locally.
+1. Open **SOC Simulation → Mixed sample** in the [demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/).
+2. Select **Success after failures**. Compare the timestamps and account identifiers across the four events.
+3. Shorten the detection window to **one minute**. Which events still qualify? Use the timeline to explain why the result changed.
+
+| Choose a workspace | Data | What you can explore |
+| --- | --- | --- |
+| **Browser demo** | Generated records only | 16 core checks and a guided identity incident |
+| **Local dashboard** | Authorized logs or sample data | 40 checks, live monitoring, large files and saved reviews |
+
+> [!IMPORTANT]
+> Keep private logs on a trusted computer. Use the local dashboard for real investigations and review [how data is stored](PRIVACY.md) before importing files.
+
+## Project guides
+
+[Setup and monitoring](OPERATIONS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [PostgreSQL](POSTGRESQL.md) · [Large files](#large-files) · [Incident review](#incident-review)
 
 ## Run locally
 
