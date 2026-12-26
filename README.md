@@ -1,4 +1,6 @@
-# Web Log Analyzer
+<a name="web-log-analyzer"></a>
+
+# 📊 Web Log Analyzer
 
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Main project: PostgreSQL](https://img.shields.io/badge/Main%20project-PostgreSQL-336791?logo=postgresql&logoColor=white)](OPERATIONS.md) ![Local demo: SQLite](https://img.shields.io/badge/Local%20demo-SQLite-096D71?logo=sqlite&logoColor=white)
 
@@ -6,7 +8,9 @@
 
 **[Open the live demo ↗](https://jainam1182s.github.io/Python-Web-Log-Analyzer/)** · [Quick start](#run-locally) · [Detection rules](#core-detection-rules) · [Input formats](#input-formats) · [Testing](#test-and-deploy)
 
-## Try an investigation
+<a name="try-an-investigation"></a>
+
+## 🔎 Try an investigation
 
 **Three failed sign-ins, then a success.** Did someone mistype a password, or does the account need a closer look?
 
@@ -22,11 +26,15 @@
 > [!IMPORTANT]
 > Keep private logs on a trusted computer. Use the local dashboard for real investigations and review [how data is stored](PRIVACY.md) before importing files.
 
-## Project guides
+<a name="project-guides"></a>
+
+## 📚 Project guides
 
 [Setup and monitoring](OPERATIONS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [PostgreSQL](POSTGRESQL.md) · [Large files](#large-files) · [Incident review](#incident-review)
 
-## Run locally
+<a name="run-locally"></a>
+
+## 💻 Run locally
 
 The main deployment uses **PostgreSQL**. Follow the [deployment guide](OPERATIONS.md) to configure it. The local demo below uses **SQLite** for live events, saved scans and reviews, so you can try it without running a database server.
 
@@ -51,14 +59,18 @@ Open [the dashboard](http://127.0.0.1:8501) on this computer. Keep Streamlit on 
 
 For monitoring without sending events off the log computer, use the [private agent](PRIVACY.md). The [website wizard](OPERATIONS.md#connect-your-website) verifies domain control and requires an authorized log source. A website URL alone cannot provide private logs.
 
-## Make your own logs
+<a name="make-your-own-logs"></a>
+
+## 📝 Make your own logs
 
 1. Launch the Python dashboard. Select **Demonstration → Training shop → Start local shop** and open **Visit the shop**.
 2. Click **Journal**, **Pen** and **Cart**. Open **Retired item** for a real 404. The dashboard polls every three seconds. For a short exercise, turn off **Require two distinct paths for repeated 404s**, lower **Missing paths** to 2 and open the retired item twice within five minutes.
 3. Review the finding and download its JSON investigation report with the threshold, recommended checks and nearby evidence. These requests demonstrate how ordinary broken links can trigger a finding.
 4. Choose **Stop local shop** when finished. The shop binds to a random loopback port and accepts no credentials or orders. It stores normalized GET records in `data/storefront.sqlite3`, drops query strings and records unrecognized paths as `/unknown`. The shop runs until stopped or the Python process exits. Other local tabs share its state.
 
-## Large files
+<a name="large-files"></a>
+
+## 🗂️ Large files
 
 **Your files** — On Windows, open **Log Analysis → Choose files on this computer**. Select up to ten closed, authorized UTF-8 Common, Combined or JSON Lines files (`.log`, `.txt`, `.jsonl`). Choose **Start analysis**. The native Windows dialog reads directly from disk without an upload limit or inbox copy. It requires Tk and a loopback-only server. Available disk space and memory still limit scan size.
 
@@ -91,7 +103,9 @@ python large.py "C:\logs\access.log"
 
 **Retention** — Each successful scan rotates to a new database in `data/runs/`. Scans persist by default. Adding `--keep-runs 5` to a scan command permanently removes older recognized scan databases beyond the newest five across all inputs, including exercises. Export what you need first. Original logs are untouched. Apply retention only when nobody else is using the scans.
 
-## Stream events into SQLite
+<a name="stream-events-into-sqlite"></a>
+
+## 📥 Stream events into SQLite
 
 This example uses the local demo configuration. The PostgreSQL deployment stores live events in `live_events`.
 
@@ -107,7 +121,9 @@ For burst input, `collector.py --batch 500` commits every 500 valid events and a
 
 SQLite stores normalized records in `data/triage.sqlite3` across restarts. Each input is appended, so replaying a stream duplicates events. Plan disk retention and restrict database access. Use an isolated checkout for synthetic exercises. Avoid sharing this single-user dashboard on a network.
 
-## Input formats
+<a name="input-formats"></a>
+
+## 📄 Input formats
 
 - [Common and Combined logs](sample.log) with an IP address, timestamp, HTTP request and status. The authenticated user field supplies an account when present. The optional Combined suffix is ignored.
 - [JSON Lines](sample.jsonl) with an ISO 8601 timestamp including a UTC offset, IP address and source. Map vendor-specific records into this schema before ingestion.
@@ -125,7 +141,9 @@ SQLite stores normalized records in `data/triage.sqlite3` across restarts. Each 
 
 Use consistent pseudonyms for accounts and sessions across sources. Never supply live session tokens. Query strings, fragments and unrecognized fields are excluded. Stored events retain identifiers. Masking is on by default for custom files. It replaces account, IP, session and path in the analysis view and its exports. HTTP status 0 represents a non-HTTP event in the local table.
 
-## Check detection quality
+<a name="check-detection-quality"></a>
+
+## 🎯 Check detection quality
 
 Choose **Repeated records**. It contains eight visits to one missing page and one failed login copied three times in total. In **Detection settings**, disable both filters to see two findings. Turn them back on to see nine analyzed events, two excluded copies and no findings.
 
@@ -134,7 +152,9 @@ Choose **Repeated records**. It contains eight visits to one missing page and on
 
 Run `python test_accuracy.py` to compare precision, recall, F1 and false positives on labeled synthetic examples. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
 
-## Core detection rules
+<a name="core-detection-rules"></a>
+
+## 📋 Core detection rules
 
 Each rule uses an inclusive rolling five-minute window by default. Change the window from 1 to 60 minutes and adjust thresholds under Detection settings. Settings apply to the current session.
 
@@ -157,7 +177,9 @@ Each rule uses an inclusive rolling five-minute window by default. Change the wi
 | Gateway disruption | Path | 4 responses with 502 or 504 |
 | Repeated bad requests | IP | 8 responses with 400 |
 
-## Incident review
+<a name="incident-review"></a>
+
+## 🕵️ Incident review
 
 Try **Cross-account review**, select a finding, choose a status and add an analyst alias and notes. Download the PDF summary or JSON evidence before leaving. Choose **Save review** in the Python incident timeline for a persistent revision. The executive brief, CSV and evidence hash are available in the exports panel. Recalculating a window may select a different review. The browser resets reviews on dataset changes. Unsaved drafts are temporary. The PDF is an ASCII summary of up to eight related records. JSON includes the displayed evidence page on saved scans.
 
@@ -169,7 +191,9 @@ Read [privacy and handling](PRIVACY.md) and [security boundaries](SECURITY.md) b
 
 The analyzer returns the strongest qualifying window for each rule and entity, keeping the earliest tie. Unknown identifiers never form a shared group. Automatic investigation ranks findings, gathers nearby activity for the entity and its associated accounts or sessions, and recommends a verification step. Context extends one configured window on either side. Shared addresses, reused identifiers and normal network changes can create misleading links. An analyst makes the final decision.
 
-## Test and deploy
+<a name="test-and-deploy"></a>
+
+## 🧪 Test and deploy
 
 Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Run `python release.py` to execute the tests and build the five public pages under `public-build/`. Open `public-build/index.html` for the offline synthetic lab.
 
