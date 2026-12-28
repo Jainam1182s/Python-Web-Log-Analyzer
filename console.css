@@ -1,0 +1,18 @@
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--bg:#f4f6fb;--card:white;--text:#172b47;--accent:#016458;--line:#cad4df}
+@media(prefers-color-scheme:dark){:root{--bg:#101725;--card:#192639;--text:#e8eff8;--accent:#70e1c9;--line:#354860}}
+body{background:var(--bg);color:var(--text);margin:3vh auto;padding:0 4%;max-width:1080px;font:16px/1.55 system-ui;overflow-wrap:anywhere}
+header,nav,form,#metrics,.check{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,.check{justify-content:space-between}
+small,summary,h2,#health{color:var(--accent);font-weight:650}
+section,details,#metrics span{background:var(--card);padding:16px;margin:12px 0;border:1px solid var(--line);border-radius:12px}
+#metrics span{flex:1;min-width:130px}
+h2{margin:0 0 12px;font-size:20px}
+button,select,input,textarea{background:var(--bg);color:inherit;padding:10px;max-width:100%;min-width:0;font:inherit;border:1px solid var(--line);border-radius:8px}
+button,summary{cursor:pointer}
+button:hover,button:focus{border-color:var(--accent)}
+button{color:var(--accent);font-weight:600}
+textarea{display:block;width:100%;margin:10px 0}
+pre{white-space:pre-wrap;font-size:14px}
+.check{border-bottom:1px solid var(--line);padding:8px 0}
+#message{position:sticky;top:0;background:var(--bg);font-weight:600}

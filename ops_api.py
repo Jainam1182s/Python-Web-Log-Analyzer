@@ -1,0 +1,160 @@
+"""Tenant-local team console. Authentication is enforced on every data route."""
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import time
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, Response
+
+from events import normalize
+from ops_rules import DEFAULT, LIMITS, NAMES, evaluate, validate
+from ops_store import audit, database, get, ingest, put, search
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+HERE = Path(__file__).parent
+STATES = ["Open","Investigating","Escalated","Resolved","False positive"]
+
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.update({"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
+        "Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+    return response
+
+
+def principal(token):
+    if len(token)<40:
+        return None
+    digest = sha256(token.encode()).hexdigest()
+    return json.loads(os.environ.get("WLA_USERS","{}")).get(digest)
+
+
+def allow(*roles):
+    def guard(request: Request):
+        auth = request.headers.get("authorization","")
+        user = principal(auth[7:]) if auth.startswith("Bearer ") else None
+        if not user or user[0] not in roles or not re.fullmatch(r"[\w.-]{1,48}",user[1]):
+            raise HTTPException(403,"Access denied")
+        return user
+    return Depends(guard)
+
+
+read = allow("admin","analyst","viewer")
+write = allow("admin","analyst")
+admin = allow("admin")
+
+
+@app.get("/")
+def index():
+    return FileResponse(HERE/"console.html")
+
+
+@app.get("/health")
+def health():
+    with database() as db:
+        ok = time.time()-get(db,"heartbeat",0)<120 and not get(db,"error")
+        return Response(status_code=204 if ok else 503)
+
+
+@app.get("/summary")
+def summary(user=read):
+    with database() as db:
+        result = dict(role=user[0],actor=user[1],worker=get(db,"heartbeat",0),error=get(db,"error",""),
+            gap=get(db,"source_gap",0),overflow=get(db,"context_overflow",0),pending=db.execute("SELECT count(*) FROM events WHERE id>?",(get(db,"cursor",0),)).fetchone()[0],
+            notifications=db.execute("SELECT count(*) FROM outbox").fetchone()[0],
+            counts=dict(db.execute("SELECT status,count(*) FROM alerts GROUP BY status")),
+            reports=[dict(r) for r in db.execute("SELECT * FROM reports ORDER BY created DESC LIMIT 30")])
+        if user[0]=="admin":
+            result.update(policy=get(db,"policy",DEFAULT),names=NAMES,limits=LIMITS,
+                          audit=[dict(r) for r in db.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")])
+        return result
+
+
+@app.get("/alerts")
+def alerts(before: int=2**63-1, status: str="", user=read):
+    with database() as db:
+        cols = "id,created,rule,priority,status,owner" if user[0]=="viewer" else "*"
+        sql = f"SELECT {cols} FROM alerts WHERE id<?"
+        args = [before]
+        if status:
+            sql+=" AND status=?"
+            args.append(status)
+        return [dict(r) for r in db.execute(sql+" ORDER BY id DESC LIMIT 50",args)]
+
+
+@app.post("/incident/{number}")
+def update(number:int, body:dict, user=write):
+    state,owner,note = [body.get(k) for k in ("status","owner","note")]
+    if state not in STATES or not isinstance(owner,str) or not re.fullmatch(r"[\w.-]{0,48}",owner) or not isinstance(note,str) or len(note)>1000:
+        raise HTTPException(422,"Invalid incident")
+    with database() as db:
+        if not db.execute("UPDATE alerts SET status=?,owner=?,note=? WHERE id=?",
+                          (state,owner,note,number)).rowcount:
+            raise HTTPException(404)
+        audit(db,user[1],f"#{number} {state} assigned to {owner}")
+    return {"saved":True}
+
+
+@app.get("/evidence")
+def evidence(field:str,value:str="",before:int=2**63-1,user=write):
+    with database() as db:
+        try:
+            rows = list(search(db,field,value,before))
+        except ValueError:
+            raise HTTPException(422,"Invalid search")
+        audit(db,user[1],"Reviewed evidence by "+field)
+        return rows
+
+
+@app.post("/policy")
+def policy(body:dict, preview:bool=True,user=admin):
+    try:
+        validate(body)
+    except Exception:
+        raise HTTPException(422,"Check limits, indicators or Sigma selection") from None
+    with database() as db:
+        if preview:
+            rows = list(search(db,"ip",""))
+            if not rows or not all(r["valid"] for r in rows):
+                raise HTTPException(409,"Need verified evidence to preview")
+            return evaluate([r["event"] for r in rows],body)
+        put(db,"policy",body)
+        audit(db,user[1],"Changed policy "+sha256(json.dumps(body,sort_keys=True).encode()).hexdigest()[:16])
+        return {"saved":True}
+
+
+def receive(data,actor):
+    try:
+        records = json.loads(data)
+        if not isinstance(records,list) or not 1<=len(records)<=100:
+            raise ValueError()
+        rows = [normalize(json.dumps(r),track_id=True) for r in records]
+        if any(not r["event_id"] for r in rows):
+            raise ValueError()
+    except Exception:
+        raise HTTPException(422,"Expected 1-100 events with stable event_id") from None
+    with database() as db:
+        n = ingest(db,"agent/"+actor,[(r["event_id"],r) for r in rows])
+        return {"accepted":n,"duplicates":len(rows)-n}
+
+
+@app.post("/ingest")
+async def intake(request: Request, user=allow("agent")):
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data)+len(chunk)>524288:
+            raise HTTPException(413)
+        data.extend(chunk)
+    return await run_in_threadpool(receive,data,user[1])
+
+
+@app.get("/{asset}")
+def static(asset:str):
+    if asset not in {"console.js","console.css","worker.js","app.webmanifest","shield.svg"}:
+        raise HTTPException(404)
+    return FileResponse(HERE/asset,media_type="application/javascript" if asset.endswith(".js") else None)

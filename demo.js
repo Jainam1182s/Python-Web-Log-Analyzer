@@ -96,8 +96,16 @@ function start({events, rules, cases, attack, policy}) {
   cursor.value = events.length;
   let report;
   const reviews=new Map();
+  const id = a => JSON.stringify([a.rule,a.entity,a.start]);
   function updateQueue(){
     const counts={};
+    const steps=el("handoff");
+    steps.replaceChildren();
+    for(const f of findings||[]){
+      const review=reviews.get(id(f));
+      if(review)steps.append(node("li",f.rule+" / "+(review.owner||"Unassigned")+" / "+review.status));
+    }
+    if(!steps.children.length)steps.append(node("li","No reviews yet. Open a finding below."));
     for(const v of reviews.values())counts[v.status]=(counts[v.status]||0)+1;
     el("queue").textContent=Object.entries(counts).map(([k,v])=>k+" "+v).join("  /  ") || "Select a finding to start";
   }
@@ -193,7 +201,6 @@ function start({events, rules, cases, attack, policy}) {
     }));
     const times=[...bins.keys()];
     el("axis").replaceChildren(...(times.length?[times[0],"Peak "+peak+" / min",times.at(-1)]:[]).map(t=>node("div",t)));
-    const id = a => JSON.stringify([a.rule,a.entity,a.start]);
     const priority=el("priority").value, query=el("query").value.trim().toLowerCase();
     const matches=findings.filter(a=>(priority==="All"||a.priority===priority) &&
       (a.rule+" "+a.entity).toLowerCase().includes(query));

@@ -23,6 +23,22 @@ from shop import SHOP_DB, shop
 
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="Web Log Analyzer · SOC Lab", layout="wide")
+import os
+if "WLA_USERS" in os.environ:
+    from ops_api import principal
+    if not st.session_state.get("operator"):
+        with st.form("local-login"):
+            secret = st.text_input("Local administrator access key", type="password")
+            if st.form_submit_button("Sign in"):
+                user = principal(secret)
+                if user and user[0]=="admin":
+                    st.session_state.operator = user[1]
+                    st.rerun()
+                st.error("Administrator key required")
+        st.stop()
+    if st.sidebar.button("Sign out"):
+        st.session_state.clear()
+        st.rerun()
 if site_ui.private():
     site_ui.connections.restore()
 st.html("<style>" + (ROOT / "soc.css").read_text(encoding="utf8") + "</style>")

@@ -1,0 +1,131 @@
+from datetime import datetime, timezone, timedelta
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from events import normalize
+import operations as worker
+import ops_api
+import ops_cloud
+import ops_store as store
+import ops_rules as rules
+from test_cloud_and_signals import login
+
+
+class Operations(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(store,"ROOT",self.root))
+        self.keys = {r:os.urandom(24).hex() for r in ("admin","viewer","analyst","agent")}
+        users = {sha256(v.encode()).hexdigest():[k,k] for k,v in self.keys.items()}
+        self.enterContext(patch.dict(os.environ,dict(WLA_USERS=json.dumps(users),
+            WLA_IMPORT_LOCAL="0",WLA_EVIDENCE_KEY=os.urandom(32).hex(),WLA_KEEP_DAYS="30",
+            WLA_WEBHOOK="https://example.invalid",WLA_TEAMS="",WLA_SLACK="",WLA_SMTP="")))
+        self.rows = [dict(json.loads(r),event_id=str(i)) for i,r in enumerate(Path("sample.jsonl").read_text().splitlines())]
+        self.api = self.enterContext(TestClient(ops_api.app))
+
+    def call(self,path,role="admin",body=None):
+        return self.api.request("GET" if body is None else "POST",path,json=body,
+            headers={"Authorization":"Bearer "+self.keys[role]})
+
+    def feed(self):
+        return self.call("/ingest","agent",self.rows).json()
+
+    def test_api_and_retries(self):
+        self.assertEqual(self.api.get("/summary").status_code,403)
+        for path in ("/summary","/alerts","/evidence?field=account"):
+            self.assertEqual(self.call(path,"agent").status_code,403)
+        self.assertEqual(self.call("/ingest","admin",self.rows).status_code,403)
+        self.assertEqual(self.feed()["accepted"],len(self.rows))
+        self.assertEqual(self.feed()["accepted"],0)
+        with store.database() as db, patch("operations.deliver",side_effect=TimeoutError):
+            worker.tick(db)
+            self.assertGreater(db.execute("SELECT count(*) FROM outbox").fetchone()[0],0)
+        with store.database() as db, patch("operations.deliver") as sender:
+            db.execute("UPDATE outbox SET due=0")
+            db.commit()
+            worker.tick(db)
+            self.assertTrue(sender.called)
+        self.assertEqual(self.api.get("/health").status_code,204)
+        row = self.call("/alerts","viewer").json()[0]
+        self.assertNotIn("detail",row)
+        self.assertEqual(self.call("/evidence?field=ip","viewer").status_code,403)
+        cmd = dict(status="Escalated",owner="test",note="review")
+        path = "/incident/"+str(row["id"])
+        self.assertEqual(self.call(path,"viewer",cmd).status_code,403)
+        self.assertTrue(self.call(path,"analyst",cmd).json()["saved"])
+        self.assertEqual(self.call("/alerts?status=Escalated").json()[0]["owner"],"test")
+        self.assertNotIn("audit",self.call("/summary","analyst").json())
+        self.assertTrue(self.call("/evidence?field=account&value=user-17").json()[0]["valid"])
+        self.assertEqual(self.call("/policy","analyst",rules.DEFAULT).status_code,403)
+        self.assertTrue(self.call("/policy","admin",rules.DEFAULT).json())
+        self.assertTrue(self.call("/policy?preview=false","admin",rules.DEFAULT).json()["saved"])
+
+    def test_recovery_isolation_and_retention(self):
+        self.feed()
+        with store.database(self.root/"other") as db:
+            self.assertFalse(list(store.search(db,"ip","")))
+        store.snapshot(self.root/"journal.db",self.root/"backup.db")
+        store.snapshot(self.root/"backup.db",self.root/"restore"/"journal.db")
+        with self.assertRaises(FileExistsError):
+            store.snapshot(self.root/"backup.db",self.root/"journal.db")
+        with store.database(self.root/"restore") as db:
+            self.assertEqual(len(list(store.search(db,"ip",""))),len(self.rows))
+            db.execute("UPDATE events SET payload='{}' WHERE id=1")
+            with self.assertRaises(ValueError):
+                worker.process(db)
+            self.assertFalse(store.get(db,"cursor"))
+        with store.database() as db:
+            worker.process(db)
+            now = datetime.now(timezone.utc)+timedelta(days=32)
+            worker.maintain(db,now)
+            worker.maintain(db,now)
+            self.assertEqual(db.execute("SELECT count(*) FROM reports").fetchone()[0],3)
+            self.assertFalse(list(store.search(db,"ip","")))
+
+    def test_import_both_sources(self):
+        import collector
+        import backend
+        with patch.object(store.storage,"DATA",self.root),patch.object(collector,"DB",self.root/"feed.db"),patch.object(store.storage,"remote",return_value=False):
+            collector.collect([json.dumps(self.rows[0])],collector.DB)
+            backend.save_batch("example.invalid","d",[normalize(json.dumps(self.rows[1]))])
+            with store.database() as db:
+                for _ in range(2):
+                    store.pull(db,"live_events")
+                    store.pull(db,"site_batches")
+                self.assertEqual({r["origin"] for r in store.search(db,"ip","")},{"collector","site/example.invalid"})
+
+    def test_rules(self):
+        self.assertEqual(len(rules.NAMES),40)
+        config = dict(rules.DEFAULT,sigma="title: Login\nlogsource: {product: wla}\ndetection:\n  selection: {action: success}\n  condition: selection",
+                      indicators=["example.invalid"],disabled=["Success after failures"])
+        rows = [normalize(json.dumps(r)) for r in self.rows[:4]]
+        rows.append(dict(rows[-1],source="cloud",action="role_change",resource="example.invalid"))
+        names = {f["rule"] for f in rules.evaluate(rows,config)}
+        self.assertTrue({"Sign-in then sensitive operation","Watchlist match","Sigma / Login"}<=names)
+        self.assertNotIn("Success after failures",names)
+        for bad in (dict(indicators=["127.0.0.1"]),dict(thresholds={"bad":5}),dict(sigma=config["sigma"].replace("success","'s*'"))):
+            with self.assertRaises(ValueError):
+                rules.validate(dict(config,**bad))
+        burst = [dict(rows[0],asset="web",device="pc",timestamp=f"2026-01-01T00:0{m}:{s:02d}+00:00")
+                 for m in range(6) for s in range(1 if m<5 else 22)]
+        self.assertEqual(len([f for f in rules.evaluate(burst,rules.DEFAULT) if f["rule"].startswith("Volume spike")]),3)
+
+    def test_cloud_retry(self):
+        now = datetime.now(timezone.utc)
+        with store.database() as db, patch("ops_cloud.pages",return_value=[[login("Success"),{}]]):
+            self.assertEqual(ops_cloud.sync(db,"aws","test",now),(1,1))
+            self.assertEqual(ops_cloud.sync(db,"aws","test",now),(0,1))
+            self.assertNotIn("private-input",str(list(store.search(db,"ip",""))))
+
+    def test_minimal_delivery(self):
+        with patch("httpx.post") as send:
+            worker.deliver("WEBHOOK",1)
+            self.assertFalse(send.call_args.kwargs["follow_redirects"])
+            self.assertNotIn("user-17",str(send.call_args))

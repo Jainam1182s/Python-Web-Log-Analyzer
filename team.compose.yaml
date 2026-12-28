@@ -1,0 +1,36 @@
+name: analyzer-team
+services:
+  worker:
+    build: .
+    command: ["python","operations.py","run"]
+    restart: unless-stopped
+    environment:
+      WLA_EVIDENCE_KEY: ${WLA_EVIDENCE_KEY:?Required}
+    volumes: ["journal:/opt/analyzer/data"]
+    healthcheck:
+      test: ["CMD","python","operations.py","check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  console:
+    build: .
+    command: ["python","-m","uvicorn","ops_api:app","--host","0.0.0.0","--port","8080","--no-access-log"]
+    environment:
+      WLA_USERS: ${WLA_USERS:?Required}
+      WLA_EVIDENCE_KEY: ${WLA_EVIDENCE_KEY:?Required}
+    volumes: ["journal:/opt/analyzer/data"]
+    restart: unless-stopped
+    depends_on:
+      worker:
+        condition: service_healthy
+  edge:
+    image: caddy:2-alpine
+    environment:
+      SITE_HOST: ${SITE_HOST:?Required}
+    ports: ["443:443","80:80"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","tls:/data"]
+    restart: unless-stopped
+    depends_on: [console]
+volumes:
+  journal:
+  tls:

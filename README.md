@@ -6,7 +6,7 @@
 
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Main project: PostgreSQL](https://img.shields.io/badge/Main%20project-PostgreSQL-336791?logo=postgresql&logoColor=white)](OPERATIONS.md) ![Local demo: SQLite](https://img.shields.io/badge/Local%20demo-SQLite-096D71?logo=sqlite&logoColor=white)
 
-[Project updates](CHANGELOG.md) · [Cloud log setup](OPERATIONS.md#cloud-audit-exports) · [Benchmark results](docs/validation.md)
+[Background monitoring and team setup](TEAM.md) · [Project updates](CHANGELOG.md) · [Cloud log setup](OPERATIONS.md#cloud-audit-exports) · [Benchmark results](docs/validation.md)
 
 **Trace a security alert back to the events that triggered it.** Investigate sign-ins, web requests and account activity, then export a PDF summary, a JSON investigation or CSV evidence.
 

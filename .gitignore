@@ -27,3 +27,7 @@ cart.html
 .secrets/
 *.pem
 *.key
+
+*.db
+*.db-wal
+*.db-shm

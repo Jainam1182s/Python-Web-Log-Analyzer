@@ -40,6 +40,13 @@ def sidebar():
         page = st.radio("Navigation", LAB if demo else OP, key="workspace", label_visibility="collapsed")
         st.divider()
         st.caption("Training data only" if demo else "Private dashboard")
+        if not demo:
+            import os
+            url = os.getenv("WLA_CONSOLE_URL","")
+            if url.startswith(("https://","http://127.0.0.1:")):
+                st.link_button("Operations center",url)
+            else:
+                st.link_button("Set up background monitoring","https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/TEAM.md")
         st.link_button("Help and documentation", "https://github.com/Jainam1182s/Python-Web-Log-Analyzer")
     return demo, page
 

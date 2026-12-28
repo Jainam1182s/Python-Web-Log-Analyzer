@@ -1,0 +1,95 @@
+# Web Log Analyzer | Operations center
+
+The local Streamlit app opens **Operational**. GitHub Pages opens **Demonstration** and only ships the five static synthetic pages. Its handoff exercise saves training decisions in the current tab. Never put an access key or real evidence in the public exercise.
+
+This optional deployment is a single-host pilot. Keep the existing analyst desktop on loopback. The separate team console handles incoming data and persistent reviews. The existing summary-sharing portal still uses its own OIDC and PostgreSQL setup. Neither the desktop's saved reviews nor its one-off file scans are silently copied to the team console.
+
+## Start privately in VS Code
+
+Use a project terminal with the existing virtual environment. Run the key tool once in a private terminal. Store the four new personal keys separately in a password manager. Never share a key between people. The final two lines are server settings. Back up the evidence key separately before ingesting anything.
+
+```powershell
+.\venv\Scripts\python.exe ops_keys.py
+```
+
+In PowerShell, load those two settings without putting the values in your command history. Use just the values after the equals signs. These are process settings, so child processes started here inherit them.
+
+```powershell
+$env:WLA_USERS = Read-Host 'WLA_USERS JSON'
+$env:WLA_EVIDENCE_KEY = Read-Host 'WLA_EVIDENCE_KEY'
+$env:WLA_CONSOLE_URL = 'http://127.0.0.1:8080'
+$env:WLA_IMPORT_LOCAL = '1'
+$python = (Resolve-Path .\venv\Scripts\python.exe).Path
+$worker = Start-Process $python -ArgumentList 'operations.py run' -WindowStyle Hidden -PassThru
+$console = Start-Process $python -ArgumentList '-m uvicorn ops_api:app --host 127.0.0.1 --port 8080 --no-access-log' -WindowStyle Hidden -PassThru
+& $python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+Open [Operations center](http://127.0.0.1:8080) and use your personal key. Streamlit started with WLA_USERS requires an admin key. Without it, the original private desktop remains single-user. Keep the desktop, API and secrets on a trusted machine. After stopping Streamlit with Ctrl+C, stop the two child processes with `$worker.Stop()` and `$console.Stop()` in that same shell. For automatic restart use the supervised deployment below.
+
+## Phase 1 · Collection, processing, alerts and evidence
+
+- Run one worker per journal. `python operations.py once` runs one batch. `run` drains the queue and sleeps five seconds when idle. Closing a tab leaves detection running while the host and worker stay on.
+- WLA_IMPORT_LOCAL=1 reads the existing collector and verified website deliveries, starting with retained records. Match the desktop PostgreSQL settings when using PostgreSQL. Keep import off for a standalone tenant. The existing website receiver still needs its original verification service running. Independent senders can use the team API directly.
+- The SQLite WAL journal stores normalized records and checkpoints in the same transaction. It also commits alerts and the detection cursor together. Do not reset upstream IDs, replace upstream databases or expire unprocessed source rows. An ID gap is a warning, not proof of loss. Monitor queue depth.
+- Each pass reads up to 1,000 new records. Five-minute UTC buckets use up to 10,000 nearby rows plus the new rows, including earlier baseline context. Truncation is visible on the console. The detector selects strong matches, groups notifications by rule, entity and ending minute and keeps the first detail for that fingerprint. Heavy traffic or late arrivals can change recall. Use the existing large-file scanner for retrospective coverage.
+- HMAC-SHA256 verifies normalized content and provenance on processing, search and backup. It cannot prove upstream authenticity, detect every deletion, encrypt the disk or protect a compromised host. Use disk encryption and separate immutable backups.
+
+## Phase 2 · Access, recovery, health and checks
+
+The console denies data access without a registered bearer key. WLA_USERS maps SHA-256 hex digests of randomly generated keys to pairs of role and unique alias. A viewer sees summary data and incident headings. Analysts also search evidence and change reviews. Admins manage policies and inspect the audit log. An agent can only submit. Rotate by replacing the relevant digest and restarting affected services. Never regenerate the evidence key for an existing database.
+
+```powershell
+& $python operations.py check
+& $python operations.py backup D:\PrivateBackup\soc-backup.db
+```
+
+Use a fresh private destination. Stop writers for recovery, point WLA_HOME to an empty private directory, then run `python operations.py restore D:\PrivateBackup\soc-backup.db` with the original evidence key. Validate the restored instance before switching. Preserve the old copy. Quarantine any partial destination after a failed check. This backs up the operations journal only. Back up upstream databases, exports, keys and settings separately.
+
+The dashboard shows worker time, errors, queue depth and notification backlog. /health returns 503 for a stale or failing worker. CI checks the application and synthetic build. Review dependency and image advisories separately from passing functional tests.
+
+## Phase 3 · Investigation and routing
+
+1. Filter by state, open an incident, read its explanation and copy an account or IP into Evidence search. Exact matches on IP, account, device, source and origin use indexes and 50-row pages. Verify provenance before assignment or escalation.
+2. Assign an alias, record the decision and save the status. Changes are audited. Concurrent edits are last-write-wins. Sign-in followed within five minutes by a sensitive cloud or API action is a lead when both sources use the same account alias.
+3. Admins can switch 40 checks on or off, tune the 16 core thresholds and preview the latest 50 records. Saving changes affects future worker batches only.
+4. Optional worker variables WLA_SLACK, WLA_TEAMS and WLA_WEBHOOK accept trusted HTTPS endpoints. SMTP uses WLA_SMTP (host), WLA_USER, WLA_PASSWORD, WLA_FROM and WLA_TO over implicit TLS on port 465. Restart with the selected settings. New high-priority incidents queue only their number and a review prompt. Failed deliveries retry with backoff up to an hour. A crash after sending can cause a repeat. Test with a private sandbox first.
+
+## Phase 4 · Indicators, cloud and reporting
+
+Add a vetted list of public IPs or lowercase domains in Detection policy. Enrichment is offline exact matching against IP or resource. No private lookup is sent to third parties. Hashed cloud resources cannot match plaintext domains.
+
+Install optional packages in a separate collector environment with both requirements.txt and cloud-requirements.txt. Give each collector the same tenant journal and evidence key, one unique alias per source, and read-only provider credentials. Schedule the relevant command every five minutes without overlapping runs.
+
+| Command | Credential and scope |
+| --- | --- |
+| `python ops_cloud.py aws west` | AWS default region and credentials with CloudTrail LookupEvents |
+| `python ops_cloud.py azure subscription-a` | DefaultAzureCredential, AZURE_SUBSCRIPTION_ID and activity log read access |
+| `python ops_cloud.py gcp project-a` | Application Default Credentials with a project and permission to list audit entries |
+
+The first poll covers 20 minutes. Later calls overlap five minutes and catch up at most an hour per run. Pagination commits accepted pages before moving the time cursor. Provider IDs or normalized digests suppress replays during retention. Events missing required IP, identity or timestamp can be skipped. Check the audit counts. Longer delivery delays require backfill. No cloud accounts are provisioned.
+
+On each new UTC day the worker saves counts by severity for the previous completed day, week and calendar month. Period keys suppress duplicates. These use alert creation time and available history. Missed periods are not backfilled. Existing detailed PDF and CSV reports remain on the desktop.
+
+## Phase 5 · Isolation, fleet intake and deployment
+
+- Run **one separate instance per tenant** with unique storage, keys, network, source databases and hostname. Never share a WLA_HOME or import a shared feed across tenants. The default is data/operations. This design does not provide shared-host tenant administration.
+- Give each server its own agent alias and key. POST an array of 1–100 supported JSON events to /ingest with Authorization Bearer and a stable event_id per event. The body limit is 512 KiB. Retry unchanged IDs. The origin is assigned by the server. Do not send raw secrets.
+- The following limited Sigma selection accepts one normalized mapping with case-insensitive scalar matching. Wildcards, modifiers and complex conditions are rejected.
+
+```yaml
+title: Privilege review
+logsource: {product: wla}
+detection:
+  selection:
+    source: cloud
+    action: role_change
+  condition: selection
+```
+
+- Volume checks compare the latest active minute per account, device and service asset against at least five earlier active minutes in context. The explanation includes the median, median absolute deviation and threshold. These are investigative cues.
+- Review history records changes, evidence searches, policy fingerprints and cloud imports. It is a local audit trail. Set WLA_KEEP_DAYS (default 90) for processed events, closed cases, audit and reports. Open incidents and pending notifications are retained. Source stores and backups have independent retention.
+- Install the console from a compatible browser on HTTPS. Notifications require explicit permission and an open, running client. Mobile background suspension may interrupt polling. No closed-app Web Push or offline evidence storage is implemented.
+- For a separate server, use `docker compose -p tenantname -f team.compose.yaml up -d --build` with a lowercase project name, SITE_HOST, WLA_USERS and WLA_EVIDENCE_KEY supplied privately. Caddy handles HTTPS on ports 80 and 443. Configure DNS, access restrictions, upstream rate limits, monitoring and backups first. Use dedicated hosts or separate ingress per tenant. Only agent intake is enabled by default. Pass any optional notification settings explicitly to the worker. Test restore and certificate renewal before admitting private logs.
+
+Treat this as a pilot until you have validated your environment, throughput, data handling, recovery and access policies. Run `python release.py` for the synthetic release checks.

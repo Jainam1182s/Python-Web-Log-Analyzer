@@ -33,3 +33,12 @@
 
 !cloud_events.py
 !signals.py
+
+!ops_*.py
+!operations.py
+!console.html
+!console.css
+!console.js
+!worker.js
+!app.webmanifest
+!shield.svg

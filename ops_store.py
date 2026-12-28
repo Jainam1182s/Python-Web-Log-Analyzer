@@ -1,0 +1,138 @@
+"""Single-tenant operations journal. Each deployment owns a separate directory and key."""
+from contextlib import closing, contextmanager
+from pathlib import Path
+import hashlib
+import hmac
+import json
+import os
+import sqlite3
+import time
+
+import collector
+import storage
+
+ROOT = Path(os.getenv("WLA_HOME", storage.DATA / "operations"))
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY,v TEXT);
+CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE,
+ received INTEGER, stamp TEXT, origin TEXT, ip TEXT, account TEXT, device TEXT,
+ source TEXT, payload TEXT, mac TEXT);
+CREATE INDEX IF NOT EXISTS timeline ON events(stamp);
+CREATE INDEX IF NOT EXISTS received ON events(received);
+CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, fingerprint TEXT UNIQUE,
+ created INTEGER, rule TEXT, priority TEXT, entity TEXT, detail TEXT,
+ status TEXT DEFAULT 'Open', owner TEXT DEFAULT '', note TEXT DEFAULT '');
+CREATE INDEX IF NOT EXISTS lifecycle ON alerts(status,id);
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER,actor TEXT,action TEXT);
+CREATE TABLE IF NOT EXISTS reports(period TEXT PRIMARY KEY, created INTEGER, summary TEXT);
+CREATE TABLE IF NOT EXISTS outbox(alert INTEGER,channel TEXT,attempt INTEGER DEFAULT 0,
+ due INTEGER DEFAULT 0, PRIMARY KEY(alert,channel));
+"""
+
+
+@contextmanager
+def database(root=None):
+    folder = root or ROOT
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with closing(sqlite3.connect(folder / "journal.db", timeout=20)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA journal_mode=WAL")
+        db.executescript(SCHEMA)
+        for field in ("ip","account","device","source","origin"):
+            db.execute(f"CREATE INDEX IF NOT EXISTS by_{field} ON events({field},id)")
+        with db:
+            yield db
+
+
+def get(db, name, default=None):
+    row = db.execute("SELECT v FROM state WHERE k=?", (name,)).fetchone()
+    return json.loads(row[0]) if row else default
+
+
+def put(db, name, value):
+    db.execute("INSERT OR REPLACE INTO state VALUES (?,?)", (name,json.dumps(value)))
+
+
+def audit(db, actor, action):
+    db.execute("INSERT INTO audit VALUES (?,?,?,?)", (None,int(time.time()),actor,action))
+
+
+def sign(*fields):
+    key = bytes.fromhex(os.environ["WLA_EVIDENCE_KEY"])
+    if len(key) != 32:
+        raise ValueError("Expected 32-byte evidence key")
+    return hmac.digest(key,json.dumps(fields,ensure_ascii=True).encode(),"sha256").hex()
+
+
+def ingest(db, origin, pairs):
+    now = int(time.time())
+    before = db.total_changes
+    for identifier, row in pairs:
+        ref = origin + ":" + str(identifier)
+        payload = json.dumps(row,sort_keys=True)
+        values = (ref,now,row["timestamp"],origin,row["ip"],row.get("account",""),
+                  row.get("device",""),row["source"],payload)
+        db.execute("INSERT INTO events VALUES(NULL,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(ref) DO NOTHING",
+                   (*values,sign(*values)))
+    return db.total_changes-before
+
+
+def verified(row):
+    return hmac.compare_digest(row["mac"],sign(*tuple(row)[1:-1]))
+
+
+def pull(db, table):
+    cursor = get(db,table,0)
+    sites = table == "site_batches"
+    if not sites and table != "live_events":
+        raise ValueError("Unknown source")
+    limit = 4 if sites else 1000
+    if storage.remote() or sites:
+        mark = "%s" if storage.remote() else "?"
+        with storage.operational(table) as source:
+            if storage.remote():
+                # Wait for concurrent inserts to commit before advancing the serial cursor.
+                source.execute(f"LOCK TABLE {table} IN SHARE MODE")
+            rows = source.execute(f"SELECT id,case_key,payload FROM {table} WHERE id>{mark} ORDER BY id LIMIT {limit}",(cursor,)).fetchall()
+    else:
+        with closing(collector.connect(collector.DB)) as source:
+            rows = source.execute("SELECT id,'feed',payload FROM events WHERE id>? ORDER BY id LIMIT 1000",(cursor,)).fetchall()
+    for number,key,payload in rows:
+        if sites:
+            ingest(db,"site/"+key.split(":")[0],((f"{number}/{i}",r) for i,r in enumerate(json.loads(payload))))
+        else:
+            ingest(db,"collector",[(number,json.loads(payload))])
+    if rows and rows[0][0]>cursor+1:
+        put(db,"source_gap",int(time.time()))
+        audit(db,"worker",f"Non-contiguous IDs in {table}: {cursor} to {rows[0][0]}")
+    if rows:
+        put(db,table,rows[-1][0])
+    return len(rows)==limit
+
+
+def search(db, field, value, before=2**63-1):
+    if field not in ("ip","account","device","origin","source"):
+        raise ValueError("Unknown field")
+    query = "SELECT * FROM events WHERE id<?"
+    args = [before]
+    if value:
+        query += f" AND {field}=?"
+        args.append(value)
+    for row in db.execute(query+" ORDER BY id DESC LIMIT 50",args):
+        yield dict(id=row["id"],origin=row["origin"],valid=verified(row),event=json.loads(row["payload"]))
+
+
+def snapshot(source, destination):
+    # Restore uses the same operation into a fresh directory. Never overwrite a live file.
+    with closing(sqlite3.connect(source.resolve().as_uri()+"?mode=ro",uri=True)) as src:
+        destination.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        with destination.open("xb"):
+            pass
+        with closing(sqlite3.connect(destination)) as copy:
+            copy.row_factory = sqlite3.Row
+            src.backup(copy)
+            if copy.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise ValueError("Invalid snapshot")
+            for row in copy.execute("SELECT * FROM events"):
+                if not verified(row):
+                    raise ValueError("Evidence mismatch")
