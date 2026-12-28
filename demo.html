@@ -35,6 +35,13 @@ th{color:var(--muted);background:var(--panel);position:sticky;top:0}
 nav{margin-top:24px}select{max-width:100%}#message{color:var(--accent);margin-top:10px}
 button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px)}
 /*SOC*/
+.walk{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--blue);
+  border-radius:12px;padding:16px;margin:12px 0 18px}
+#chapter,#matches{font-size:.9rem;color:var(--muted);margin-top:5px}
+#walk{color:var(--ink);background:var(--tint);border-color:var(--blue)}
+#query,#priority{display:block;box-sizing:border-box;width:100%;padding:9px;margin:5px 0 12px;
+  font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--floor);color:var(--ink)}
 </style>
 <div class="shell"><aside class="rail" id="rail"><nav aria-label="Training navigation">
 <small>Workspace</small><strong>Demonstration</strong>
@@ -54,6 +61,9 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <p>Choose Live simulation and complete the three steps. Watch seven events arrive. Review the alerts, inspect the evidence and download a sample report. Open Trust Center to try sharing without sending any data.</p></details>
 <h1 id="headline">Investigate security events</h1>
 <div id="simulation">
+<section class="walk"><div><strong>Trace an identity incident</strong>
+<div id="chapter" aria-live="polite">Follow seven events from MFA prompts to a bulk export.</div></div>
+<button id="walk">Play walkthrough</button></section>
 <label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate new run</button>
 <p>Synthetic data only. Try <strong>Identity to export</strong> to investigate four MFA prompts, a sign-in, a role change and a 12,000-record export.</p>
 <details id="batch"><summary>Batch investigation · 100,000 or 1,000,000 events locally</summary>
@@ -108,12 +118,15 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <div class="scroll"><table><thead><tr><th>Check<th>Priority<th>Next step</tr></thead><tbody id="catalog"></tbody></table></div></details>
 <details class="guide"><summary>How scoring and privacy work</summary>
 <p>Start at 15, 40 or 70 for low, medium or high. Each unit above threshold adds 5, up to 20. Multiple source IPs add 10. The maximum is 100. Related rules can overlap.</p>
-<p>Files are parsed in this tab. Only the theme preference is saved by this site. Masking replaces four fields with aliases before analysis. Check notes and exports for sensitive information. Clear the file before leaving a shared device.</p>
+<p>Synthetic records stay in this tab. Only the theme preference is saved by this site. Masking replaces four fields with aliases before analysis. Check notes and exports for sensitive information. Reload the demo to clear the session.</p>
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/PRIVACY.md" rel="noreferrer" target="_blank">Privacy guide</a></details>
 <div class="brief"><strong>Investigation queue</strong><span id="high"></span><span id="peakRisk"></span><span id="interval"></span></div>
 <p id="queue" role="status"></p>
 <div class="grid">
-<article id="alertPanel"><h2>Findings</h2><p>Strongest window per rule and entity.</p><button id="exportFindings">Export findings</button><div id="list"></div></article>
+<article id="alertPanel"><h2>Findings</h2><p>Strongest window per rule and entity.</p>
+<label>Priority <select id="priority"><option>All</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+<label>Search rule or entity <input type="search" id="query" maxlength="100"></label>
+<p id="matches" role="status"></p><button id="exportFindings">Export all findings</button><div id="list"></div></article>
 <article id="case"><h2>Automatic investigation</h2><label>Review finding <select id="review"></select></label><p><small id="badge"></small></p><h2 id="title"></h2><p id="summary"></p>
 <div class="signal"><b id="risk"></b><span id="technique"></span></div>
 <p id="linked"></p><h2>What to check next</h2><p id="advice"></p>

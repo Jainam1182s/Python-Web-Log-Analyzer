@@ -49,6 +49,14 @@ async function refresh(){
   el("owner").hidden=!owner;
   el("team").hidden=el("logout").hidden=false;
   el("login").hidden=true;
+  el("audit").replaceChildren();
+  if(data.role==="viewer"){
+    el("items").replaceChildren();
+    say("Viewer · "+data.reporting+" reporting agents · Latest totals");
+    const s=data.totals;
+    add(el("items"),"p",s.high+" high · "+s.medium+" medium · "+s.low+" low");
+    return;
+  }
   say(data.role+" · "+data.agents.length+" agents · Latest snapshots");
   el("items").replaceChildren();
   for(const item of data.agents){
@@ -73,7 +81,6 @@ async function refresh(){
       });
     }
   }
-  el("audit").replaceChildren();
   for(const row of data.audit)add(el("audit"),"p",row.join(" · "));
 }
 el("issue").onclick=protect(async()=>{

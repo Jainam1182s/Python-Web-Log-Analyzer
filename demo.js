@@ -119,7 +119,21 @@ function start({events, rules, cases, attack, policy}) {
   for (const [name,,,,value] of rules)
     control(name,value,name==="Session IP changes"?2:1,100,n=>limits[name]=n);
 
+  el("query").oninput=el("priority").onchange=()=>{selected=null;render()};
+  el("walk").onclick=()=>{
+    el("exercise").value="Identity to export";
+    el("exercise").onchange();
+    el("play").click();
+  };
   function render() {
+    const step=+cursor.value;
+    el("chapter").textContent=origin==="Synthetic · Identity to export" ?
+      (step<4 ? step+" of 4 MFA prompts observed. Watch for repeated requests." :
+       step===4 ? "Four prompts triggered an alert. Did the user initiate them?" :
+       step===5 ? "Sign-in succeeded. Check the account and device." :
+       step===6 ? "A role changed. Verify who approved it." :
+       "12,000 records exported. Open the sign-in finding and review the sequence before exporting a report.") :
+       "Follow seven events from MFA prompts to a bulk export.";
     const dedup=el("dedup").checked, varied=el("varied").checked;
     const batch=prepareEvents(events.slice(0,+cursor.value),dedup);
     visible=batch.events;
@@ -180,11 +194,15 @@ function start({events, rules, cases, attack, policy}) {
     const times=[...bins.keys()];
     el("axis").replaceChildren(...(times.length?[times[0],"Peak "+peak+" / min",times.at(-1)]:[]).map(t=>node("div",t)));
     const id = a => JSON.stringify([a.rule,a.entity,a.start]);
-    const chosen = findings.find(a=>id(a)===selected) || findings[0];
-    el("review").replaceChildren(...findings.map(a=>new Option(a.rule+" / "+a.entity,id(a),false,a===chosen)));
+    const priority=el("priority").value, query=el("query").value.trim().toLowerCase();
+    const matches=findings.filter(a=>(priority==="All"||a.priority===priority) &&
+      (a.rule+" "+a.entity).toLowerCase().includes(query));
+    el("matches").textContent="Showing "+matches.length+" of "+findings.length+" findings";
+    const chosen = matches.find(a=>id(a)===selected) || matches[0];
+    el("review").replaceChildren(...matches.map(a=>new Option(a.rule+" / "+a.entity,id(a),false,a===chosen)));
     el("review").disabled=!chosen;
     el("review").onchange=()=>{selected=el("review").value;render()};
-    el("list").replaceChildren(...findings.map(a=>{
+    el("list").replaceChildren(...matches.map(a=>{
       const status=reviews.get(id(a))?.status;
       const btn = node("button",a.rule);
       const priority = node("b",a.priority+" · "+a.risk);
@@ -195,7 +213,7 @@ function start({events, rules, cases, attack, policy}) {
       btn.onclick = () => { selected=id(a); render(); };
       return btn;
     }));
-    if (!chosen) el("list").textContent = visible.length ? "No findings under current settings. Check the filters or inspect all events." : "Waiting for events.";
+    if (!chosen) el("list").textContent = findings.length ? "Clear the search or priority filter." : visible.length ? "No findings under current settings. Check the filters or inspect all events." : "Waiting for events.";
     el("badge").textContent = chosen ? chosen.priority.toUpperCase()+" PRIORITY" : "OBSERVING";
     el("title").textContent = chosen ? chosen.rule+" · "+chosen.entity : "Incoming events";
     el("summary").textContent = chosen ?
@@ -249,7 +267,8 @@ function start({events, rules, cases, attack, policy}) {
     }
     updateQueue();
     el("pdf").onclick=()=>save("investigation",casePDF(report),true);
-    el("download").disabled=el("exportContext").disabled=el("exportFindings").disabled=!chosen;
+    el("exportFindings").disabled=!findings.length;
+    el("download").disabled=el("exportContext").disabled=!chosen;
     el("exportFindings").onclick=()=>save("findings",findings.map(a=>({...clean(a),window_minutes:minutes})));
     el("rows").replaceChildren(...(el("all").checked?visible:rows).map(e=>{
       const row = node("tr","");
@@ -274,7 +293,7 @@ function start({events, rules, cases, attack, policy}) {
       cursor.value=Math.min(events.length,+cursor.value+Math.ceil(events.length/100));
       render();
       if (+cursor.value===events.length) stop();
-    },450);
+    },origin==="Synthetic · Identity to export" && !el("simulation").hidden ? 1700 : 450);
   };
   el("reset").onclick = () => {
     cursor.value=events.length;
@@ -297,6 +316,7 @@ function start({events, rules, cases, attack, policy}) {
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
   intake(el,events,cases,(rows,label)=>{
+    el("query").value=""; el("priority").value="All";
     reviews.clear();
     events=rows;
     origin=label;

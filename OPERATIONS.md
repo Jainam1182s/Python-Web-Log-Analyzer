@@ -99,4 +99,30 @@ Use size for download bytes and records for export counts. These inputs are norm
 
 ## Validation
 
-Run `python -m unittest discover` and `python test_accuracy.py` for the synthetic checks. The original accuracy report measures the 16 core rules. The separate behavior suite checks one positive and one near miss per new rule and verifies paged evidence on reordered files. Run `docker compose exec -T -e SOC_DB_TEST=1 dashboard python -m unittest test_database` only on a disposable test deployment. This test writes synthetic data. Use `python large.py --demo 1000000` with the desired backend to benchmark an isolated scan. No benchmark dataset is distributed.
+Run `python -m unittest discover` and `python test_accuracy.py` for the synthetic checks. The [accuracy report](docs/validation.md) covers all 40 checks. Run `python benchmark.py` for isolated SQLite measurements at 10K, 100K and 1M events. The behavior suite also verifies paged evidence on reordered files. Run `docker compose exec -T -e SOC_DB_TEST=1 dashboard python -m unittest test_database` only on a disposable test deployment. This test writes synthetic data. Use `python large.py --demo 1000000` with the desired backend to benchmark an isolated scan. No benchmark dataset is distributed.
+
+## Cloud audit exports
+
+In Operational → Log Analysis select a JSONL file with one complete audit record per line. The same parser works in the collector and the batch scanner. For a small JSON array, a single event or a wrapper called Records, entries or value, run the following from the project directory. Use private paths outside the checkout.
+
+```powershell
+python cloud_events.py "D:\Logs\export.json" "D:\Logs\converted.jsonl"
+```
+
+The converter refuses to overwrite an existing output and limits wrapped input to 16 MiB. Ask the provider for JSON Lines for larger exports. Check the converted and skipped counts. JSON Lines records have the existing 64 KiB line limit.
+
+| Export | Selected mappings |
+|---|---|
+| [AWS CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html) | ConsoleLogin result, selected IAM policy attachments and group changes, access denials |
+| [Google Cloud Audit Logs](https://cloud.google.com/logging/docs/audit/understanding-audit-logs) | AuditLog protoPayload, SetIamPolicy and permission denied code 7 |
+| [Azure Activity Log](https://learn.microsoft.com/en-us/azure/azure-monitor/platform/activity-log-schema) | REST eventTimestamp schema, successful role assignment writes and deletes, selected failed permission checks |
+
+Other recognized operations become API request context. An IP literal, supported actor and timezone-aware timestamp are required. Some service identities, redacted addresses and alternate schemas will be skipped. A role change can be legitimate. Confirm it in the source audit trail. Use a separate analysis per tenant. No cloud credentials or cloud API polling are needed.
+
+Actor and resource fields use deterministic SHA-256 prefixes. Treat them as linkable pseudonyms. IP addresses and timestamps remain in the normalized records. Protect input, output and reports. The converter drops raw request bodies and arbitrary fields. Retain the original securely for investigations.
+
+## Operational alerts
+
+In Settings, choose High only or High and medium. Open Live monitoring or run an in-memory analysis. A notification counts matching findings on the first scan, then new matching IDs relative to the preceding snapshot. The same finding can reappear after leaving the window. Notifications are per session and stop when the dashboard closes. Batch and training runs have separate review screens.
+
+Overview compares the last active minute to the prior 5–30 active minutes. It flags a count strictly above the largest of 20, three times the median, and the median plus six median absolute deviations. Gaps are excluded. A partial final minute can understate volume. This context has no effect on the 40 rule scores.

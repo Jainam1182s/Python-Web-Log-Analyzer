@@ -8,6 +8,7 @@ import unittest
 
 from analyzer import RULES, detect, prepare_events
 from events import frame, normalize
+from behavior import POLICY
 
 
 def examples():
@@ -52,10 +53,33 @@ def examples():
             yield rule, True, [rows[0]]*count, "distinct attempts with coarse timestamps"
 
 
-def evaluate(filtered):
+def all_examples():
+    from test_behavior import examples as behavior_examples
+
+    yield from examples()
+    for number, raw in behavior_examples():
+        name = POLICY[number][0]
+        positive = [normalize(json.dumps(row)) for row in raw]
+        yield name, True, positive, "threshold"
+        # Use a valid neighboring event even for single-event rules.
+        negative = raw[:-1]
+        if 25 <= number <= 28:
+            negative = [dict(raw[0], action="xss" if number == 25 else "sqli")]
+        elif number == 29:
+            negative = [dict(raw[0], action="download")]
+        elif number == 38:
+            negative = [dict(raw[0], records=9999)]
+        elif number == 23:
+            negative = raw[:-1] + [dict(raw[-1], privileged=False)]
+        elif number == 40:
+            negative = raw[:-1] + [dict(raw[-1], account="other")]
+        yield name, False, [normalize(json.dumps(row)) for row in negative], "below threshold"
+
+
+def evaluate(filtered, cases=all_examples):
     counts = dict(TP=0, FP=0, TN=0, FN=0)
     results = []
-    for rule, label, rows, note in examples():
+    for rule, label, rows, note in cases():
         batch, _ = prepare_events(frame(rows), filtered)
         hit = rule in set(detect(batch, varied_paths=filtered).rule)
         counts[("T" if label == hit else "F") + ("P" if hit else "N")] += 1
@@ -70,11 +94,34 @@ class AccuracyTests(unittest.TestCase):
     def test_tradeoffs(self):
         before, _ = evaluate(False)
         after, results = evaluate(True)
-        self.assertEqual({r[0] for r in results}, {r[0] for r in RULES})
+        names = {r[0] for r in RULES} | {r[0] for r in POLICY.values()}
+        self.assertEqual(len(names), 40)
+        for label in (True, False):
+            self.assertEqual({r[0] for r in results if r[1] == label}, names)
         self.assertEqual((before["FP"],after["FP"],after["FN"]), (5,1,2))
         for rule, expected, found, note in results:
             if note in ("threshold","below threshold"):
                 self.assertEqual(found, expected, rule)
+
+    def test_sqlite_accuracy(self):
+        import sqlite3
+        import tempfile
+        from contextlib import closing
+        import large
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / "cases.jsonl"
+            for rule, expected, rows, note in all_examples():
+                with self.subTest(rule=rule, case=note):
+                    self.assertTrue(rows)
+                    path.write_text("\n".join(map(json.dumps, rows)), encoding="utf8")
+                    target, stats = large.analyze(path, folder, batch=3, demo=True)
+                    self.assertEqual(stats["valid"], len(rows))
+                    with closing(sqlite3.connect(target)) as db:
+                        found = {json.loads(r[0])["rule"] for r in db.execute("SELECT detail FROM findings")}
+                    batch, _ = prepare_events(frame(rows))
+                    self.assertEqual(found, set(detect(batch, varied_paths=True).rule))
 
     def test_later_diverse_window(self):
         rows = next(rows for name,_,rows,note in examples() if note=="broken link")
@@ -90,13 +137,13 @@ console.log(JSON.stringify([false,true].map(on=>cases.map(([name,_,rows])=>
 """
         raw = subprocess.check_output(["node","-e",script],text=True,
             input=json.dumps(dict(cases=list(examples()), rules=RULES)))
-        self.assertEqual(json.loads(raw), [[r[2] for r in evaluate(on)[1]] for on in (False,True)])
+        self.assertEqual(json.loads(raw), [[r[2] for r in evaluate(on, examples)[1]] for on in (False,True)])
 
 
 if __name__ == "__main__":
     for filtered in (False,True):
         metrics, results = evaluate(filtered)
-        print("Filters", "on" if filtered else "off", len(results), "cases",metrics)
+        print(len({r[0] for r in results}), "rules | Filters", "on" if filtered else "off", len(results), "cases",metrics)
         for rule, expected, found, reason in results:
             if expected != found:
                 print("  ", "Missed" if expected else "False positive", rule, reason)

@@ -1,4 +1,5 @@
 """Normalize CLF, Combined, and an allow-listed JSON Lines envelope."""
+from cloud_events import project
 from datetime import datetime, timezone
 from ipaddress import ip_address
 import json
@@ -67,6 +68,8 @@ def normalize(line, *, track_id=False, parse_ip=ip_address):
         data = json.loads(line)
         if not isinstance(data, dict):
             raise ValueError("Expected object")
+        if "source" not in data:
+            data = project(data)
         time = datetime.fromisoformat(data["timestamp"].replace("Z", "+00:00"))
     else:
         match = ACCESS.match(line)

@@ -46,6 +46,25 @@ class Workspaces(unittest.TestCase):
         self.page("Alerts")
         self.assertFalse(a.dataframe)
 
+    def test_queue_filters_keep_evidence_link(self):
+        a = self.app
+        a.selectbox(key="area").set_value("Demonstration").run()
+        self.page("SOC Simulation")
+        self.page("Alerts")
+        self.assertEqual(len(a.dataframe[0].value.columns), 6)
+        a.text_input[0].set_value("no match here").run()
+        self.assertFalse(a.dataframe)
+        self.assertFalse(any(b.label == "Investigate" for b in a.button))
+        a.text_input[0].set_value("  missing paths ").run()
+        self.assertEqual(set(a.dataframe[0].value.rule), {"Missing paths"})
+        next(c for c in a.checkbox if c.label == "Show all finding details").check().run()
+        self.assertIn("next_check", a.dataframe[0].value)
+        choice = next(s for s in a.selectbox if s.label == "Open evidence").value
+        self.assertEqual(choice, a.dataframe[0].value.index[0])
+        next(b for b in a.button if b.label == "Investigate").click().run()
+        self.assertFalse(a.exception)
+        self.assertEqual(a.title[0].value, "Investigations")
+
     def test_separate_settings(self):
         self.page("Detection rules")
         self.app.slider[0].set_value(12).run()

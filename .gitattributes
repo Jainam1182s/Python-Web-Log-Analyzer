@@ -1,1 +1,3 @@
 init-db.sh text eol=lf
+*.pdf binary
+*.png binary

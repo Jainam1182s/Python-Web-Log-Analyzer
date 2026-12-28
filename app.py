@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from signals import new_alerts
 
 from analyzer import RULES, context, detect, prepare_events
 from collector import LIMIT, recent
@@ -137,6 +138,11 @@ elif mode == "SOC Simulation":
 
 elif mode == "Log Analysis":
     upload, local_files = intake()
+    with st.expander("Cloud audit logs"):
+        st.write("Select a JSONL file with one AWS CloudTrail, Google Cloud Audit or Azure Activity record per line. "
+                 "Only supported records with a client IP and actor are processed. Review skipped counts.")
+        st.code('python cloud_events.py ../export.json ../converted.jsonl')
+        st.caption("Optional conversion for small JSON exports up to 16 MiB. Store both files privately.")
 
 
 limits = {}
@@ -272,6 +278,10 @@ def analyze():
         caption=f"{origin} · {as_of:%Y-%m-%d %H:%M:%S} UTC",
         timeline=df.timestamp.dt.floor("min").value_counts().sort_index().tail(500),
         details=(df,alerts,matches,origin,dataset,masked,as_of,repeats,removed,horizon,mode,settings))
+    if not demo:
+        count = new_alerts(section, snap)
+        if count:
+            st.toast(f"{count} new findings in Alerts", icon=":material/notifications:")
     section.pop("choice",None)
     return snap
 

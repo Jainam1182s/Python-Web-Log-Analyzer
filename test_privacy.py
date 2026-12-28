@@ -107,6 +107,11 @@ class PortalTests(unittest.TestCase):
             self.assertEqual(c.get("/api/team",headers=device).status_code,401)
             item = c.get("/api/team",headers=analyst).json()["agents"][0]
             self.assertEqual(item["summary"],data)
+            viewer = self.headers(soc_role="viewer")
+            self.assertEqual(c.get("/api/team",headers=viewer).json(),
+                             dict(role="viewer", reporting=1, totals=dict(high=1,medium=0,low=0)))
+            self.assertEqual(c.post("/api/agents",headers=viewer).status_code,403)
+            self.assertEqual(c.delete("/api/agents/"+item["id"],headers=viewer).status_code,403)
             self.assertEqual(c.get("/api/team",headers=b).json()["agents"],[])
             url = "/api/agents/"+item["id"]
             self.assertEqual(c.delete(url,headers=b).status_code,404)

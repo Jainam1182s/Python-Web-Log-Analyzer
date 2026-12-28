@@ -5,6 +5,7 @@ import streamlit as st
 
 from case_report import pdf
 from incident import csv_bytes
+from signals import volume_signal
 import monitor
 import storage
 
@@ -32,7 +33,7 @@ def action(label, page, area=None):
 
 def sidebar():
     with st.sidebar:
-        st.markdown("**Web Log Analyzer**")
+        st.markdown("**Web Log Analyzer** · v2.0")
         area = st.selectbox("Workspace", ["Operational", "Demonstration"], key="area",
                             on_change=go, args=("Overview",))
         demo = area == "Demonstration"
@@ -92,6 +93,18 @@ def overview(demo, section):
                                 [snap["count"], len(alerts), (alerts.priority=="High").sum(), snap["ips"]]):
         col.metric(name, f"{value:,}")
     st.bar_chart(snap["timeline"], color="#9071e8" if demo else "#14b8a6", height=190)
+    signal = volume_signal(snap["timeline"])
+    if signal:
+        headline = "Elevated event volume" if signal["unusual"] else "Event volume within baseline"
+        with st.container(border=True):
+            st.markdown("**" + headline + "**")
+            st.write(f'{signal["observed"]:,} events in the last observed minute · '
+                     f'Median {signal["baseline"]:g} across {signal["minutes"]} earlier active minutes')
+            st.caption(f'Flag above {signal["threshold"]:g} events. Use the largest of 20, three times the median '
+                       f'or the median plus six median absolute deviations (MAD {signal["mad"]:g}). '
+                       'The last minute may be incomplete. This is context only.')
+    else:
+        st.caption("Volume comparison needs six active minutes in this analysis.")
     st.dataframe(alerts[["priority","rule","events","end"]].head(8), hide_index=True, width="stretch")
     action("Review alerts", "Alerts")
 
@@ -110,18 +123,37 @@ def center(page, section, demo):
             st.info("Open a feed or run an analysis first.")
             return
         st.caption(snap["caption"])
-        alerts = snap["alerts"]
-        level = st.multiselect("Priority", ["High","Medium","Low"])
-        search = st.text_input("Search rule or entity")
-        if level:
-            alerts = alerts[alerts.priority.isin(level)]
+        queue = snap["alerts"]
+        if queue.empty:
+            st.info("No findings in this analysis. Check the time window and enabled rules before closing your review.")
+            return
+        left, right = st.columns([2, 3])
+        level = left.multiselect("Priority", ["High", "Medium", "Low"])
+        search = right.text_input("Search rule or entity", placeholder="Rule, account, IP or path").strip()
+        alerts = queue[queue.priority.isin(level)] if level else queue
         if search:
-            alerts = alerts[(alerts.rule+" "+alerts.entity.astype(str)).str.contains(search, case=False, regex=False)]
-        st.dataframe(alerts, hide_index=True, width="stretch")
-        if not alerts.empty:
+            text = alerts.rule + " " + alerts.entity.astype(str)
+            alerts = alerts[text.str.contains(search, case=False, regex=False)]
+        if alerts.empty:
+            st.info("No matching findings. Clear the search or change the priority filter.")
+            return
+        counts = alerts.priority.value_counts()
+        st.caption(f"Showing {len(alerts):,} of {len(queue):,} findings   ·   " +
+                   "   ·   ".join(f"{counts.get(p, 0):,} {p.lower()}" for p in ("High", "Medium", "Low")))
+        full = st.checkbox("Show all finding details")
+        columns = ["priority", "risk", "rule", "entity", "events", "end"]
+        st.dataframe(alerts if full else alerts[columns], hide_index=True, width="stretch",
+                     column_config={
+                         "priority": "Priority", "rule": "Rule", "entity": "Entity",
+                         "risk": st.column_config.ProgressColumn("Risk", min_value=0, max_value=100, format="%d"),
+                         "events": "Events", "end": "Last event (UTC)"})
+        with st.container(border=True):
             choice = st.selectbox("Open evidence", list(alerts.index),
                                   format_func=lambda i: snap["labels"][i])
-            st.button("Investigate", on_click=investigate, args=(section,choice))
+            selected = alerts.loc[choice]
+            st.caption(f"{selected.priority} priority · Risk {selected.risk}/100 · {selected.events} matching events")
+            st.write(selected.next_check)
+            st.button("Investigate", type="primary", on_click=investigate, args=(section, choice))
     elif page == "Reports":
         reports = section.get("reports", {})
         if not reports:
@@ -154,10 +186,18 @@ def center(page, section, demo):
     elif page == "Settings":
         st.write("Choose Dark, Light or System in the header. Times are shown in UTC.")
         if not demo:
+            options = ["Off", "High only", "High and medium"]
+            preference = st.selectbox("In-app notifications", options,
+                                      index=options.index(section.get("notify", "Off")))
+            if preference != section.get("notify"):
+                section.pop("seen_alerts", None)
+                section["notify"] = preference
+            st.caption("Session only. Shows new findings during live monitoring and in-memory analysis. "
+                       "The first scan includes existing matches. No external messages are sent.")
             st.write("Storage · "+storage.backend())
             st.markdown("[Storage and deployment guide](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/OPERATIONS.md)")
         if st.button("Clear this workspace’s session snapshots and report list"):
-            for k in ("scan","reports","choice"):
+            for k in ("scan","reports","choice","seen_alerts"):
                 section.pop(k,None)
             st.success("Session snapshots cleared. Saved files and reviews remain.")
 

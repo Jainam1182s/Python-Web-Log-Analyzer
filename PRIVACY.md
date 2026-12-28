@@ -36,7 +36,7 @@ The private agent keeps a rolling window of up to 10,000 events in complete batc
 This is a separate service for controlled testing. The public demo and the desktop Compose setup do not start it. Never put the desktop dashboard, its data directory or port 8765 behind the team hostname.
 
 1. Use an isolated PostgreSQL 16 database. Run `psql -v ON_ERROR_STOP=1 -f portal.sql` as a migration administrator once. Create a separate restricted login with `CREATE ROLE portal_app LOGIN IN ROLE soc_portal;` and set its password privately with `\password portal_app`. Use a separate database per environment. Do not grant table ownership, role administration, schema creation, superuser or RLS bypass. Use verified TLS to remote PostgreSQL. RLS scopes each transaction to the signed organization claim. The service itself is trusted to set that claim. A compromised application process can abuse its database privileges.
-2. Register a public browser client with a trusted OpenID Connect provider. Require authorization code with S256 PKCE, an exact HTTPS root callback ending in /, token endpoint CORS for this origin only, and MFA with a passkey option. Configure a dedicated assurance value issued only after the required authentication. No password or passkey material goes to the portal. Disable implicit grants. The provider must issue RS256 JWT access tokens with at most 15 minutes of lifetime, sub, iss, aud, exp, iat, azp matching the client, scope including soc.api, acr matching the required MFA assurance, org_id as a UUID and soc_role as owner or analyst. Map these from administrator-controlled assignments only. An ID token must never have this API audience. Test real passkey enrollment, recovery, MFA and account suspension with your provider before any rollout.
+2. Register a public browser client with a trusted OpenID Connect provider. Require authorization code with S256 PKCE, an exact HTTPS root callback ending in /, token endpoint CORS for this origin only, and MFA with a passkey option. Configure a dedicated assurance value issued only after the required authentication. No password or passkey material goes to the portal. Disable implicit grants. The provider must issue RS256 JWT access tokens with at most 15 minutes of lifetime, sub, iss, aud, exp, iat, azp matching the client, scope including soc.api, acr matching the required MFA assurance, org_id as a UUID and soc_role as owner, analyst or viewer. Map these from administrator-controlled assignments only. An ID token must never have this API audience. Test real passkey enrollment, recovery, MFA and account suspension with your provider before any rollout.
 3. Inject the following settings into the service from a secret manager. Keep secrets outside the repository and the database. No default accounts or test login exist.
 
 | Variable | Value |
@@ -83,3 +83,13 @@ In-memory Log Analysis defaults to per-batch aliases for IP, account, session an
 ## Database deployment
 
 When configured, PostgreSQL stores normalized live records, scan schemas and saved review revisions. The standalone review log is data/reviews.sqlite3. The training shop stays local. Masking also aliases device, resource, asset, country and coordinates in new investigation views. The underlying records remain identifiable. Use synthetic or appropriately authorized inputs. Review notes can contain personal information. Restrict database and backup access and set retention before enabling storage.
+
+## Team permissions
+
+| Signed role | Tenant totals | Agent summaries and shared rule IDs | Audit history and credential management |
+|---|---|---|---|
+| viewer | Yes | No | No |
+| analyst | Yes | Yes | No |
+| owner (administrator) | Yes | Yes | Yes |
+
+The API calculates viewer totals on the server from the latest unexpired summary per reporting agent. It omits links, agent identifiers, timestamps and rule IDs. The counts can overlap when multiple agents observe the same traffic. These roles apply to the optional team portal only. Keep the local Streamlit workspace private to its operator.

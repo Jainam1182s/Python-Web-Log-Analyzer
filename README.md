@@ -2,7 +2,11 @@
 
 # 📊 Web Log Analyzer
 
+[![Dashboard checks](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/actions/workflows/check.yml)
+
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Main project: PostgreSQL](https://img.shields.io/badge/Main%20project-PostgreSQL-336791?logo=postgresql&logoColor=white)](OPERATIONS.md) ![Local demo: SQLite](https://img.shields.io/badge/Local%20demo-SQLite-096D71?logo=sqlite&logoColor=white)
+
+**[v2.0.0 release notes](CHANGELOG.md)** · [Cloud log setup](OPERATIONS.md#cloud-audit-exports) · [Benchmark results](docs/validation.md)
 
 **Trace a security alert back to the events that triggered it.** Investigate sign-ins, web requests and account activity, then export a PDF summary, a JSON investigation or CSV evidence.
 
@@ -14,7 +18,7 @@
 
 **Three failed sign-ins, then a success.** Did someone mistype a password, or does the account need a closer look?
 
-1. Open **SOC Simulation → Mixed sample** in the [demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/).
+1. Choose **Play walkthrough** to follow an identity incident, or open **SOC Simulation → Mixed sample** in the [demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/).
 2. Select **Success after failures**. Compare the timestamps and account identifiers across the four events.
 3. Shorten the detection window to **one minute**. Which events still qualify? Use the timeline to explain why the result changed.
 
@@ -31,6 +35,35 @@
 ## 📚 Project guides
 
 [![Setup and monitoring](https://img.shields.io/badge/Setup%20and%20monitoring-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0yIDRIMjJWMThIMlogTTggMjJIMTZNMTIgMThWMjJNNSAxMUg4TDEwIDcgMTQgMTUgMTYgMTFIMTkiLz48L3N2Zz4%3D)](OPERATIONS.md) [![Privacy](https://img.shields.io/badge/Privacy-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik01IDEwSDE5VjIxSDVaIE04IDEwVjZBNCA0IDAgMCAxIDE2IDZWMTBNMTIgMTRWMTciLz48L3N2Zz4%3D)](PRIVACY.md) [![Security](https://img.shields.io/badge/Security-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyTDIxIDZWMTJRMjEgMTggMTIgMjJRMyAxOCAzIDEyVjZaIE0xMiAzVjIxIi8%2BPC9zdmc%2B)](SECURITY.md) [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-285D75?style=flat&logo=postgresql&logoColor=white)](POSTGRESQL.md) [![Large files](https://img.shields.io/badge/Large%20files-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0yIDZIMTBMMTMgOUgyMlYyMEgyWiBNMyAxMkgyMSIvPjwvc3ZnPg%3D%3D)](#large-files) [![Incident review](https://img.shields.io/badge/Incident%20review-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNiAxNkwyMiAyMk0xOCAxMEE4IDggMCAxIDEgMiAxMEE4IDggMCAxIDEgMTggMTBNMTAgNlYxME0xMCAxNFYxNC4yIi8%2BPC9zdmc%2B)](#incident-review)
+
+### Follow a finding in the local dashboard
+
+In **Demonstration → SOC Simulation**, run **Mixed sample**. Open **Alerts**, choose **High** and select **Success after failures**. The four matching events include a successful authentication after three failures. Confirm the sign-in with the account owner before classifying it. Open **Investigate** to check the evidence and save your decision in the incident timeline.
+
+![Local alert queue with eight synthetic findings, risk scores and the selected sign-in check](docs/alerts.png)
+
+[Download the synthetic investigation PDF](docs/sample-investigation.pdf) · [Review the 40-rule test results and benchmarks](docs/validation.md)
+
+## How events reach a report
+
+```mermaid
+flowchart TD
+    A[Authorized files] --> B[Parse and normalize]
+    C[Website agent or collector] --> D[(Live event store)]
+    D --> B
+    B --> E[Apply duplicate and time-window settings]
+    E --> F[Core and behavior checks]
+    F --> G[Alert queue]
+    G --> H[Investigate matching events]
+    H --> I[PDF, JSON and CSV exports]
+    H --> J[(Review history)]
+    B --> K[(Large scan database)]
+    K --> L[Batch detection and paged evidence]
+    L --> I
+    M[Synthetic browser exercises] --> N[Browser-only findings and reports]
+```
+
+The private dashboard uses SQLite by default. [Docker Compose with PostgreSQL](OPERATIONS.md#choose-one-runtime) provides a separate deployment option. The public demo runs entirely in the browser.
 
 <a name="run-locally"></a>
 
@@ -150,7 +183,7 @@ Choose **Repeated records**. It contains eight visits to one missing page and on
 - **Count identical events once** keeps the first copy within the current analysis batch. It compares all normalized fields including the UTC timestamp at millisecond precision. Query strings are already removed. Real requests may look identical, especially with second-resolution logs. Original files and SQLite rows are untouched.
 - **Require two distinct paths for repeated 404s** only affects the Missing paths rule. Disable it to investigate a single targeted URL. Neither toggle changes other thresholds.
 
-Run `python test_accuracy.py` to compare precision, recall, F1 and false positives on labeled synthetic examples. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
+Run `python test_accuracy.py` to compare precision, recall, F1 and false positives on 87 labeled synthetic cases across all 40 checks. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
 
 <a name="core-detection-rules"></a>
 

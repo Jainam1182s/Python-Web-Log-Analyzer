@@ -30,3 +30,6 @@
 !mast.html
 !theme.html
 !test_database.py
+
+!cloud_events.py
+!signals.py

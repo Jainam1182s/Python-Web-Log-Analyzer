@@ -88,7 +88,7 @@ def identity(token, admin=False):
         actor = hmac.digest(master(), (tenant.hex+claims["sub"]).encode(), "sha256").hex()[:24]
     except (jwt.PyJWTError, ValueError, TypeError, AttributeError, KeyError, OverflowError):
         raise HTTPException(401, "Sign in with MFA") from None
-    if claims["soc_role"] not in (["owner"] if admin else ["owner","analyst"]):
+    if claims["soc_role"] not in (["owner"] if admin else ["owner","analyst","viewer"]):
         raise HTTPException(403, "Insufficient role")
     return tenant, actor, claims["soc_role"]
 
@@ -288,4 +288,8 @@ def team(request: Request):
             history = db.execute("""SELECT recorded,actor,action,link FROM portal.audit
                 WHERE expires>now() AND action<>'snapshot' ORDER BY recorded DESC LIMIT 30""").fetchall()
         audit(db, tenant, actor, "view")
+    if role == "viewer":
+        totals = {level: sum(item["summary"][level] for item in items if item["summary"])
+                  for level in ("high", "medium", "low")}
+        return dict(role=role, totals=totals, reporting=sum(bool(i["summary"]) for i in items))
     return dict(role=role, agents=items, audit=history)
