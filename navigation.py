@@ -28,7 +28,7 @@ def reset(section, label):
 
 
 def action(label, page, area=None):
-    st.button(label, on_click=go, args=(page, area), use_container_width=True)
+    st.button(label, on_click=go, args=(page, area), width="stretch")
 
 
 def sidebar():
@@ -74,7 +74,7 @@ def overview(demo, section):
     with st.container(key="quick"):
         for col, (label, target), (icon, hint) in zip(st.columns(3), actions, hints):
             with col:
-                st.button(label, icon=f":material/{icon}:", on_click=go, args=(target,), use_container_width=True)
+                st.button(label, icon=f":material/{icon}:", on_click=go, args=(target,), width="stretch")
                 st.caption(hint)
     if not demo and hosts:
         st.subheader("Website health")

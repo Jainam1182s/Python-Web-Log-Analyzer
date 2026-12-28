@@ -137,7 +137,7 @@ class LargeTests(unittest.TestCase):
             self.assertEqual(app.dataframe[-1].value.line.tolist(),[1,2,3,4])
             next(b for b in app.button if b.label=="Clear selection").click().run()
             self.assertFalse(app.exception)
-            self.assertFalse(app.session_state.filtered_state.get("local_paths"))
+            self.assertFalse("local_paths" in app.session_state and app.session_state["local_paths"])
 
     def test_desktop_small(self):
         with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder), \
