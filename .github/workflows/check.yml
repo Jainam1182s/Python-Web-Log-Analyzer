@@ -25,13 +25,6 @@ jobs:
       - run: python release.py
       - name: Validate synthetic scan and record runner measurements
         run: python benchmark.py --size 10000 >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify Docker and PostgreSQL
-        run: |
-          export DB_ADMIN_PASSWORD=$(openssl rand -hex 24)
-          export ANALYST_PASSWORD=$(openssl rand -hex 24)
-          trap 'docker compose down' EXIT
-          docker compose up --build --wait --wait-timeout 180
-          docker compose exec -T -e SOC_DB_TEST=1 dashboard python -m unittest test_database
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: verified-static-site
@@ -59,30 +52,67 @@ jobs:
           pip-audit --local | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify Pillow and setuptools against OSV including development wheels
         run: python check_dependencies.py
-      - name: Scan tracked content and container
+      - name: Scan tracked content
         run: |
-          docker build -t analyzer-local .
           docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 fs --scanners secret --exit-code 1 /src
-          docker run --rm analyzer-local python -c "import PIL, reportlab, streamlit, ops_api; print(PIL.__version__)"
+      - name: Build the runtime and verify the non-root account
+        run: |
+          docker build --pull -t analyzer-local .
+          docker run --rm analyzer-local python -c "import os, PIL, reportlab, streamlit, ops_api, sqlite3; assert os.getuid()==1000; print(PIL.__version__)"
+      - name: Scan the runtime including unfixed OS and Python advisories
+        run: |
           docker save analyzer-local -o /tmp/analyzer.tar
-          docker run --rm -v /tmp/analyzer.tar:/image.tar:ro aquasec/trivy:0.77.0 image --input /image.tar --severity CRITICAL,HIGH --format json > /tmp/scan.json
+          docker run --rm -v /tmp/analyzer.tar:/image.tar:ro aquasec/trivy:0.77.0 image --input /image.tar --scanners vuln --list-all-pkgs --severity CRITICAL,HIGH --format json > /tmp/scan.json
           python - <<'PY'
           import json
           with open("/tmp/scan.json") as file:
               reports = json.load(file)["Results"]
-          findings = [v for report in reports for v in report.get("Vulnerabilities", [])]
-          blockers = []
+          coverage = {}
           for report in reports:
-              for v in report.get("Vulnerabilities", []):
-                  print(v["Severity"], v["VulnerabilityID"], v["PkgName"], v["InstalledVersion"],
-                        v.get("PkgPath", ""), "fix:", v.get("FixedVersion") or "not published")
-                  if (report.get("Class") != "os-pkgs" or v["Severity"] == "CRITICAL"
-                          or v.get("FixedVersion")):
-                      blockers.append(v)
+              key = report.get("Class")
+              coverage[key] = coverage.get(key, 0) + len(report.get("Packages", []))
+          print("Scanned package counts:", coverage)
+          if not all(coverage.get(kind) for kind in ("os-pkgs", "lang-pkgs")):
+              raise SystemExit("Missing OS or application package coverage")
+          findings = [v for report in reports for v in report.get("Vulnerabilities", [])]
+          for v in findings:
+              print(v["Severity"], v["VulnerabilityID"], v["PkgName"], v["InstalledVersion"],
+                    v.get("PkgPath", ""), "fix:", v.get("FixedVersion") or "not published")
           print("High and critical findings:", len(findings))
-          pending = len(findings) - len(blockers)
-          if pending:
-              print(f"::warning::{pending} high OS package findings without published vendor fixes. Review the scan log.")
-          if blockers:
-              raise SystemExit(f"{len(blockers)} blocking findings")
+          if findings:
+              raise SystemExit(1)
+          PY
+      - name: Verify the scanned image with PostgreSQL
+        if: always() && !cancelled()
+        run: |
+          export DB_ADMIN_PASSWORD=$(openssl rand -hex 24)
+          export ANALYST_PASSWORD=$(openssl rand -hex 24)
+          trap 'docker compose down' EXIT
+          printf 'services:\n  dashboard:\n    image: analyzer-local\n' > compose.override.yaml
+          docker compose up --no-build --wait --wait-timeout 180
+          docker compose exec -T -e SOC_DB_TEST=1 dashboard python -m unittest test_database
+      - name: Verify the background worker and team console
+        run: |
+          export WLA_EVIDENCE_KEY=$(openssl rand -hex 32)
+          export WLA_USERS='{}'
+          export SITE_HOST=localhost
+          docker compose -f team.compose.yaml config --quiet
+          docker run --rm -i -e WLA_EVIDENCE_KEY analyzer-local python - <<'PY'
+          import subprocess, sys, time, urllib.request
+          subprocess.run([sys.executable, "operations.py", "once"], check=True)
+          subprocess.run([sys.executable, "operations.py", "check"], check=True)
+          proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "ops_api:app", "--port", "8080"])
+          try:
+              for _ in range(30):
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as r:
+                          assert r.status == 204
+                          break
+                  except OSError:
+                      time.sleep(1)
+              else:
+                  raise SystemExit("Team console did not become healthy")
+          finally:
+              proc.terminate()
+              proc.wait(timeout=10)
           PY
