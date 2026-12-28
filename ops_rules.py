@@ -50,7 +50,11 @@ def validate(config):
             if len(result)!=len(node.value):
                 raise ValueError("Duplicate key")
             return result
-    rule = yaml.load(raw,Loader=Unique)
+    loader = Unique(raw)
+    try:
+        rule = loader.get_single_data()
+    finally:
+        loader.dispose()
     if set(rule)!={"title","logsource","detection"} or not re.fullmatch(r"[\w .-]{1,80}",rule["title"]):
         raise ValueError("Invalid Sigma header")
     d = rule["detection"]

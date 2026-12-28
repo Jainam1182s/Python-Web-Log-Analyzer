@@ -83,6 +83,8 @@ python -m venv .venv
 
 **Temporary Pillow dependency.** The last stable Pillow release tested (13.0.0) predates [the ImageMath fix](https://github.com/python-pillow/Pillow/pull/10641). The install accepts the upstream 13.1 development build from the [Pillow nightly channel](https://pypi.anaconda.org/scientific-python-nightly-wheels/simple/pillow/) until 13.1.0 is available. Development wheels can change without a version bump. Use a clean environment or reinstall Pillow without the pip cache if you used a development wheel before the fix. Switch back to a stable pin after release and validation.
 
+Run `python check_dependencies.py` to check the installed Pillow and setuptools versions against OSV. This sends just the two public package names and versions. CI also audits dependencies, checks code and secrets, and lists all high and critical container findings. All application findings at these severities, critical OS findings and high OS findings with published fixes block CI. High OS findings without a vendor fix remain visible as warnings.
+
 Open [the dashboard](http://127.0.0.1:8501) on this computer. Keep Streamlit on loopback for a single trusted operator.
 
 | Workspace | Where to start |

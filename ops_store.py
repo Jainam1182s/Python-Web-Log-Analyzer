@@ -93,7 +93,11 @@ def pull(db, table):
             if storage.remote():
                 # Wait for concurrent inserts to commit before advancing the serial cursor.
                 source.execute(f"LOCK TABLE {table} IN SHARE MODE")
-            rows = source.execute(f"SELECT id,case_key,payload FROM {table} WHERE id>{mark} ORDER BY id LIMIT {limit}",(cursor,)).fetchall()
+            if sites:
+                query = "SELECT id,case_key,payload FROM site_batches WHERE id>? ORDER BY id LIMIT ?"
+            else:
+                query = "SELECT id,case_key,payload FROM live_events WHERE id>? ORDER BY id LIMIT ?"
+            rows = source.execute(query.replace("?",mark),(cursor,limit)).fetchall()
     else:
         with closing(collector.connect(collector.DB)) as source:
             rows = source.execute("SELECT id,'feed',payload FROM events WHERE id>? ORDER BY id LIMIT 1000",(cursor,)).fetchall()

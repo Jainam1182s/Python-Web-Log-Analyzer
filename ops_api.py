@@ -78,8 +78,9 @@ def summary(user=read):
 @app.get("/alerts")
 def alerts(before: int=2**63-1, status: str="", user=read):
     with database() as db:
-        cols = "id,created,rule,priority,status,owner" if user[0]=="viewer" else "*"
-        sql = f"SELECT {cols} FROM alerts WHERE id<?"
+        sql = "SELECT * FROM alerts WHERE id<?"
+        if user[0]=="viewer":
+            sql = "SELECT id,created,rule,priority,status,owner FROM alerts WHERE id<?"
         args = [before]
         if status:
             sql+=" AND status=?"

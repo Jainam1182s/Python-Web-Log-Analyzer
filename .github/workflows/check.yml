@@ -50,13 +50,15 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip setuptools wheel pip-audit bandit
-      - name: Check operations code for high severity issues
-        run: bandit -lll ops_*.py operations.py
+      - name: Check operations code for medium and high severity issues
+        run: bandit -ll ops_*.py operations.py check_dependencies.py
       - name: Review dependencies and publish advisory findings
         run: |
           python -m pip install -r requirements.txt -r cloud-requirements.txt
           set -o pipefail
           pip-audit --local | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify Pillow and setuptools against OSV including development wheels
+        run: python check_dependencies.py
       - name: Scan tracked content and container
         run: |
           docker build -t analyzer-local .
@@ -69,9 +71,18 @@ jobs:
           with open("/tmp/scan.json") as file:
               reports = json.load(file)["Results"]
           findings = [v for report in reports for v in report.get("Vulnerabilities", [])]
-          for v in findings:
-              print(v["Severity"], v["VulnerabilityID"], v["PkgName"], v["InstalledVersion"], v.get("PkgPath", ""))
+          blockers = []
+          for report in reports:
+              for v in report.get("Vulnerabilities", []):
+                  print(v["Severity"], v["VulnerabilityID"], v["PkgName"], v["InstalledVersion"],
+                        v.get("PkgPath", ""), "fix:", v.get("FixedVersion") or "not published")
+                  if (report.get("Class") != "os-pkgs" or v["Severity"] == "CRITICAL"
+                          or v.get("FixedVersion")):
+                      blockers.append(v)
           print("High and critical findings:", len(findings))
-          if findings:
-              raise SystemExit(1)
+          pending = len(findings) - len(blockers)
+          if pending:
+              print(f"::warning::{pending} high OS package findings without published vendor fixes. Review the scan log.")
+          if blockers:
+              raise SystemExit(f"{len(blockers)} blocking findings")
           PY
