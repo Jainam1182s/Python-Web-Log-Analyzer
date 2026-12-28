@@ -31,3 +31,6 @@ cart.html
 *.db
 *.db-wal
 *.db-shm
+
+/compose.override.yaml
+*.dump

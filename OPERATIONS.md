@@ -4,6 +4,8 @@
 
 For a laptop demo use the Python command in the README with the project virtual environment. SQLite handles the feed, saved scans and reviews. No database service is required. The Windows picker works only on a loopback desktop.
 
+**Existing Debian PostgreSQL 16 volume?** Read [the migration steps](#existing-postgresql-volumes) before rebuilding.
+
 For the PostgreSQL deployment install Docker with Compose. From the repository, create a private, ignored `.env` containing `DB_ADMIN_PASSWORD` and `ANALYST_PASSWORD` with distinct random values. For a fresh checkout, this Python command generates both without printing them or overwriting an existing file.
 
 ```powershell
@@ -126,3 +128,40 @@ Actor and resource fields use deterministic SHA-256 prefixes. Treat them as link
 In Settings, choose High only or High and medium. Open Live monitoring or run an in-memory analysis. A notification counts matching findings on the first scan, then new matching IDs relative to the preceding snapshot. The same finding can reappear after leaving the window. Notifications are per session and stop when the dashboard closes. Batch and training runs have separate review screens.
 
 Overview compares the last active minute to the prior 5–30 active minutes. It flags a count strictly above the largest of 20, three times the median, and the median plus six median absolute deviations. Gaps are excluded. A partial final minute can understate volume. This context has no effect on the 40 rule scores.
+
+## Existing PostgreSQL volumes
+
+The database build still runs PostgreSQL 16. The new Alpine image runs as UID 70. The previous Debian image used UID 999 and glibc locales. The startup guard rejects a volume with a different owner. Never change ownership to bypass it. Existing SQLite workspaces and databases managed outside Compose need no conversion.
+
+For a deployment that used the original Compose database, schedule downtime and stop all writers. Keep the old database running for the dump. Retain its credentials, Compose settings, workspace and volume until the replacement has been verified. The commands below assume the standard single `soc` database with the built-in analyst role. Back up additional databases, roles or extensions separately.
+
+1. From the existing deployment, use a private directory outside the repository. With the original container still running, run the following in PowerShell. Avoid redirecting binary output through Windows PowerShell.
+
+```powershell
+docker compose stop dashboard
+docker compose exec -T db pg_dump -U postgres -d soc -Fc -f /tmp/soc.dump
+docker compose exec -T db pg_restore --list /tmp/soc.dump
+docker compose cp db:/tmp/soc.dump "$HOME/soc.dump"
+docker compose down
+```
+
+2. Preserve the old database volume. In the updated checkout, set a new, unused database volume name in a private Compose override. Keep the same Compose project name and workspace. Merge this with any existing override. Use a unique backup filename if the example file already exists.
+
+```yaml
+volumes:
+  database:
+    name: analyzer-postgres16-fresh
+```
+
+3. Start only the new, empty database. Verify the mount name before restoring. The restore below replaces objects in the destination database, including the empty analyst schema created on first boot.
+
+```powershell
+docker compose up -d --build --wait db
+docker inspect --format '{{json .Mounts}}' (docker compose ps -q db)
+docker compose cp "$HOME/soc.dump" db:/tmp/soc.dump
+docker compose exec -T db pg_restore --exit-on-error --single-transaction --clean --if-exists -U postgres -d soc /tmp/soc.dump
+docker compose exec -T db psql -U postgres -d soc -c "ANALYZE"
+docker compose up -d --build --wait
+```
+
+4. Compare row counts, saved investigations, sort order and reports with the previous system before resuming writers. Restore rebuilds indexes under the destination locale. For rollback before accepting new writes, stop the replacement and return to the previous Compose revision with the original volume. Do not use `down -v`.

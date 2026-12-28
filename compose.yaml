@@ -1,6 +1,8 @@
 services:
   db:
-    image: postgres:16
+    build:
+      context: ./containers
+      dockerfile: postgres.Dockerfile
     environment:
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Set DB_ADMIN_PASSWORD}
       POSTGRES_DB: soc
