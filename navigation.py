@@ -33,7 +33,7 @@ def action(label, page, area=None):
 
 def sidebar():
     with st.sidebar:
-        st.markdown("**Web Log Analyzer** · v2.0")
+        st.markdown("**Web Log Analyzer**")
         area = st.selectbox("Workspace", ["Operational", "Demonstration"], key="area",
                             on_change=go, args=("Overview",))
         demo = area == "Demonstration"

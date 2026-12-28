@@ -1,6 +1,6 @@
-# Changelog
+# Web Log Analyzer
 
-## v2.0.0 — Security Analytics Dashboard
+## Project updates
 
 - Operational opens locally. The public Demonstration uses synthetic data only and includes a narrated, seven-event identity walkthrough.
 - Review priority, risk and suggested next steps in the alert queue. Filter by rule, entity or priority.
