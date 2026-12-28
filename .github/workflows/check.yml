@@ -56,10 +56,22 @@ jobs:
         run: |
           python -m pip install -r requirements.txt -r cloud-requirements.txt
           set -o pipefail
-          pip-audit --local | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::Review dependency audit"
+          pip-audit --local | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Scan tracked content and container
         run: |
           docker build -t analyzer-local .
           docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 fs --scanners secret --exit-code 1 /src
+          docker run --rm analyzer-local python -c "import PIL, reportlab, streamlit, ops_api; print(PIL.__version__)"
           docker save analyzer-local -o /tmp/analyzer.tar
-          docker run --rm -v /tmp/analyzer.tar:/image.tar:ro aquasec/trivy:0.77.0 image --input /image.tar --severity CRITICAL,HIGH --ignore-unfixed
+          docker run --rm -v /tmp/analyzer.tar:/image.tar:ro aquasec/trivy:0.77.0 image --input /image.tar --severity CRITICAL,HIGH --format json > /tmp/scan.json
+          python - <<'PY'
+          import json
+          with open("/tmp/scan.json") as file:
+              reports = json.load(file)["Results"]
+          findings = [v for report in reports for v in report.get("Vulnerabilities", [])]
+          for v in findings:
+              print(v["Severity"], v["VulnerabilityID"], v["PkgName"], v["InstalledVersion"], v.get("PkgPath", ""))
+          print("High and critical findings:", len(findings))
+          if findings:
+              raise SystemExit(1)
+          PY
