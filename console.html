@@ -8,13 +8,21 @@
 <p role="alert" id="message"></p>
 <main hidden>
 <nav><button id="refresh">Refresh</button><button id="notify">Enable mobile alerts</button><button id="logout">Sign out</button></nav>
-<p id="health"></p><div id="metrics"></div>
+<p id="health"></p><div id="metrics"></div><details id="inputs" hidden><summary>Storage and source activity</summary><div id="activity"></div></details>
 <section><h2>Incident queue</h2>
 <select id="filter" aria-label="Filter status"><option value="">All states</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select>
 <div id="alerts"></div><button id="older">Older incidents</button></section>
 <section id="investigate"><h2>Evidence search</h2>
-<form id="search"><select id="field" aria-label="Field"><option>ip</option><option>account</option><option>device</option><option>origin</option><option>source</option></select>
-<input id="value" placeholder="Exact match or leave blank" aria-label="Search value"><button>Search</button></form>
+<p>Combine exact matches. Dates include the full UTC day.</p>
+<form id="search">
+<label>IP address<br><input name="ip"></label>
+<label>Account<br><input name="account"></label>
+<label>Device<br><input name="device"></label>
+<label>Origin<br><input name="origin" placeholder="agent/alias"></label>
+<label>Source<br><input name="source" placeholder="auth"></label>
+<label>From<br><input type="date" name="start"></label>
+<label>Through<br><input type="date" name="end"></label>
+<button>Search</button><button type="reset">Clear filters</button></form>
 <div id="records"></div><button id="more" hidden>Older records</button></section>
 <details><summary>Scheduled reports · UTC</summary><div id="reports"></div></details>
 <div id="manage"><details><summary>Detection policy</summary>

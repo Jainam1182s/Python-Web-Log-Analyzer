@@ -72,6 +72,9 @@ def sync(db,provider,alias,now):
                 skipped+=1
         accepted+=ingest(db,origin,rows)
         db.commit()
+    if skipped:
+        db.execute("BEGIN IMMEDIATE")
+        put(db,"cloud_skips",get(db,"cloud_skips",0)+skipped)
     put(db,origin,int(end.timestamp()))
     audit(db,"cloud",f"{origin}: accepted {accepted}, skipped {skipped}")
     db.commit()

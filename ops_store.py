@@ -74,7 +74,10 @@ def ingest(db, origin, pairs):
                   row.get("device",""),row["source"],payload)
         db.execute("INSERT INTO events VALUES(NULL,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(ref) DO NOTHING",
                    (*values,sign(*values)))
-    return db.total_changes-before
+    accepted = db.total_changes-before
+    if accepted:
+        put(db,"last_input/"+origin,now)
+    return accepted
 
 
 def verified(row):
@@ -114,14 +117,35 @@ def pull(db, table):
     return len(rows)==limit
 
 
+FIELDS = ("ip","account","device","origin","source")
+
+
 def search(db, field, value, before=2**63-1):
-    if field not in ("ip","account","device","origin","source"):
-        raise ValueError("Unknown field")
+    return matching(db,{field:value},before)
+
+
+def matching(db, filters, before=2**63-1):
+    from datetime import date, datetime, timedelta, timezone
+    if not 0 < before <= 2**63-1 or filters.keys() - set(FIELDS) - {"start","end"}:
+        raise ValueError("Invalid filters")
     query = "SELECT * FROM events WHERE id<?"
     args = [before]
-    if value:
-        query += f" AND {field}=?"
-        args.append(value)
+    for key in FIELDS:
+        if filters.get(key):
+            query += f" AND {key}=?"
+            args.append(filters[key])
+    if filters.get("start") and filters.get("end") and filters["start"] > filters["end"]:
+        raise ValueError("Reversed dates")
+    for name,clause in (("start"," AND stamp>=?"),("end"," AND stamp<?")):
+        if filters.get(name):
+            day = date.fromisoformat(filters[name])
+            if day.isoformat()!=filters[name]:
+                raise ValueError("Expected YYYY-MM-DD")
+            bound = datetime.combine(day,datetime.min.time(),tzinfo=timezone.utc)
+            if name=="end":
+                bound += timedelta(days=1)
+            query += clause
+            args.append(bound.isoformat(timespec="milliseconds"))
     for row in db.execute(query+" ORDER BY id DESC LIMIT 50",args):
         yield dict(id=row["id"],origin=row["origin"],valid=verified(row),event=json.loads(row["payload"]))
 

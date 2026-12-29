@@ -52,8 +52,8 @@ async function queue(older=false){
   $("older").hidden=rows.length<50;
 }
 async function records(older=false){
-  if(!older) query=new URLSearchParams({field:$("field").value,value:$("value").value});
-  const rows=await api("evidence?"+query+(older?"&before="+recordCursor:""));
+  if(!older) query=Object.fromEntries(new FormData($("search")));
+  const rows=await api("evidence"+(older?"?before="+recordCursor:""),query);
   if(!older) $("records").replaceChildren();
   if(!rows.length) $("records").append(node("p","No records found."));
   rows.forEach(r=>{
@@ -105,7 +105,13 @@ async function refresh(reset=true){
   const ok=Date.now()/1000-d.worker<120&&!d.error;
   $("health").textContent=d.actor+" / "+role+" · Worker "+(ok?"online":"requires attention")+" · Last check "+stamp(d.worker)+
     (d.error?" / "+d.error:"")+(d.gap?" / Source ID gap at "+stamp(d.gap):"")+(d.overflow?" · Context truncated at "+stamp(d.overflow):"");
-  $("metrics").replaceChildren(...Object.entries({Queued:d.pending,"Pending deliveries":d.notifications,...d.counts}).map(([k,v])=>node("span",k+" · "+v)));
+  $("inputs").hidden=role!=="admin";
+  if(role==="admin"){
+    $("activity").replaceChildren(node("p",d.free_mb+" MiB free on journal drive"),
+      node("p","Last new event by origin (up to 20, quietest first). Silence can also mean no traffic."),
+      ...Object.entries(d.inputs).map(([name,t])=>node("p",name+" / "+stamp(t))));
+  }
+  $("metrics").replaceChildren(...Object.entries({Queued:d.pending,"Oldest wait":d.wait_seconds+" s","Rejected batches":d.rejected_batches,"Cloud skips":d.cloud_skips,"Pending deliveries":d.notifications,...d.counts}).map(([k,v])=>node("span",k+" · "+v)));
   $("reports").replaceChildren(...d.reports.map(r=>node("p",r.period+" / "+(Object.entries(JSON.parse(r.summary)).map(([k,v])=>k+" "+v).join(", ")||"No alerts recorded"))));
   if(role==="admin"){
     if(reset) configure(d);

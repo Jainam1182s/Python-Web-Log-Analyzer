@@ -37,6 +37,24 @@ class Operations(unittest.TestCase):
     def feed(self):
         return self.call("/ingest","agent",self.rows).json()
 
+    def test_combined_search_and_activity(self):
+        self.feed()
+        self.assertEqual(self.call("/ingest","agent",[]).status_code,422)
+        summary = self.call("/summary").json()
+        self.assertIn("agent/agent",summary["inputs"])
+        self.assertNotIn("inputs",self.call("/summary","viewer").json())
+        self.assertEqual(summary["rejected_batches"],1)
+        self.assertGreaterEqual(summary["free_mb"],0)
+        filters = dict(ip="192.0.2.42",account="user-17",source="auth",
+                       start="2026-10-10",end="2026-10-10")
+        self.assertEqual(self.call("/evidence","viewer",filters).status_code,403)
+        hits = self.call("/evidence","analyst",filters).json()
+        self.assertTrue(hits[0]["valid"])
+        self.assertEqual(self.call("/evidence?before=1",body=filters).json(),[])
+        self.assertEqual(self.call("/evidence",body=dict(filters,ip="192.0.2.99")).json(),[])
+        self.assertEqual(self.call("/evidence",body=dict(filters,end="2026-10-09")).status_code,422)
+        self.assertEqual(self.call("/evidence",body={"unknown":"x"}).status_code,422)
+
     def test_api_and_retries(self):
         self.assertEqual(self.api.get("/summary").status_code,403)
         for path in ("/summary","/alerts","/evidence?field=account"):

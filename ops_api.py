@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import time
+import shutil
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -12,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 
 from events import normalize
 from ops_rules import DEFAULT, LIMITS, NAMES, evaluate, validate
-from ops_store import audit, database, get, ingest, put, search
+from ops_store import audit, database, get, ingest, put, search, matching
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 HERE = Path(__file__).parent
@@ -69,7 +70,16 @@ def summary(user=read):
             notifications=db.execute("SELECT count(*) FROM outbox").fetchone()[0],
             counts=dict(db.execute("SELECT status,count(*) FROM alerts GROUP BY status")),
             reports=[dict(r) for r in db.execute("SELECT * FROM reports ORDER BY created DESC LIMIT 30")])
+        oldest = db.execute("SELECT received FROM events WHERE id>? ORDER BY id LIMIT 1",
+                            (get(db,"cursor",0),)).fetchone()
+        result["wait_seconds"] = max(0,int(time.time())-oldest[0]) if oldest else 0
+        result["cloud_skips"] = get(db,"cloud_skips",0)
+        result["rejected_batches"] = get(db,"rejected_batches",0)
         if user[0]=="admin":
+            path = db.execute("PRAGMA database_list").fetchone()[2]
+            result["free_mb"] = shutil.disk_usage(Path(path).parent).free//1048576
+            result["inputs"] = {r[0][11:]:int(r[1]) for r in db.execute(
+                "SELECT k,v FROM state WHERE k GLOB 'last_input/*' ORDER BY CAST(v AS INTEGER) LIMIT 20")}
             result.update(policy=get(db,"policy",DEFAULT),names=NAMES,limits=LIMITS,
                           audit=[dict(r) for r in db.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")])
         return result
@@ -112,6 +122,17 @@ def evidence(field:str,value:str="",before:int=2**63-1,user=write):
         return rows
 
 
+@app.post("/evidence")
+def filtered(filters:dict[str,str], before:int=2**63-1, user=write):
+    with database() as db:
+        try:
+            rows = list(matching(db,filters,before))
+        except (ValueError,OverflowError):
+            raise HTTPException(422,"Check filters and UTC dates") from None
+        audit(db,user[1],"Reviewed evidence by "+(", ".join(sorted(k for k,v in filters.items() if v)) or "all"))
+        return rows
+
+
 @app.post("/policy")
 def policy(body:dict, preview:bool=True,user=admin):
     try:
@@ -129,6 +150,12 @@ def policy(body:dict, preview:bool=True,user=admin):
         return {"saved":True}
 
 
+def reject_batch():
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        put(db,"rejected_batches",get(db,"rejected_batches",0)+1)
+
+
 def receive(data,actor):
     try:
         records = json.loads(data)
@@ -138,6 +165,7 @@ def receive(data,actor):
         if any(not r["event_id"] for r in rows):
             raise ValueError()
     except Exception:
+        reject_batch()
         raise HTTPException(422,"Expected 1-100 events with stable event_id") from None
     with database() as db:
         n = ingest(db,"agent/"+actor,[(r["event_id"],r) for r in rows])
@@ -149,6 +177,7 @@ async def intake(request: Request, user=allow("agent")):
     data = bytearray()
     async for chunk in request.stream():
         if len(data)+len(chunk)>524288:
+            await run_in_threadpool(reject_batch)
             raise HTTPException(413)
         data.extend(chunk)
     return await run_in_threadpool(receive,data,user[1])
