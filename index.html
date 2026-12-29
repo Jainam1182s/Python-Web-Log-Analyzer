@@ -377,7 +377,7 @@ body:has(.rail){max-width:none;padding:0}
 <label>Owner <input id="owner" maxlength="48" placeholder="Analyst alias"></label>
 <textarea id="notes" maxlength="500" rows="3" aria-label="Investigation notes" placeholder="Evidence, reasoning and next steps"></textarea>
 <p>Saved in this tab for this dataset only. Export before switching. Notes and owner are unmasked.</p>
-<button id="pdf">Download PDF summary</button> <button id="download">Download investigation report</button></fieldset></article></div>
+<div class="row"><button id="pdf">Download PDF summary</button><button id="csv">Download evidence CSV</button><button id="download">Download investigation report (JSON)</button></div></fieldset></article></div>
 <p>Risk is a triage score, not a probability. ATT&amp;CK links are hypotheses. PDF summaries use ASCII and show up to eight evidence rows. An alert is a prompt for review. Check the source and surrounding events before escalating.</p>
 </div>
 </main></div>
@@ -423,6 +423,21 @@ function casePDF(report){
   let pdf="%PDF-1.4\n",xref="xref\n0 6\n0000000000 65535 f \n";
   objects.forEach((o,i)=>{xref+=String(pdf.length).padStart(10,"0")+" 00000 n \n";pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n"});
   return pdf+xref+"trailer\n<</Size 6 /Root 1 0 R>>\nstartxref\n"+pdf.length+"\n%%EOF\n";
+}
+
+function caseCSV(report){
+  const {finding:f,incident:c}=report;
+  const meta={dataset:"Synthetic training",scenario:report.source,rule:f.rule,priority:f.priority,
+    entity:f.entity,review_status:c.status,owner:c.owner,notes:c.notes,generated_utc:report.generated_utc};
+  const fields=["evidence","timestamp","source","account","session_id","ip","action","resource","status","url"];
+  const quote=value=>{
+    let s=String(value??"");
+    if(/^\s*[=+@-]/.test(s))s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  };
+  const rows=report.context.slice().sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+  return "\uFEFF"+[[...Object.keys(meta),...fields],...rows.map(r=>[
+    ...Object.values(meta),...fields.map(k=>r[k])])].map(row=>row.map(quote).join(",")).join("\r\n")+"\r\n";
 }
 
 // Standalone synthetic lab. No upload, server credentials or network requests.
@@ -788,7 +803,10 @@ function start({events, rules, cases, attack, policy}) {
       };
     }
     updateQueue();
-    el("pdf").onclick=()=>save("investigation",casePDF(report),true);
+    el("pdf").disabled=el("csv").disabled=!chosen;
+    const snapshot=()=>({...report,generated_utc:new Date().toISOString()});
+    el("pdf").onclick=()=>save("investigation",casePDF(snapshot()),"pdf");
+    el("csv").onclick=()=>save("synthetic-incident",caseCSV(snapshot()),"csv");
     el("exportFindings").disabled=!findings.length;
     el("download").disabled=el("exportContext").disabled=!chosen;
     el("exportFindings").onclick=()=>save("findings",findings.map(a=>({...clean(a),window_minutes:minutes})));
@@ -830,10 +848,11 @@ function start({events, rules, cases, attack, policy}) {
   el("dedup").onchange=el("varied").onchange=el("all").onchange=render;
   el("download").onclick=()=>save("investigation",report);
   el("exportContext").onclick=()=>save("context",report.context);
-  function save(name,data,pdf=false) {
+  function save(name,data,format="json") {
     const link=node("a","");
-    link.href=URL.createObjectURL(new Blob([pdf?data:JSON.stringify(data,null,2)],{type:pdf?"application/pdf":"application/json"}));
-    link.download=name+(pdf?".pdf":".json");
+    const types={pdf:"application/pdf",csv:"text/csv;charset=utf-8",json:"application/json"};
+    link.href=URL.createObjectURL(new Blob([format==="json"?JSON.stringify(data,null,2):data],{type:types[format]}));
+    link.download=name+"."+format;
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
