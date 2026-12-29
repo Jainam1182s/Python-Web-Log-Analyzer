@@ -4,7 +4,7 @@
 
 [![Dashboard checks](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/actions/workflows/check.yml)
 
-![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Main project: PostgreSQL](https://img.shields.io/badge/Main%20project-PostgreSQL-336791?logo=postgresql&logoColor=white)](docs/OPERATIONS.md) ![Local demo: SQLite](https://img.shields.io/badge/Local%20demo-SQLite-096D71?logo=sqlite&logoColor=white)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Shared storage: PostgreSQL](https://img.shields.io/badge/Shared%20storage-PostgreSQL-336791?logo=postgresql&logoColor=white)](docs/OPERATIONS.md) ![Local default: SQLite](https://img.shields.io/badge/Local%20default-SQLite-096D71?logo=sqlite&logoColor=white)
 
 [Background monitoring and team setup](docs/TEAM.md) · [Project updates](CHANGELOG.md) · [Cloud log setup](docs/OPERATIONS.md#cloud-audit-exports) · [Benchmark results](docs/validation.md)
 
@@ -36,6 +36,16 @@
 
 [![Setup and monitoring](https://img.shields.io/badge/Setup%20and%20monitoring-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0yIDRIMjJWMThIMlogTTggMjJIMTZNMTIgMThWMjJNNSAxMUg4TDEwIDcgMTQgMTUgMTYgMTFIMTkiLz48L3N2Zz4%3D)](docs/OPERATIONS.md) [![Privacy](https://img.shields.io/badge/Privacy-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik01IDEwSDE5VjIxSDVaIE04IDEwVjZBNCA0IDAgMCAxIDE2IDZWMTBNMTIgMTRWMTciLz48L3N2Zz4%3D)](docs/PRIVACY.md) [![Security](https://img.shields.io/badge/Security-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyTDIxIDZWMTJRMjEgMTggMTIgMjJRMyAxOCAzIDEyVjZaIE0xMiAzVjIxIi8%2BPC9zdmc%2B)](SECURITY.md) [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-285D75?style=flat&logo=postgresql&logoColor=white)](docs/POSTGRESQL.md) [![Large files](https://img.shields.io/badge/Large%20files-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0yIDZIMTBMMTMgOUgyMlYyMEgyWiBNMyAxMkgyMSIvPjwvc3ZnPg%3D%3D)](#large-files) [![Incident review](https://img.shields.io/badge/Incident%20review-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNiAxNkwyMiAyMk0xOCAxMEE4IDggMCAxIDEgMiAxMEE4IDggMCAxIDEgMTggMTBNMTAgNlYxME0xMCAxNFYxNC4yIi8%2BPC9zdmc%2B)](#incident-review)
 
+### Choose a workflow
+
+| Goal | Entry point | What travels |
+| --- | --- | --- |
+| Try the project in a browser | [Synthetic demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/) | Generated examples only |
+| Review an authorized file | Operational → Log Analysis | Local file access or upload to your private Streamlit instance |
+| Monitor an authorized website | [Connect Website](docs/OPERATIONS.md#connect-your-website) | Health requests and a separately authorized event feed |
+| Keep event details on the source computer | [Private agent](docs/PRIVACY.md) | Local detection with optional counts and rule IDs |
+| Assign cases and export evidence | [Operations Console](docs/TEAM.md) | A separate, single-tenant incident journal |
+
 ### Find your way around the project
 
 Start with [app.py](app.py) for the dashboard or [operations.py](operations.py) for the background worker. Follow one event from [normalization](events.py) through [detection](analyzer.py) to the [incident report](ops_reports.py).
@@ -64,9 +74,10 @@ In **Demonstration → SOC Simulation**, run **Mixed sample**. Open **Alerts**, 
 ```mermaid
 flowchart TD
     A[Authorized files] --> B[Parse and normalize]
-    C[Website agent or collector] --> D[(Live event store)]
-    D --> B
+    C[Website agent or collector] --> B
+    B --> D[(Live event store)]
     B --> E[Apply duplicate and time-window settings]
+    D --> E
     E --> F[Core and behavior checks]
     F --> G[Alert queue]
     G --> H[Investigate matching events]
@@ -84,7 +95,7 @@ The private dashboard uses SQLite by default. [Docker Compose with PostgreSQL](d
 
 ## 💻 Run locally
 
-The main deployment uses **PostgreSQL**. Follow the [deployment guide](docs/OPERATIONS.md) to configure it. The local demo below uses **SQLite** for live events, saved scans and reviews, so you can try it without running a database server.
+The dashboard opens in **Operational** with SQLite for live events, saved scans and reviews. Switch to **Demonstration** to practice without connecting a real source. For shared storage, follow the [PostgreSQL deployment guide](docs/OPERATIONS.md).
 
 Use Python 3.11 and a virtual environment. In PowerShell:
 
@@ -182,7 +193,11 @@ SQLite stores normalized records in `data/triage.sqlite3` across restarts. Each 
 
 | Source | Required data beyond timestamp, IP and source | Optional context |
 | --- | --- | --- |
-| auth | account, action of failure or success | session_id |
+| auth | account, action of failure, success, mfa or reset | session_id, device, country |
+| waf | action of sqli, xss, traversal or upload | asset |
+| api | action of request, denied, invalid_token, download or export | account, resource, size, records |
+| cloud | action of role_change, export, sensitive_read or download | account, resource, records, size |
+| dns | action of query or blocked | resource |
 | firewall | action of deny or allow | account, session_id |
 | app | action of error or ok | account, session_id |
 | access | integer status and path in url | method, protocol, size, account, session_id |
@@ -237,6 +252,8 @@ Try **Cross-account review**, select a finding, choose a status and add an analy
 
 Core rule risk starts at 15, 40 or 70 for low, medium or high. Add 5 per unit above threshold up to 20, then 10 for multiple source IPs, capped at 100. This heuristic prioritizes review. Overlapping rules are possible. No probability or confirmed incident is implied.
 
+Behavior checks use a separate ranking formula. High starts at 70 and Medium at 40. Multiple IPs add 10 and a critical asset adds 15, capped at 100. The website receiver sets standard criticality. A local source can preserve a critical label. See the [comparison](docs/validation.md#source-comparison).
+
 ATT&CK hypotheses use [password guessing](https://attack.mitre.org/techniques/T1110/001/) for account failures, [password spraying](https://attack.mitre.org/techniques/T1110/003/) for failures across accounts and [valid accounts](https://attack.mitre.org/techniques/T1078/) for success after failures. Logs alone cannot confirm credential reuse, intent or compromise. See behavior.yaml for additional mappings.
 
 Read [privacy and handling](docs/PRIVACY.md) and [security boundaries](SECURITY.md) before importing any file.
@@ -247,6 +264,6 @@ The analyzer returns the strongest qualifying window for each rule and entity, k
 
 ## 🧪 Test and deploy
 
-Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Run `python release.py` to execute the tests and build the five public pages under `public-build/`. Open `public-build/index.html` for the offline synthetic lab.
+Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Check dependencies with `python -m pip check`. See [test coverage and database prerequisites](docs/validation.md#verification-scope). Run `python release.py` to execute the tests and build the five public pages under `public-build/`. Open `public-build/index.html` for the offline synthetic lab.
 
 From a reviewed checkout with Git push access, `python release.py --publish` runs the same checks and pushes just the verified pages to the configured origin's gh-pages branch. GitHub Pages publishes from that branch. Changes to the synthetic samples require deliberate review of the fixture IDs in release.py. Never serve the source directory or include private archives in a build.

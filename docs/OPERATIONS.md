@@ -59,13 +59,20 @@ For another machine, run the agent with the same Python dependencies on the log 
 
 The dashboard refreshes every three seconds while open. It can use different thresholds. Detection runs on dashboard refresh or an API query. There is no background alert dispatcher. Site batches are stored separately by verified host in site_batches, in the local reviews database or PostgreSQL. Reconnecting the same host reopens that history. Retention is manual. Do not reassign a domain across operators without isolating the database.
 
+### Check the result
+
+1. In **Live monitoring**, select the same source and **All loaded events**. Compare the newest event time with the last dashboard check. A healthy homepage alone cannot establish that event records are arriving.
+2. Verify that the writer appended a complete line after setup. Check the source clock, cursor progress and rejected records. The live fragment refreshes about every three seconds while the session is active.
+3. Compare the normalized asset before comparing scores. Website ingestion assigns the host and standard criticality. A critical source label can produce a higher score in local file analysis.
+4. For counts without forwarding the underlying records, use the [private agent](PRIVACY.md). For case assignment and ongoing processing, use the [Operations Console](TEAM.md).
+
 ## What gets stored
 
 - Live records use the collector database or PostgreSQL live_events. The live view evaluates the last 10,000 arrivals on refresh. Choose a full saved scan for complete coverage.
 - A scan uses an isolated PostgreSQL schema or SQLite file. Tables hold events, rejects, findings and the settings snapshot. PostgreSQL streams batches with COPY and commits the completed scan atomically. Plan for indexes, sorting, transaction logs and backups.
-- Selecting Save review appends a timestamped decision, note, owner, rule and evidence digest to reviews. History displays the last 30 entries for the selected finding and masking mode. Draft edits remain session-only. A False positive decision is feedback for manual tuning. It never suppresses future alerts automatically.
+- Selecting Save review appends a timestamped decision, note, owner, rule and evidence digest to the workspace review table. History displays the last 30 entries for the selected finding and masking mode. Draft edits remain session-only. A False positive decision is feedback for manual tuning. It never suppresses future alerts automatically.
 - Timeline entries relate overlapping windows with the same grouping field and entity. Inspect the actual matching events. A report covers the selected finding, and saved scan exports cover the current page of up to 100 events. The summary PDF includes at most eight evidence rows. To verify a JSON evidence array, hash the UTF-8 bytes of Python `json.dumps(report["context"], sort_keys=True, separators=(",",":"))` with SHA-256. The digest is a consistency check, not proof of origin.
-- SQLite file retention only affects recognized local scans. PostgreSQL administrators must manage database backups and retention, including old scan schemas and reviews. Test restoration on a separate instance. Do not share this unauthenticated dashboard publicly.
+- SQLite file retention only affects recognized local scans. PostgreSQL administrators must manage database backups and retention, including old scan schemas and reviews. Test restoration on a separate instance. Keep the dashboard on a private loopback interface even with an administrator key.
 
 ## Behavioral checks
 

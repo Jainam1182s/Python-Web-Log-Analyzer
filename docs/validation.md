@@ -1,5 +1,24 @@
 # Detection quality and scan performance
 
+## Verification scope
+
+Run commands from the repository root with the Python 3.11 project environment active, Git available and Node installed.
+
+| Command | What to check |
+| --- | --- |
+| python -m pip check | Installed dependencies agree |
+| python -m unittest discover -v | Default suite including Streamlit, API and browser-rule checks |
+| python release.py | Repeat discovery, verify fixture IDs and build five synthetic HTML pages |
+| python -m tests.test_accuracy | Recompute the labeled results below |
+
+Two integration tests require disposable PostgreSQL databases. Run [dashboard storage](OPERATIONS.md#validation) and [portal isolation](PRIVACY.md#verification-and-deployment-limits) separately. The latter uses generated identity claims. Neither exercises a production identity provider. Never point the tests at live data.
+
+The Windows maintenance run passed 63 default checks and both opt-in tests on separate, disposable PostgreSQL 16 databases. The default discovery command lists the two opt-in tests as skipped when those databases are absent.
+
+## Source comparison
+
+The same seven synthetic **Identity to export** events produced three High findings with both paths. Local detection retained the critical billing label and ranked each at 85. Website ingestion assigned the verified host and standard criticality, ranking each at 70. This difference comes from the asset bonus. A risk score is a review priority.
+
 ## Detection checks
 
 Run `python -m tests.test_accuracy` from the repository root with the virtual environment active. Each of 87 synthetic cases asks whether **one named rule** should fire. Forty positive and forty negative cases exercise the core and behavior rules. Seven more cases cover duplicate imports, ambiguous timestamps, expired credentials and repeated requests to one URL.
@@ -17,13 +36,13 @@ Run `python -m unittest tests.test_accuracy tests.test_behavior` to compare comp
 
 ## SQLite benchmark
 
-One local run per size on Windows x64, Python 3.11.9 and SQLite 3.45.1. Each size runs in a fresh process with the default 5,000-event batch size and five-minute window.
+One maintenance run per size on Windows x64, Python 3.11.9 and SQLite 3.45.1. Other tests ran concurrently during part of this measurement. Each size runs in a fresh process with the default 5,000-event batch size and five-minute window.
 
 | Valid input events | Scan time | Events/s | Peak process memory | Final SQLite file |
 |---:|---:|---:|---:|---:|
-| 10,000 | 0.474 s | 21,076 | 96.1 MiB | 1.8 MiB |
-| 100,000 | 3.904 s | 25,616 | 123.3 MiB | 18.0 MiB |
-| 1,000,000 | 41.381 s | 24,166 | 161.9 MiB | 180.2 MiB |
+| 10,000 | 0.681 s | 14,694 | 97.2 MiB | 1.8 MiB |
+| 100,000 | 4.770 s | 20,964 | 124.3 MiB | 18.0 MiB |
+| 1,000,000 | 47.356 s | 21,116 | 162.9 MiB | 180.2 MiB |
 
 Run all three sizes with `python benchmark.py` or use `python benchmark.py --size 10000` for a quick check. The command generates temporary JSON Lines files and uses an isolated SQLite directory even if PostgreSQL is configured. It verifies the valid count, two rejected lines, one excluded duplicate and two findings before printing results. Temporary input and databases are removed after each run.
 

@@ -1,6 +1,12 @@
 # Web Log Analyzer
 
-## Project updates
+## Maintenance and verification
+
+- Detection controls now read saved workspace preferences directly. Tests check that the duplicate filter, time window and per-rule threshold survive navigation and reset together.
+- Dashboard tests avoid restoring saved website connections. The API tests use the supported Starlette test client dependency.
+- The guides distinguish detailed event forwarding, private summaries and the Operations Console. See [verification scope](docs/validation.md#verification-scope) for the two isolated database tests.
+
+## Dashboard and detection features
 
 - Operational opens locally. The public Demonstration uses synthetic data only and includes a narrated, seven-event identity walkthrough.
 - Review priority, risk and suggested next steps in the alert queue. Filter by rule, entity or priority.

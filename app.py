@@ -164,21 +164,19 @@ elif mode == "Log Analysis":
 limits = {}
 prefs = section.get("rules", {})
 if page!="Investigations":
-    for key, value in {"dedup":prefs.get("dedup",True),"varied":prefs.get("varied",True),
-                       "mins":prefs.get("minutes",5),**prefs.get("thresholds",{})}.items():
-        st.session_state.setdefault(label+key,value)
     with st.expander("Detection settings · 40 rules", expanded=page=="Detection rules"):
         st.caption(f"Storage · {storage.backend()} · Log history and saved reviews")
         st.caption("16 adjustable rules and 24 behavior checks. Edit behavior.yaml to tune the latter.")
         st.table([dict(Check=v[0], Minimum=v[1], Priority=v[2]) for v in POLICY.values()])
-        dedup = st.checkbox("Count identical events once", True, key=label+"dedup")
-        varied = st.checkbox("Require two distinct paths for repeated 404s", True, key=label+"varied")
+        dedup = st.checkbox("Count identical events once", prefs.get("dedup", True), key=label+"dedup")
+        varied = st.checkbox("Require two distinct paths for repeated 404s", prefs.get("varied", True), key=label+"varied")
         st.caption("Identical normalized records can be genuine requests in the same millisecond. "
                    "Disable these filters to review every repeat, including a single broken link.")
-        minutes = st.slider("Rolling window (minutes)", 1, 60, 5, key=label+"mins")
+        minutes = st.slider("Rolling window (minutes)", 1, 60, prefs.get("minutes", 5), key=label+"mins")
         st.caption("Diversity rules count distinct paths, accounts or IPs. Success after failures counts preceding failures.")
         for name, _, _, _, default, *_ in RULES:
-            limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100, default, key=label+name)
+            limits[name] = st.number_input(name, 2 if name == "Session IP changes" else 1, 100,
+                                           prefs.get("thresholds", {}).get(name, default), key=label+name)
 
 
     settings = dict(minutes=minutes, thresholds=limits, dedup=dedup, varied=varied)

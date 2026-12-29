@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from streamlit.testing.v1 import AppTest
+from tests import dashboard_test
 
 from analyzer import RULES, context, detect
 from tools.build_demo import sample
@@ -28,7 +28,7 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(set(linked.account), {"user-17"})
 
     def test_evidence_labels(self):
-        app = AppTest.from_file("../app.py", default_timeout=30).run()
+        app = dashboard_test(self).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         self.assertNotIn("Live monitoring",app.radio(key="workspace").options)
@@ -43,7 +43,7 @@ class UpgradeTests(unittest.TestCase):
         with patch("collector.recent", return_value=frame([dict(timestamp=old, ip="192.0.2.1",
                 source="access", status=200, url="/", account="", session_id="",
                 method="GET", action="request", size=0, protocol="")])):
-            app = AppTest.from_file("../app.py", default_timeout=30).run()
+            app = dashboard_test(self).run()
             app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Live monitoring").run()
             next(w for w in app.selectbox if w.label=="Data source").set_value("Log Collector").run()
@@ -79,7 +79,11 @@ class UpgradeTests(unittest.TestCase):
                 yield "not a log"
                 yield from lines[1:]
 
-            self.assertEqual(collect(stream(), db), (14, 1))
+            from contextlib import redirect_stderr
+            from io import StringIO
+            with redirect_stderr(StringIO()) as errors:
+                self.assertEqual(collect(stream(), db), (14, 1))
+            self.assertEqual(errors.getvalue().strip(), "Skipped line 2")
             self.assertEqual(len(recent(db)), 14)
             self.assertEqual(len(detect(recent(db))), 6)
 
@@ -92,7 +96,7 @@ class UpgradeTests(unittest.TestCase):
             self.assertIsNone(parse_log_line(json.dumps(item | changes)))
 
     def test_dashboard_modes(self):
-        app = AppTest.from_file("../app.py", default_timeout=30).run()
+        app = dashboard_test(self).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         app.selectbox(key="exercise_choice").set_value("Mixed sample").run()

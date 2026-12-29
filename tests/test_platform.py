@@ -6,7 +6,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from streamlit.testing.v1 import AppTest
+from tests import dashboard_test
 
 from analyzer import detect
 from collector import recent
@@ -56,7 +56,7 @@ class PlatformTests(unittest.TestCase):
             self.assertEqual(set(detect(reloaded).rule), names)
 
     def test_simulation_and_custom(self):
-        app = AppTest.from_file("../app.py", default_timeout=30).run()
+        app = dashboard_test(self).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         app.selectbox(key="exercise_choice").set_value("Application errors").run()
@@ -76,7 +76,7 @@ class PlatformTests(unittest.TestCase):
             site = Shop(db)
             try:
                 with patch("shop.SHOP_DB", db), patch("shop.shop", site):
-                    app = AppTest.from_file("../app.py", default_timeout=30).run()
+                    app = dashboard_test(self).run()
                     app.selectbox(key="area").set_value("Demonstration").run()
                     app.radio(key="workspace").set_value("Training shop").run()
                     app.button[0].click().run()

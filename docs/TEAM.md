@@ -6,10 +6,10 @@ This optional deployment is a single-host pilot. Keep the existing analyst deskt
 
 ## Start privately in VS Code
 
-Use a project terminal with the existing virtual environment. Run the key tool once in a private terminal. Store the four new personal keys separately in a password manager. Never share a key between people. The final two lines are server settings. Back up the evidence key separately before ingesting anything.
+Use PowerShell in the repository root with the project virtual environment active. Activate `.\.venv\Scripts\Activate.ps1` for a fresh checkout or `.\venv\Scripts\Activate.ps1` for an existing venv. Confirm that `python` points to that environment. Run the key tool once in a private terminal. Store the four new personal keys separately in a password manager. Never share a key between people. The final two lines are server settings. Back up the evidence key separately before ingesting anything.
 
 ```powershell
-.\venv\Scripts\python.exe ops_keys.py
+python ops_keys.py
 ```
 
 In PowerShell, load those two settings without putting the values in your command history. Use just the values after the equals signs. These are process settings, so child processes started here inherit them.
@@ -18,8 +18,8 @@ In PowerShell, load those two settings without putting the values in your comman
 $env:WLA_USERS = Read-Host 'WLA_USERS JSON'
 $env:WLA_EVIDENCE_KEY = Read-Host 'WLA_EVIDENCE_KEY'
 $env:WLA_CONSOLE_URL = 'http://127.0.0.1:8080'
-$env:WLA_IMPORT_LOCAL = '1'
-$python = (Resolve-Path .\venv\Scripts\python.exe).Path
+$env:WLA_IMPORT_LOCAL = '0'  # Set to 1 only to import approved local feeds.
+$python = (Get-Command python -CommandType Application | Select-Object -First 1).Source
 $worker = Start-Process $python -ArgumentList 'operations.py run' -WindowStyle Hidden -PassThru
 $console = Start-Process $python -ArgumentList '-m uvicorn ops_api:app --host 127.0.0.1 --port 8080 --no-access-log' -WindowStyle Hidden -PassThru
 & $python -m streamlit run app.py --server.address 127.0.0.1
@@ -57,9 +57,11 @@ The dashboard shows worker time, errors, queue depth, oldest queue wait and noti
 
 ### Download a case report
 
-Open an incident as an analyst or admin. Save any edits, reopen the incident and choose **Download PDF summary** or **Download evidence CSV**. The PDF shows up to 12 chronological rows. The CSV includes all matching retained rows and saved notes, with formula-like text prefixed by an apostrophe for spreadsheet safety. Treat both files as private. The browser saves them locally.
+Open an incident as an analyst or admin. Save any edits, reopen the incident and choose **Download PDF summary** or **Download evidence CSV**. The PDF shows all rows up to 12. For longer timelines it shows the first six and last six in chronological order. The CSV includes all related retained context rows and saved notes, with formula-like text prefixed by an apostrophe for spreadsheet safety. Treat both files as private. The browser saves them locally.
 
 Reports use the same entity and the alert window plus five minutes on either side. Sign-in correlations use a five-minute lookback from the sensitive operation. Records are checked with the evidence key at export. Context can include unrelated activity or change after retention and late arrivals. Export stops on failed verification, no matching evidence or more than 5,000 rows. Use Evidence search for narrower review. Each successful generation records the actor, incident, format, row count and file SHA-256 in the audit history. Scheduled summaries remain separate.
+
+The dashboard labels direct matches separately from context. Console exports reconstruct same-entity context from retained events. A console export can therefore include rows outside the rule trigger. The dashboard digest covers its JSON evidence array. The console audit digest covers the downloaded file bytes.
 
 The public demo generates PDF, CSV and JSON in the browser using its synthetic exercise. Use fictional notes and aliases only.
 

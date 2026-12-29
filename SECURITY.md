@@ -10,7 +10,14 @@ Reports are evidence summaries for human review. Validate hypotheses against ind
 
 ## Reporting a problem
 
-Use GitHub private vulnerability reporting if enabled, otherwise contact the maintainer privately through their profile. Include the version, impact and safe synthetic reproduction steps. Never post real logs, credentials or personal data in issues.
+Use GitHub private vulnerability reporting if enabled, otherwise contact the maintainer privately through their profile. Include the commit ID, impact and safe synthetic reproduction steps. Never post real logs, credentials or personal data in issues.
+
+## Credentials and access boundaries
+
+- The website proof file is public. Protect the separate site key, which authorizes event ingestion, status and findings for that site. Disconnecting preserves stored batches.
+- The private detector can run unpaired. Its optional portal credential submits summaries. Unpair locally and revoke the link in the portal when retiring a device. Review [privacy and retention](docs/PRIVACY.md).
+- The [Operations Console](docs/TEAM.md) has separate bearer roles. Protect the evidence key independently of the journal. Treat notes, aliases, PDF, CSV and JSON exports as sensitive.
+- Keep the desktop private even when the optional administrator gate is enabled. Its local controls and saved data are shared within that deployment.
 
 ## Release safeguards
 
@@ -19,4 +26,4 @@ Build from reviewed source on main. Run the Python and Node tests. Publish only 
 
 ## PostgreSQL
 
-Use a dedicated database, restrict network access and keep credentials out of Git. Compose publishes only a loopback dashboard port. Review history is an application log, not a tamper-proof audit system. The deployment remains single-operator with no user authentication. See [deployment guidance](docs/OPERATIONS.md).
+Use a dedicated database, restrict network access and keep credentials out of Git. Compose publishes only a loopback dashboard port. Review history is an application log, not a tamper-proof audit system. The desktop is single-operator. Authentication is off by default. A configured WLA_USERS setting requires an administrator key on the desktop. See [deployment guidance](docs/OPERATIONS.md).

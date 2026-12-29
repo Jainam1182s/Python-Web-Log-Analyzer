@@ -17,8 +17,14 @@ In another terminal run `python dashboard.py` to investigate or export reports. 
 |---|---|
 | Private agent, default | Local rule evaluation. No network delivery. |
 | Private agent, paired | One latest summary per minute over HTTPS. Credentials permit submission only. |
-| Website and legacy agent.py | Private deployment only. Sends normalized events to a trusted receiver. A website proof confirms domain control. The existing key also permits status and findings. |
+| Website and website forwarder agent.py | Private deployment only. Sends normalized events to a trusted receiver. A website proof confirms domain control. The existing key also permits status and findings. |
 | Desktop imports, saved investigations, collector and exports | Separate data stores. Protect access, disk encryption, retention and backups yourself. |
+
+## Check the outgoing summary
+
+For the synthetic **Identity to export** exercise the counts are three High, zero Medium and zero Low. Optional categories are 21, 38 and 40. The receiver sees counts of findings in the current window. Repeated snapshots can describe the same findings.
+
+The website receiver, the private summary portal and the [Operations Console](TEAM.md) have separate credentials. The console agent submits event records. A paired private agent submits only the selected summary. Never reuse a token between services.
 
 ## Control sharing
 
@@ -71,9 +77,9 @@ Only built-in synthetic events are available. The hosting provider receives ordi
 
 ## Local deployment
 
-The website monitor sends periodic requests to the verified host. The legacy agent.py forwards normalized data, including identifiers and paths, to the chosen receiver. Disconnecting stops checks and invalidates the key. It does not erase saved records. Streamlit uploads go to the machine running Python. The loopback Windows file picker reads selected files directly on the host. Large direct scans save normalized data without an upload or joined input copy. Streamlit buffers browser uploads. Small files are analyzed in memory. Larger uploads are combined in a temporary file during the scan. A crash may leave temporary files on disk. SQLite stores collected shop and collector events across restarts until the operator removes them. Stop collection before archiving or deleting database files. Protect backups and apply your own retention schedule. Do not share this single-user service with other users.
+The website monitor sends periodic requests to the verified host. The website forwarder agent.py forwards normalized data, including identifiers and paths, to the chosen receiver. Disconnecting stops checks and invalidates the key. It does not erase saved records. Streamlit uploads go to the machine running Python. The loopback Windows file picker reads selected files directly on the host. Large direct scans save normalized data without an upload or joined input copy. Streamlit buffers browser uploads. Small files are analyzed in memory. Larger uploads are combined in a temporary file during the scan. A crash may leave temporary files on disk. SQLite stores collected shop and collector events across restarts until the operator removes them. Stop collection before archiving or deleting database files. Protect backups and apply your own retention schedule. Do not share this single-user service with other users.
 
-Each disk scan stores normalized values, optional event IDs, fingerprints, source line numbers, rejection reasons, settings and findings locally under `data/runs/`. Masking affects presentation and exports. Original identifiers remain in the database. Protect `data/inbox/`, databases, temporary storage and exported files. Scan rotation and live collector retention are opt-in cleanup policies. They do not erase original inputs or existing backups.
+In SQLite mode each disk scan stores normalized values, optional event IDs, fingerprints, source line numbers, rejection reasons, settings and findings locally under `data/runs/`. Masking affects presentation and exports. Original identifiers remain in the database. Protect `data/inbox/`, databases, temporary storage and exported files. Scan rotation and live collector retention are opt-in cleanup policies. They do not erase original inputs or existing backups.
 
 ## Masking and downloads
 

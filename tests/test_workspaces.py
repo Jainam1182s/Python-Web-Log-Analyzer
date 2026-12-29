@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from streamlit.testing.v1 import AppTest
+from tests import dashboard_test
 import storage
 
 
@@ -13,8 +13,7 @@ class Workspaces(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.enterContext(patch.object(storage, "DATA", Path(tmp.name)))
         self.enterContext(patch.object(storage, "remote", return_value=False))
-        self.enterContext(patch("connections.restore"))
-        self.app = AppTest.from_file("../app.py", default_timeout=30).run()
+        self.app = dashboard_test(self).run()
 
     def page(self, name):
         self.app.radio(key="workspace").set_value(name).run()
@@ -68,11 +67,18 @@ class Workspaces(unittest.TestCase):
     def test_separate_settings(self):
         self.page("Detection rules")
         self.app.slider[0].set_value(12).run()
+        self.app.checkbox(key="Operationaldedup").uncheck().run()
+        self.app.number_input(key="OperationalAccount failures").set_value(6).run()
+        self.assertFalse(self.app.warning)
         self.page("Overview")
         self.page("Detection rules")
         self.assertEqual(self.app.slider[0].value,12)
+        self.assertFalse(self.app.checkbox(key="Operationaldedup").value)
+        self.assertEqual(self.app.number_input(key="OperationalAccount failures").value,6)
         next(b for b in self.app.button if b.label=="Restore default thresholds").click().run()
         self.assertEqual(self.app.slider[0].value,5)
+        self.assertTrue(self.app.checkbox(key="Operationaldedup").value)
+        self.assertEqual(self.app.number_input(key="OperationalAccount failures").value,3)
         self.app.slider[0].set_value(12).run()
         self.app.selectbox(key="area").set_value("Demonstration").run()
         self.page("SOC Simulation")

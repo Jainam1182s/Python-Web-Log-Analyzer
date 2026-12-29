@@ -79,14 +79,16 @@ The rollback restores the original successful login. A sequential scan can be ch
 
 ## 6. Explore the real schema with synthetic inputs
 
-Run the sample collector command in Operations, then generate a batch exercise and save one review in PostgreSQL mode. These queries are read-only. Tables appear after first use.
+Follow the [sample collector instructions](OPERATIONS.md#choose-one-runtime) in a disposable Compose deployment. Generate a batch exercise, then save one review in Demonstration. The following queries are read-only. Tables appear after first use. The commands assume the Compose analyst role.
+
+Training reviews use analyst.training_reviews. To inspect an Operational decision, use analyst.reviews after saving an Operational review. The console journal remains a separate SQLite store and the optional summary portal uses its own PostgreSQL database.
 
 ```sql
 SELECT payload::jsonb->>'source' AS source, COUNT(*)
 FROM analyst.live_events GROUP BY 1;
 
 SELECT id, payload::jsonb->>'status' AS decision
-FROM analyst.reviews ORDER BY id DESC LIMIT 10;
+FROM analyst.training_reviews ORDER BY id DESC LIMIT 10;
 
 SELECT table_schema, table_name FROM information_schema.tables
 WHERE left(table_schema,5) = 'scan_' ORDER BY 1,2;

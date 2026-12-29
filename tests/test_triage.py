@@ -2,7 +2,7 @@ from io import BytesIO
 import unittest
 
 import pandas as pd
-from streamlit.testing.v1 import AppTest
+from tests import dashboard_test
 
 from analyzer import detect
 from parser import parse_log_file
@@ -31,7 +31,7 @@ class TriageTests(unittest.TestCase):
         self.assertTrue(detect(hits).empty)
 
     def test_dashboard(self):
-        app = AppTest.from_file("../app.py").run(timeout=30)
+        app = dashboard_test(self).run(timeout=30)
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         self.assertFalse(app.exception)

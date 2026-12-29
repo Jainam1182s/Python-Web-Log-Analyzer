@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from streamlit.testing.v1 import AppTest
+from tests import dashboard_test
 from analyzer import RULES, detect
 from events import frame, normalize
 from triage import mask, risk
@@ -26,7 +26,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(len(RULES),16)
 
     def test_review(self):
-        app = AppTest.from_file("../app.py", default_timeout=30).run()
+        app = dashboard_test(self).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         status = next(w for w in app.selectbox if w.label=="Status")

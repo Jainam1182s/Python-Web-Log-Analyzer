@@ -1,10 +1,10 @@
 import unittest
-from streamlit.testing.v1 import AppTest
+from tests import dashboard_test
 
 
 class ThemeTests(unittest.TestCase):
     def test_theme_preserves_analysis(self):
-        app = AppTest.from_file("../app.py", default_timeout=30).run()
+        app = dashboard_test(self).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         self.assertEqual(app.radio(key="theme").value, "System")

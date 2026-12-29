@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
-from streamlit.testing.v1 import AppTest
+from tests import dashboard_test
 
 import large
 import storage
@@ -103,7 +103,7 @@ console.log(JSON.stringify(rows.map((_,i)=>identityPreview(rows.slice(0,i+1),pol
 
     def test_ui_history(self):
         with TemporaryDirectory() as tmp,patch.object(storage,"DATA",Path(tmp)):
-            app=AppTest.from_file("../app.py",default_timeout=45).run()
+            app=dashboard_test(self, timeout=45).run()
             app.selectbox(key="area").set_value("Demonstration").run()
             app.radio(key="workspace").set_value("SOC Simulation").run()
             app.selectbox(key="exercise_choice").set_value("Identity to export").run()

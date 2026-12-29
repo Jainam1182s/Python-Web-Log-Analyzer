@@ -87,14 +87,18 @@ class PortalTests(unittest.TestCase):
     def test_reject_raw(self):
         client = TestClient(portal.api, base_url="https://team.example")
         for extra in [dict(ip="192.0.2.1"), dict(categories=[41]), dict(high=True), dict(low=-1)]:
-            res = client.post("/api/snapshot", headers={"Authorization":"Bearer test"},
+            with self.assertLogs(portal.LOG, level="WARNING") as rejected:
+                res = client.post("/api/snapshot", headers={"Authorization":"Bearer test"},
                               json=dict(dict(high=1,medium=0,low=0), **extra))
+            self.assertIn("status=422", rejected.output[0])
+            self.assertNotIn("192.0.2.1", str(rejected.output))
             self.assertEqual(res.status_code, 422)
             self.assertNotIn("192.0.2.1", res.text)
 
     @unittest.skipUnless(os.getenv("PORTAL_INTEGRATION")=="1","Dedicated portal database required")
     def test_isolation_and_lifecycle(self):
-        with TestClient(portal.api, base_url="https://team.example") as c:
+        with self.assertLogs(portal.LOG, level="WARNING") as denials, TestClient(
+                portal.api, base_url="https://team.example") as c:
             a, b, analyst = self.headers(), self.headers(org_id=str(uuid4())), self.headers(soc_role="analyst")
             self.assertEqual(c.get("/").status_code, 200)
             self.assertEqual(c.get("http://team.example/").status_code,403)
@@ -133,3 +137,4 @@ class PortalTests(unittest.TestCase):
                 with portal.database(self.org) as db:
                     db.execute("""INSERT INTO portal.links VALUES
                         (%s,%s,%s,now(),1)""",(uuid4(),uuid4(),b"foreign"))
+        self.assertTrue(any("status=403" in line for line in denials.output))

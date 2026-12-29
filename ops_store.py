@@ -1,7 +1,6 @@
 """Single-tenant operations journal. Each deployment owns a separate directory and key."""
 from contextlib import closing, contextmanager
 from pathlib import Path
-import hashlib
 import hmac
 import json
 import os
