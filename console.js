@@ -40,7 +40,29 @@ function incident(row){
     await api("incident/"+row.id,{status:state.value,owner:owner.value,note:note.value});
     await refresh(false);
   });
-  card.append(state,owner,note,save);
+  const tools=node("nav","");
+  tools.setAttribute("aria-label","Reports for incident "+row.id);
+  for(const kind of ["pdf","csv"]){
+    const button=node("button",kind==="pdf"?"Download PDF summary":"Download evidence CSV");
+    button.onclick=action(async()=>{
+      if(state.value!==row.status || owner.value!==row.owner || note.value!==row.note)
+        throw Error("Save your review before downloading.");
+      button.disabled=true;
+      try{
+        const response=await fetch("/incident/"+row.id+"/report/"+kind,{
+          headers:{Authorization:"Bearer "+token},cache:"no-store"});
+        if(response.status===403){location.reload();return}
+        if(!response.ok) throw Error((await response.json()).detail||"Export failed");
+        const link=node("a","");
+        link.download="incident-"+row.id+"."+kind;
+        link.href=URL.createObjectURL(await response.blob());
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      }finally{button.disabled=false}
+    });
+    tools.append(button);
+  }
+  card.append(state,owner,note,save,node("p","Reports include saved notes and verified context. Keep downloads private."),tools);
   return card;
 }
 async function queue(older=false){

@@ -55,6 +55,50 @@ class Operations(unittest.TestCase):
         self.assertEqual(self.call("/evidence",body=dict(filters,end="2026-10-09")).status_code,422)
         self.assertEqual(self.call("/evidence",body={"unknown":"x"}).status_code,422)
 
+    def test_reports(self):
+        import csv
+        import io
+        self.rows.append(dict(self.rows[3],event_id="role",timestamp="2026-10-10T09:02:00Z",
+                              source="cloud",action="role_change",resource="example.invalid"))
+        self.feed()
+        with store.database() as db:
+            store.put(db,"policy",dict(rules.DEFAULT,indicators=["example.invalid"]))
+            worker.process(db)
+        alerts=self.call("/alerts").json()
+        case=next(a for a in alerts if a["rule"]=="Sign-in then sensitive operation")
+        for a in alerts:
+            self.assertEqual(self.call(f"/incident/{a['id']}/report/csv").status_code,200,a["rule"])
+        route="/incident/"+str(case["id"])
+        cmd=dict(status="Escalated",owner="analyst",note='  =1+1, "test"\nnext')
+        self.call(route,"analyst",cmd)
+        path=route+"/report/"
+        for kind in ("pdf","csv"):
+            for role in ("viewer","agent"):
+                self.assertEqual(self.call(path+kind,role).status_code,403)
+            self.assertEqual(self.api.get(path+kind).status_code,403)
+        result=self.call(path+"csv","analyst")
+        self.assertEqual(result.headers["cache-control"],"no-store")
+        self.assertIn("attachment",result.headers["content-disposition"])
+        rows=list(csv.DictReader(io.StringIO(result.content.decode("utf-8-sig"))))
+        self.assertEqual(len(rows),11)
+        self.assertEqual([r["timestamp"] for r in rows],sorted(r["timestamp"] for r in rows))
+        self.assertEqual({r["account"] for r in rows},{"user-17"})
+        self.assertEqual(rows[6]["action"],"role_change")
+        self.assertEqual(rows[0]["notes"],"'"+cmd["note"])
+        pdf=self.call(path+"pdf")
+        self.assertTrue(pdf.content.startswith(b"%PDF") and pdf.content.rstrip().endswith(b"%%EOF"))
+        self.assertIn(sha256(pdf.content).hexdigest(),str(self.call("/summary").json()["audit"]))
+        self.assertEqual(self.call(path+"html").status_code,404)
+        self.assertEqual(self.call("/incident/999/report/pdf").status_code,404)
+        with patch("ops_reports.LIMIT",2):
+            self.assertEqual(self.call(path+"csv").status_code,409)
+        with store.database() as db:
+            db.execute("UPDATE events SET payload='{}' WHERE id=1")
+        self.assertEqual(self.call(path+"pdf").status_code,409)
+        with store.database() as db:
+            db.execute("DELETE FROM events")
+        self.assertEqual(self.call(path+"csv").status_code,409)
+
     def test_api_and_retries(self):
         self.assertEqual(self.api.get("/summary").status_code,403)
         for path in ("/summary","/alerts","/evidence?field=account"):

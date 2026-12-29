@@ -40,3 +40,18 @@ function casePDF(report){
   objects.forEach((o,i)=>{xref+=String(pdf.length).padStart(10,"0")+" 00000 n \n";pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n"});
   return pdf+xref+"trailer\n<</Size 6 /Root 1 0 R>>\nstartxref\n"+pdf.length+"\n%%EOF\n";
 }
+
+function caseCSV(report){
+  const {finding:f,incident:c}=report;
+  const meta={dataset:"Synthetic training",scenario:report.source,rule:f.rule,priority:f.priority,
+    entity:f.entity,review_status:c.status,owner:c.owner,notes:c.notes,generated_utc:report.generated_utc};
+  const fields=["evidence","timestamp","source","account","session_id","ip","action","resource","status","url"];
+  const quote=value=>{
+    let s=String(value??"");
+    if(/^\s*[=+@-]/.test(s))s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  };
+  const rows=report.context.slice().sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+  return "\uFEFF"+[[...Object.keys(meta),...fields],...rows.map(r=>[
+    ...Object.values(meta),...fields.map(k=>r[k])])].map(row=>row.map(quote).join(",")).join("\r\n")+"\r\n";
+}

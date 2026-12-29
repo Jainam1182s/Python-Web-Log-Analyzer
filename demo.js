@@ -273,7 +273,10 @@ function start({events, rules, cases, attack, policy}) {
       };
     }
     updateQueue();
-    el("pdf").onclick=()=>save("investigation",casePDF(report),true);
+    el("pdf").disabled=el("csv").disabled=!chosen;
+    const snapshot=()=>({...report,generated_utc:new Date().toISOString()});
+    el("pdf").onclick=()=>save("investigation",casePDF(snapshot()),"pdf");
+    el("csv").onclick=()=>save("synthetic-incident",caseCSV(snapshot()),"csv");
     el("exportFindings").disabled=!findings.length;
     el("download").disabled=el("exportContext").disabled=!chosen;
     el("exportFindings").onclick=()=>save("findings",findings.map(a=>({...clean(a),window_minutes:minutes})));
@@ -315,10 +318,11 @@ function start({events, rules, cases, attack, policy}) {
   el("dedup").onchange=el("varied").onchange=el("all").onchange=render;
   el("download").onclick=()=>save("investigation",report);
   el("exportContext").onclick=()=>save("context",report.context);
-  function save(name,data,pdf=false) {
+  function save(name,data,format="json") {
     const link=node("a","");
-    link.href=URL.createObjectURL(new Blob([pdf?data:JSON.stringify(data,null,2)],{type:pdf?"application/pdf":"application/json"}));
-    link.download=name+(pdf?".pdf":".json");
+    const types={pdf:"application/pdf",csv:"text/csv;charset=utf-8",json:"application/json"};
+    link.href=URL.createObjectURL(new Blob([format==="json"?JSON.stringify(data,null,2):data],{type:types[format]}));
+    link.download=name+"."+format;
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };

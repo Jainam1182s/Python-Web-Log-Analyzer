@@ -55,6 +55,14 @@ The dashboard shows worker time, errors, queue depth, oldest queue wait and noti
 3. Admins can switch 40 checks on or off, tune the 16 core thresholds and preview the latest 50 records. Saving changes affects future worker batches only.
 4. Optional worker variables WLA_SLACK, WLA_TEAMS and WLA_WEBHOOK accept trusted HTTPS endpoints. SMTP uses WLA_SMTP (host), WLA_USER, WLA_PASSWORD, WLA_FROM and WLA_TO over implicit TLS on port 465. Restart with the selected settings. New high-priority incidents queue only their number and a review prompt. Failed deliveries retry with backoff up to an hour. A crash after sending can cause a repeat. Test with a private sandbox first.
 
+### Download a case report
+
+Open an incident as an analyst or admin. Save any edits, reopen the incident and choose **Download PDF summary** or **Download evidence CSV**. The PDF shows up to 12 chronological rows. The CSV includes all matching retained rows and saved notes, with formula-like text prefixed by an apostrophe for spreadsheet safety. Treat both files as private. The browser saves them locally.
+
+Reports use the same entity and the alert window plus five minutes on either side. Sign-in correlations use a five-minute lookback from the sensitive operation. Records are checked with the evidence key at export. Context can include unrelated activity or change after retention and late arrivals. Export stops on failed verification, no matching evidence or more than 5,000 rows. Use Evidence search for narrower review. Each successful generation records the actor, incident, format, row count and file SHA-256 in the audit history. Scheduled summaries remain separate.
+
+The public demo generates PDF, CSV and JSON in the browser using its synthetic exercise. Use fictional notes and aliases only.
+
 ## Phase 4 · Indicators, cloud and reporting
 
 Add a vetted list of public IPs or lowercase domains in Detection policy. Enrichment is offline exact matching against IP or resource. No private lookup is sent to third parties. Hashed cloud resources cannot match plaintext domains.

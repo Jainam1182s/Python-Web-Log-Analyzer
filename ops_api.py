@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 import re
 import time
+import sqlite3
 import shutil
+import ops_reports
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -109,6 +111,31 @@ def update(number:int, body:dict, user=write):
             raise HTTPException(404)
         audit(db,user[1],f"#{number} {state} assigned to {owner}")
     return {"saved":True}
+
+
+@app.get("/incident/{number}/report/{kind}")
+def export_incident(number:int, kind:str, user=write):
+    if kind not in ("pdf","csv") or not 0 < number < 2**63:
+        raise HTTPException(404,"Unknown report")
+    with database() as db:
+        db.execute("BEGIN")
+        case = db.execute("SELECT * FROM alerts WHERE id=?", (number,)).fetchone()
+        if not case:
+            raise HTTPException(404,"Incident not found")
+        try:
+            context = ops_reports.evidence(db,case)
+        except (ValueError, KeyError, TypeError, OverflowError, sqlite3.OperationalError):
+            raise HTTPException(409,"Cannot verify evidence. Review journal integrity.") from None
+    count = len(context[0])
+    if not count:
+        raise HTTPException(409,"No retained evidence for this incident.")
+    if count > ops_reports.LIMIT:
+        raise HTTPException(409,"More than 5,000 related events. Use evidence search to narrow the review.")
+    data = ops_reports.render(case,context,kind)
+    with database() as db:
+        audit(db,user[1],f"Exported #{number} {kind.upper()} / {count} records / SHA-256 {sha256(data).hexdigest()}")
+    return Response(data,media_type="application/pdf" if kind=="pdf" else "text/csv",
+                    headers={"Content-Disposition":f'attachment; filename="incident-{number}.{kind}"'})
 
 
 @app.get("/evidence")

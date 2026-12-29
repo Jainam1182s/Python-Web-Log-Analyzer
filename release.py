@@ -27,7 +27,7 @@ def check_site(folder):
         raise ValueError("Public site must be synthetic only")
     if not all(marker in index for marker in ('id="walk"', 'id="query"', 'id="priority"', 'Demonstration')):
         raise ValueError("Missing demonstration workspace controls")
-    if 'id="pdf"' not in index or "function casePDF" not in index or "function intake" not in index:
+    if 'id="csv"' not in index or "function caseCSV" not in index or 'id="pdf"' not in index or "function casePDF" not in index or "function intake" not in index:
         raise ValueError("Missing investigation tools")
 
 

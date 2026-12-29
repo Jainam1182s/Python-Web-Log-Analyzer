@@ -78,6 +78,10 @@ assert.ok(!("file" in controls) && !("analyzeFile" in controls));
 const f=analyze(rows,rules,5,{});
 const pdf=casePDF({source:"test",window_minutes:5,finding:{...f[0],next_check:"Review"},
  incident:{owner:"SOC",status:"Open",notes:"test ) endstream"},context:rows});
+const csv=caseCSV({source:"Exercise",finding:f[0],incident:{notes:' =1+1,"test"',owner:"@demo"},
+ context:[{timestamp:"2026-01-02",evidence:"Context"},{timestamp:"2026-01-01",evidence:"Match"}]});
+assert.ok(csv.includes("Synthetic training") && csv.includes("'@demo") && csv.includes("' =1+1,") && csv.includes('""test""'));
+assert.ok(csv.indexOf('"Match"')<csv.indexOf('"Context"'));
 assert.ok(pdf.startsWith("%PDF") && pdf.endsWith("%%EOF\n"));
 assert.equal(pdf.indexOf("xref\n"),Number(pdf.split("startxref\n")[1].split("\n")[0]));
 console.log(JSON.stringify(f.map(a=>[a.rule,a.score,a.risk])));
