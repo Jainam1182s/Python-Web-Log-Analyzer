@@ -6,6 +6,11 @@ on:
     branches: [main]
 permissions:
   contents: read
+env:
+  PIP_NO_CACHE_DIR: "1"
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -82,7 +87,11 @@ jobs:
         run: python tools/check_dependencies.py
       - name: Scan tracked content
         run: |
-          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 fs --scanners secret --exit-code 1 /src
+          # Run with the same Python environment used to install the dependencies.
+          scanner=$(docker create aquasec/trivy:0.77.0)
+          trap 'docker rm "$scanner" >/dev/null' EXIT
+          docker cp "$scanner:/usr/local/bin/trivy" "$RUNNER_TEMP/trivy"
+          "$RUNNER_TEMP/trivy" fs --scanners secret --exit-code 1 .
       - name: Build the runtime and verify the non-root account
         run: |
           docker build --pull -t analyzer-local .

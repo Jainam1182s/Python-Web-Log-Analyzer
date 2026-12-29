@@ -6,14 +6,18 @@ Run commands from the repository root with the Python 3.11 project environment a
 
 | Command | What to check |
 | --- | --- |
-| python -m pip check | Installed dependencies agree |
-| python -m unittest discover -v | Default suite including Streamlit, API and browser-rule checks |
-| python release.py | Repeat discovery, verify fixture IDs and build five synthetic HTML pages |
-| python -m tests.test_accuracy | Recompute the labeled results below |
+| `python -m pip check` | Installed dependencies agree |
+| `python -m unittest discover -v` | Default suite including Streamlit, API and browser-rule checks |
+| `python release.py` | Repeat discovery, verify fixture IDs and build five synthetic HTML pages |
+| `python -m tests.test_accuracy` | Recompute the labeled results below |
 
 Two integration tests require disposable PostgreSQL databases. Run [dashboard storage](OPERATIONS.md#validation) and [portal isolation](PRIVACY.md#verification-and-deployment-limits) separately. The latter uses generated identity claims. Neither exercises a production identity provider. Never point the tests at live data.
 
 The Windows maintenance run passed 63 default checks and both opt-in tests on separate, disposable PostgreSQL 16 databases. The default discovery command lists the two opt-in tests as skipped when those databases are absent.
+
+GitHub Actions runs the release check with Python warnings treated as errors. The verification job runs the portal test on disposable PostgreSQL. The security job checks dashboard storage and persistence with the scanned Compose images. The proxy job checks HTTPS, redirects and protected routes.
+
+Trivy 0.77.0 can warn about missing lifecycle metadata for Alpine 3.25. Its [built-in table](https://github.com/aquasecurity/trivy/blob/v0.77.0/pkg/detector/ospkg/alpine/alpine.go) ends at 3.24. [Alpine lists support](https://alpinelinux.org/releases/) through 1 November 2028 for 3.25. Check package findings separately from this lifecycle warning when reviewing CI.
 
 ## Source comparison
 
