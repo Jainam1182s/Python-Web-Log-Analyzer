@@ -26,7 +26,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(len(RULES),16)
 
     def test_review(self):
-        app = AppTest.from_file("app.py", default_timeout=30).run()
+        app = AppTest.from_file("../app.py", default_timeout=30).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         status = next(w for w in app.selectbox if w.label=="Status")
@@ -53,7 +53,7 @@ class ReleaseTests(unittest.TestCase):
         df=frame(rows)
         found=detect(df)
         self.assertTrue(set(r[0] for r in RULES[8:])<=set(found.rule))
-        script="\n".join(Path(n).read_text("utf8") for n in ["desk.js","lab.js","demo.js"])+r"""
+        script="\n".join(Path(n).read_text("utf8") for n in ["web/demo/desk.js","web/demo/lab.js","web/demo/demo.js"])+r"""
 const assert=require("node:assert/strict");
 const {rows,rules}=JSON.parse(require("fs").readFileSync(0,"utf8"));
 const masked=aliases(rows);

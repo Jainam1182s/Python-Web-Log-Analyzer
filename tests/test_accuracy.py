@@ -54,7 +54,7 @@ def examples():
 
 
 def all_examples():
-    from test_behavior import examples as behavior_examples
+    from tests.test_behavior import examples as behavior_examples
 
     yield from examples()
     for number, raw in behavior_examples():
@@ -130,7 +130,7 @@ class AccuracyTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"),"Node required")
     def test_browser_agrees(self):
-        script = Path("demo.js").read_text("utf8") + """
+        script = Path("web/demo/demo.js").read_text("utf8") + """
 const {cases,rules}=JSON.parse(require('fs').readFileSync(0,'utf8'));
 console.log(JSON.stringify([false,true].map(on=>cases.map(([name,_,rows])=>
   analyze(prepareEvents(rows,on).events,rules,5,{},on).some(a=>a.rule===name)))));

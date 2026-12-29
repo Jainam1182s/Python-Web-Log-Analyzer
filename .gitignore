@@ -5,9 +5,9 @@ __pycache__/
 data/
 *.sqlite*
 *.log
-!sample.log
+!/samples/sample.log
 *.jsonl
-!sample.jsonl
+!/samples/sample.jsonl
 index.html
 replay.html
 *.zpaq

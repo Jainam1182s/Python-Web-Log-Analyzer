@@ -4,9 +4,9 @@
 
 [![Dashboard checks](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/actions/workflows/check.yml)
 
-![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Main project: PostgreSQL](https://img.shields.io/badge/Main%20project-PostgreSQL-336791?logo=postgresql&logoColor=white)](OPERATIONS.md) ![Local demo: SQLite](https://img.shields.io/badge/Local%20demo-SQLite-096D71?logo=sqlite&logoColor=white)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Main project: PostgreSQL](https://img.shields.io/badge/Main%20project-PostgreSQL-336791?logo=postgresql&logoColor=white)](docs/OPERATIONS.md) ![Local demo: SQLite](https://img.shields.io/badge/Local%20demo-SQLite-096D71?logo=sqlite&logoColor=white)
 
-[Background monitoring and team setup](TEAM.md) · [Project updates](CHANGELOG.md) · [Cloud log setup](OPERATIONS.md#cloud-audit-exports) · [Benchmark results](docs/validation.md)
+[Background monitoring and team setup](docs/TEAM.md) · [Project updates](CHANGELOG.md) · [Cloud log setup](docs/OPERATIONS.md#cloud-audit-exports) · [Benchmark results](docs/validation.md)
 
 **Trace a security alert back to the events that triggered it.** Investigate sign-ins, web requests and account activity, then export a PDF summary, a JSON investigation or CSV evidence.
 
@@ -28,13 +28,28 @@
 | **Local dashboard** | Authorized logs or sample data | 40 checks, live monitoring, large files and saved reviews |
 
 > [!IMPORTANT]
-> Keep private logs on a trusted computer. Use the local dashboard for real investigations and review [how data is stored](PRIVACY.md) before importing files.
+> Keep private logs on a trusted computer. Use the local dashboard for real investigations and review [how data is stored](docs/PRIVACY.md) before importing files.
 
 <a name="project-guides"></a>
 
 ## 📚 Project guides
 
-[![Setup and monitoring](https://img.shields.io/badge/Setup%20and%20monitoring-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0yIDRIMjJWMThIMlogTTggMjJIMTZNMTIgMThWMjJNNSAxMUg4TDEwIDcgMTQgMTUgMTYgMTFIMTkiLz48L3N2Zz4%3D)](OPERATIONS.md) [![Privacy](https://img.shields.io/badge/Privacy-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik01IDEwSDE5VjIxSDVaIE04IDEwVjZBNCA0IDAgMCAxIDE2IDZWMTBNMTIgMTRWMTciLz48L3N2Zz4%3D)](PRIVACY.md) [![Security](https://img.shields.io/badge/Security-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyTDIxIDZWMTJRMjEgMTggMTIgMjJRMyAxOCAzIDEyVjZaIE0xMiAzVjIxIi8%2BPC9zdmc%2B)](SECURITY.md) [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-285D75?style=flat&logo=postgresql&logoColor=white)](POSTGRESQL.md) [![Large files](https://img.shields.io/badge/Large%20files-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0yIDZIMTBMMTMgOUgyMlYyMEgyWiBNMyAxMkgyMSIvPjwvc3ZnPg%3D%3D)](#large-files) [![Incident review](https://img.shields.io/badge/Incident%20review-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNiAxNkwyMiAyMk0xOCAxMEE4IDggMCAxIDEgMiAxMEE4IDggMCAxIDEgMTggMTBNMTAgNlYxME0xMCAxNFYxNC4yIi8%2BPC9zdmc%2B)](#incident-review)
+[![Setup and monitoring](https://img.shields.io/badge/Setup%20and%20monitoring-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0yIDRIMjJWMThIMlogTTggMjJIMTZNMTIgMThWMjJNNSAxMUg4TDEwIDcgMTQgMTUgMTYgMTFIMTkiLz48L3N2Zz4%3D)](docs/OPERATIONS.md) [![Privacy](https://img.shields.io/badge/Privacy-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik01IDEwSDE5VjIxSDVaIE04IDEwVjZBNCA0IDAgMCAxIDE2IDZWMTBNMTIgMTRWMTciLz48L3N2Zz4%3D)](docs/PRIVACY.md) [![Security](https://img.shields.io/badge/Security-285D75?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyTDIxIDZWMTJRMjEgMTggMTIgMjJRMyAxOCAzIDEyVjZaIE0xMiAzVjIxIi8%2BPC9zdmc%2B)](SECURITY.md) [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-285D75?style=flat&logo=postgresql&logoColor=white)](docs/POSTGRESQL.md) [![Large files](https://img.shields.io/badge/Large%20files-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0yIDZIMTBMMTMgOUgyMlYyMEgyWiBNMyAxMkgyMSIvPjwvc3ZnPg%3D%3D)](#large-files) [![Incident review](https://img.shields.io/badge/Incident%20review-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNiAxNkwyMiAyMk0xOCAxMEE4IDggMCAxIDEgMiAxMEE4IDggMCAxIDEgMTggMTBNMTAgNlYxME0xMCAxNFYxNC4yIi8%2BPC9zdmc%2B)](#incident-review)
+
+### Find your way around the project
+
+Start with [app.py](app.py) for the dashboard or [operations.py](operations.py) for the background worker. Follow one event from [normalization](events.py) through [detection](analyzer.py) to the [incident report](ops_reports.py).
+
+| Folder | Purpose |
+| --- | --- |
+| [samples](samples/) | Small synthetic logs for practice |
+| [web](web/) | Dashboard styles, Operations Console, sharing portal and public demo |
+| [tests](tests/) | Detection accuracy, access controls, reports and regression checks |
+| [docs](docs/) | Setup, privacy, PostgreSQL and validation guides |
+| [database](database/) and [containers](containers/) | Database setup, container builds and HTTPS configuration |
+| [tools](tools/) | Synthetic site builder and dependency checks |
+
+Run commands from the repository root. The local `data/` directory holds private runtime files and stays outside Git.
 
 ### Follow a finding in the local dashboard
 
@@ -63,13 +78,13 @@ flowchart TD
     M[Synthetic browser exercises] --> N[Browser-only findings and reports]
 ```
 
-The private dashboard uses SQLite by default. [Docker Compose with PostgreSQL](OPERATIONS.md#choose-one-runtime) provides a separate deployment option. The public demo runs entirely in the browser.
+The private dashboard uses SQLite by default. [Docker Compose with PostgreSQL](docs/OPERATIONS.md#choose-one-runtime) provides a separate deployment option. The public demo runs entirely in the browser.
 
 <a name="run-locally"></a>
 
 ## 💻 Run locally
 
-The main deployment uses **PostgreSQL**. Follow the [deployment guide](OPERATIONS.md) to configure it. The local demo below uses **SQLite** for live events, saved scans and reviews, so you can try it without running a database server.
+The main deployment uses **PostgreSQL**. Follow the [deployment guide](docs/OPERATIONS.md) to configure it. The local demo below uses **SQLite** for live events, saved scans and reviews, so you can try it without running a database server.
 
 Use Python 3.11 and a virtual environment. In PowerShell:
 
@@ -83,7 +98,7 @@ python -m venv .venv
 
 **Temporary Pillow dependency.** The last stable Pillow release tested (13.0.0) predates [the ImageMath fix](https://github.com/python-pillow/Pillow/pull/10641). The install accepts the upstream 13.1 development build from the [Pillow nightly channel](https://pypi.anaconda.org/scientific-python-nightly-wheels/simple/pillow/) until 13.1.0 is available. Development wheels can change without a version bump. Use a clean environment or reinstall Pillow without the pip cache if you used a development wheel before the fix. Switch back to a stable pin after release and validation.
 
-Run `python check_dependencies.py` to check the installed Pillow and setuptools versions against OSV. This sends just the two public package names and versions. CI also audits dependencies, checks code and secrets, and lists all high and critical container findings. The analyzer image uses Wolfi with Python 3.11. CI requires OS and Python package coverage and blocks every high or critical finding, including advisories without a fix. The runtime scan covers the analyzer used by the dashboard, worker and console. PostgreSQL and Caddy have separate Docker builds and all-severity vulnerability checks. CI tests database persistence, HTTPS and access control. [Migrate existing Debian database volumes](OPERATIONS.md#existing-postgresql-volumes) before switching to the Alpine build.
+Run `python tools/check_dependencies.py` to check the installed Pillow and setuptools versions against OSV. This sends just the two public package names and versions. CI also audits dependencies, checks code and secrets, and lists all high and critical container findings. The analyzer image uses Wolfi with Python 3.11. CI requires OS and Python package coverage and blocks every high or critical finding, including advisories without a fix. The runtime scan covers the analyzer used by the dashboard, worker and console. PostgreSQL and Caddy have separate Docker builds and all-severity vulnerability checks. CI tests database persistence, HTTPS and access control. [Migrate existing Debian database volumes](docs/OPERATIONS.md#existing-postgresql-volumes) before switching to the Alpine build.
 
 Open [the dashboard](http://127.0.0.1:8501) on this computer. Keep Streamlit on loopback for a single trusted operator.
 
@@ -94,7 +109,7 @@ Open [the dashboard](http://127.0.0.1:8501) on this computer. Keep Streamlit on 
 
 **Alerts** and **Investigations** use the latest dashboard snapshot. **Reports** holds up to 20 recently opened findings per workspace in the current session. Large scans have a separate paged viewer. Choose **Save review** to retain a decision.
 
-For monitoring without sending events off the log computer, use the [private agent](PRIVACY.md). The [website wizard](OPERATIONS.md#connect-your-website) verifies domain control and requires an authorized log source. A website URL alone cannot provide private logs.
+For monitoring without sending events off the log computer, use the [private agent](docs/PRIVACY.md). The [website wizard](docs/OPERATIONS.md#connect-your-website) verifies domain control and requires an authorized log source. A website URL alone cannot provide private logs.
 
 <a name="make-your-own-logs"></a>
 
@@ -162,8 +177,8 @@ SQLite stores normalized records in `data/triage.sqlite3` across restarts. Each 
 
 ## 📄 Input formats
 
-- [Common and Combined logs](sample.log) with an IP address, timestamp, HTTP request and status. The authenticated user field supplies an account when present. The optional Combined suffix is ignored.
-- [JSON Lines](sample.jsonl) with an ISO 8601 timestamp including a UTC offset, IP address and source. Map vendor-specific records into this schema before ingestion.
+- [Common and Combined logs](samples/sample.log) with an IP address, timestamp, HTTP request and status. The authenticated user field supplies an account when present. The optional Combined suffix is ignored.
+- [JSON Lines](samples/sample.jsonl) with an ISO 8601 timestamp including a UTC offset, IP address and source. Map vendor-specific records into this schema before ingestion.
 
 | Source | Required data beyond timestamp, IP and source | Optional context |
 | --- | --- | --- |
@@ -187,7 +202,7 @@ Choose **Repeated records**. It contains eight visits to one missing page and on
 - **Count identical events once** keeps the first copy within the current analysis batch. It compares all normalized fields including the UTC timestamp at millisecond precision. Query strings are already removed. Real requests may look identical, especially with second-resolution logs. Original files and SQLite rows are untouched.
 - **Require two distinct paths for repeated 404s** only affects the Missing paths rule. Disable it to investigate a single targeted URL. Neither toggle changes other thresholds.
 
-Run `python test_accuracy.py` to compare precision, recall, F1 and false positives on 87 labeled synthetic cases across all 40 checks. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
+Run `python -m tests.test_accuracy` to compare precision, recall, F1 and false positives on 87 labeled synthetic cases across all 40 checks. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
 
 <a name="core-detection-rules"></a>
 
@@ -224,7 +239,7 @@ Core rule risk starts at 15, 40 or 70 for low, medium or high. Add 5 per unit ab
 
 ATT&CK hypotheses use [password guessing](https://attack.mitre.org/techniques/T1110/001/) for account failures, [password spraying](https://attack.mitre.org/techniques/T1110/003/) for failures across accounts and [valid accounts](https://attack.mitre.org/techniques/T1078/) for success after failures. Logs alone cannot confirm credential reuse, intent or compromise. See behavior.yaml for additional mappings.
 
-Read [privacy and handling](PRIVACY.md) and [security boundaries](SECURITY.md) before importing any file.
+Read [privacy and handling](docs/PRIVACY.md) and [security boundaries](SECURITY.md) before importing any file.
 
 The analyzer returns the strongest qualifying window for each rule and entity, keeping the earliest tie. Unknown identifiers never form a shared group. Automatic investigation ranks findings, gathers nearby activity for the entity and its associated accounts or sessions, and recommends a verification step. Context extends one configured window on either side. Shared addresses, reused identifiers and normal network changes can create misleading links. An analyst makes the final decision.
 

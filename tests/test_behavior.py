@@ -67,7 +67,7 @@ class BehaviorTests(unittest.TestCase):
                         self.assertEqual([row[0] for page in pages for row in page],alert["lines"])
 
     def test_public_preview(self):
-        script = Path("demo.js").read_text("utf8")+"""
+        script = Path("web/demo/demo.js").read_text("utf8")+"""
 const {rows,policy}=JSON.parse(require('fs').readFileSync(0,"utf8"));
 console.log(JSON.stringify(rows.map((_,i)=>identityPreview(rows.slice(0,i+1),policy,5)
   .map(a=>[a.rule,a.score,a.risk]))));
@@ -103,7 +103,7 @@ console.log(JSON.stringify(rows.map((_,i)=>identityPreview(rows.slice(0,i+1),pol
 
     def test_ui_history(self):
         with TemporaryDirectory() as tmp,patch.object(storage,"DATA",Path(tmp)):
-            app=AppTest.from_file("app.py",default_timeout=45).run()
+            app=AppTest.from_file("../app.py",default_timeout=45).run()
             app.selectbox(key="area").set_value("Demonstration").run()
             app.radio(key="workspace").set_value("SOC Simulation").run()
             app.selectbox(key="exercise_choice").set_value("Identity to export").run()

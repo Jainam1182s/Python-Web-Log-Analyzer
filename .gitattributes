@@ -1,4 +1,4 @@
-init-db.sh text eol=lf
+database/init-db.sh text eol=lf
 *.pdf binary
 *.png binary
 containers/*.sh text eol=lf

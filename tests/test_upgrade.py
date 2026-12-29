@@ -9,7 +9,7 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 from analyzer import RULES, context, detect
-from build_demo import sample
+from tools.build_demo import sample
 from collector import collect, recent
 from events import parse_log_line
 from parser import parse_log_file
@@ -28,7 +28,7 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(set(linked.account), {"user-17"})
 
     def test_evidence_labels(self):
-        app = AppTest.from_file("app.py", default_timeout=30).run()
+        app = AppTest.from_file("../app.py", default_timeout=30).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         self.assertNotIn("Live monitoring",app.radio(key="workspace").options)
@@ -43,7 +43,7 @@ class UpgradeTests(unittest.TestCase):
         with patch("collector.recent", return_value=frame([dict(timestamp=old, ip="192.0.2.1",
                 source="access", status=200, url="/", account="", session_id="",
                 method="GET", action="request", size=0, protocol="")])):
-            app = AppTest.from_file("app.py", default_timeout=30).run()
+            app = AppTest.from_file("../app.py", default_timeout=30).run()
             app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Live monitoring").run()
             next(w for w in app.selectbox if w.label=="Data source").set_value("Log Collector").run()
@@ -69,7 +69,7 @@ class UpgradeTests(unittest.TestCase):
         self.assertNotIn("Session IP changes", detect(auth).rule.values)
 
     def test_stream(self):
-        lines = Path("sample.jsonl").read_text().splitlines()
+        lines = Path("samples/sample.jsonl").read_text().splitlines()
         with TemporaryDirectory() as folder:
             db = Path(folder) / "events.sqlite3"
 
@@ -84,7 +84,7 @@ class UpgradeTests(unittest.TestCase):
             self.assertEqual(len(detect(recent(db))), 6)
 
     def test_privacy_and_validation(self):
-        item = json.loads(Path("sample.jsonl").read_text().splitlines()[-1])
+        item = json.loads(Path("samples/sample.jsonl").read_text().splitlines()[-1])
         item.update(url="/ok?key=secret", password="secret", cookie="secret")
         self.assertNotIn("secret", str(parse_log_line(json.dumps(item))))
         for changes in [dict(timestamp="2026-01-01"), dict(status=600),
@@ -92,7 +92,7 @@ class UpgradeTests(unittest.TestCase):
             self.assertIsNone(parse_log_line(json.dumps(item | changes)))
 
     def test_dashboard_modes(self):
-        app = AppTest.from_file("app.py", default_timeout=30).run()
+        app = AppTest.from_file("../app.py", default_timeout=30).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         app.selectbox(key="exercise_choice").set_value("Mixed sample").run()
@@ -100,7 +100,7 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(len(app.dataframe[0].value), 8)
         app.slider[0].set_value(1).run()
         self.assertNotIn("Success after failures", app.dataframe[0].value.rule.values)
-        with patch("collector.recent", return_value=parse_log_file("sample.jsonl")):
+        with patch("collector.recent", return_value=parse_log_file("samples/sample.jsonl")):
             app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Live monitoring").run()
             next(w for w in app.selectbox if w.label=="Data source").set_value("Log Collector").run()
@@ -112,7 +112,7 @@ class UpgradeTests(unittest.TestCase):
         df = sample()
         cases = [(i, 5, {}) for i in range(1, len(df)+1)] + [
             (34, 1, {"Repeated denials": 2}), (34, 10, {"Session IP changes": 3})]
-        script = Path("demo.js").read_text(encoding="utf8") + """
+        script = Path("web/demo/demo.js").read_text(encoding="utf8") + """
 const {rules,events,cases}=JSON.parse(require('fs').readFileSync(0,'utf8'));
 console.log(JSON.stringify(cases.map(([n,m,l])=>analyze(events.slice(0,n),rules,m,l)
   .map(a=>[a.rule,a.entity,a.events,a.score,a.start,a.end]))));

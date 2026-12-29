@@ -14,7 +14,7 @@ class Workspaces(unittest.TestCase):
         self.enterContext(patch.object(storage, "DATA", Path(tmp.name)))
         self.enterContext(patch.object(storage, "remote", return_value=False))
         self.enterContext(patch("connections.restore"))
-        self.app = AppTest.from_file("app.py", default_timeout=30).run()
+        self.app = AppTest.from_file("../app.py", default_timeout=30).run()
 
     def page(self, name):
         self.app.radio(key="workspace").set_value(name).run()

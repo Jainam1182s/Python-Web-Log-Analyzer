@@ -12,7 +12,7 @@ import large
 from analyzer import detect, prepare_events, RULES
 from collector import collect, recent
 from events import frame
-from test_accuracy import examples
+from tests.test_accuracy import examples
 
 
 class LargeTests(unittest.TestCase):
@@ -67,9 +67,9 @@ class LargeTests(unittest.TestCase):
         self.assertTrue(self.path.exists())
 
     def test_dashboard(self):
-        self.path.write_bytes(Path("sample.jsonl").read_bytes())
+        self.path.write_bytes(Path("samples/sample.jsonl").read_bytes())
         with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder):
-            app = AppTest.from_file("app.py", default_timeout=30).run()
+            app = AppTest.from_file("../app.py", default_timeout=30).run()
             app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             next(w for w in app.selectbox if w.label=="Files in data/inbox").set_value(self.path.name).run()
@@ -84,11 +84,11 @@ class LargeTests(unittest.TestCase):
         self.assertTrue(classify([BytesIO(b"x\n"*10001)])[0])
         self.assertTrue(classify([BytesIO(b"x"*8193)])[0])
         self.assertTrue(classify([BytesIO(b"x"*2097153)])[0])
-        sample = Path("sample.jsonl").read_bytes().rstrip()
+        sample = Path("samples/sample.jsonl").read_bytes().rstrip()
         uploads = [BytesIO(sample), BytesIO(sample+b"\n"+b"x"*65537)]
         with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder), \
              patch("streamlit.delta_generator.DeltaGenerator.file_uploader",return_value=uploads):
-            app = AppTest.from_file("app.py",default_timeout=30).run()
+            app = AppTest.from_file("../app.py",default_timeout=30).run()
             app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             self.assertFalse(app.metric)
@@ -103,7 +103,7 @@ class LargeTests(unittest.TestCase):
         with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder):
             large.synthetic(self.path,10000)
             large.analyze(self.path,demo=True)
-            app = AppTest.from_file("app.py",default_timeout=30).run()
+            app = AppTest.from_file("../app.py",default_timeout=30).run()
             app.selectbox(key="area").set_value("Demonstration").run()
             app.radio(key="workspace").set_value("Large log lab").run()
             app.selectbox(key="exercise_choice").set_value("Saved batch exercises").run()
@@ -127,7 +127,7 @@ class LargeTests(unittest.TestCase):
              patch("large_ui.desktop_enabled",return_value=True), \
              patch("large_ui.choose_local",return_value=(first,self.path)), \
              patch("large_ui.combine",side_effect=AssertionError("Copied source")):
-            app = AppTest.from_file("app.py",default_timeout=30).run()
+            app = AppTest.from_file("../app.py",default_timeout=30).run()
             app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             next(b for b in app.button if b.label=="Choose files on this computer").click().run()
@@ -142,8 +142,8 @@ class LargeTests(unittest.TestCase):
     def test_desktop_small(self):
         with patch.object(large,"RUNS",self.folder), patch.object(large,"INBOX",self.folder), \
              patch("large_ui.desktop_enabled",return_value=True), \
-             patch("large_ui.choose_local",return_value=(Path("sample.jsonl"),)):
-            app = AppTest.from_file("app.py",default_timeout=30).run()
+             patch("large_ui.choose_local",return_value=(Path("samples/sample.jsonl"),)):
+            app = AppTest.from_file("../app.py",default_timeout=30).run()
             app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             next(b for b in app.button if b.label=="Choose files on this computer").click().run()

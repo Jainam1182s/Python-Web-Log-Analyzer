@@ -19,4 +19,4 @@ Build from reviewed source on main. Run the Python and Node tests. Publish only 
 
 ## PostgreSQL
 
-Use a dedicated database, restrict network access and keep credentials out of Git. Compose publishes only a loopback dashboard port. Review history is an application log, not a tamper-proof audit system. The deployment remains single-operator with no user authentication. See [deployment guidance](OPERATIONS.md).
+Use a dedicated database, restrict network access and keep credentials out of Git. Compose publishes only a loopback dashboard port. Review history is an application log, not a tamper-proof audit system. The deployment remains single-operator with no user authentication. See [deployment guidance](docs/OPERATIONS.md).

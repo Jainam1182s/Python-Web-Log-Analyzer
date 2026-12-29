@@ -15,7 +15,7 @@ import ops_api
 import ops_cloud
 import ops_store as store
 import ops_rules as rules
-from test_cloud_and_signals import login
+from tests.test_cloud_and_signals import login
 
 
 class Operations(unittest.TestCase):
@@ -27,7 +27,7 @@ class Operations(unittest.TestCase):
         self.enterContext(patch.dict(os.environ,dict(WLA_USERS=json.dumps(users),
             WLA_IMPORT_LOCAL="0",WLA_EVIDENCE_KEY=os.urandom(32).hex(),WLA_KEEP_DAYS="30",
             WLA_WEBHOOK="https://example.invalid",WLA_TEAMS="",WLA_SLACK="",WLA_SMTP="")))
-        self.rows = [dict(json.loads(r),event_id=str(i)) for i,r in enumerate(Path("sample.jsonl").read_text().splitlines())]
+        self.rows = [dict(json.loads(r),event_id=str(i)) for i,r in enumerate(Path("samples/sample.jsonl").read_text().splitlines())]
         self.api = self.enterContext(TestClient(ops_api.app))
 
     def call(self,path,role="admin",body=None):

@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 from summaries import Summary, RULE_NAMES
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).parent / "web" / "portal"
 LOG = logging.getLogger("soc.portal")
 buckets = {}
 mutex = Lock()

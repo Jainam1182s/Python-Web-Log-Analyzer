@@ -30,7 +30,7 @@ services:
     environment:
       SITE_HOST: ${SITE_HOST:?Required}
     ports: ["443:443","80:80"]
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","tls:/data"]
+    volumes: ["./containers/Caddyfile:/etc/caddy/Caddyfile:ro","tls:/data"]
     restart: unless-stopped
     depends_on: [console]
 volumes:

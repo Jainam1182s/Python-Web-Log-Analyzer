@@ -18,7 +18,7 @@ from ops_rules import DEFAULT, LIMITS, NAMES, evaluate, validate
 from ops_store import audit, database, get, ingest, put, search, matching
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-HERE = Path(__file__).parent
+HERE = Path(__file__).parent / "web" / "console"
 STATES = ["Open","Investigating","Escalated","Resolved","False positive"]
 
 

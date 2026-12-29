@@ -18,7 +18,9 @@ WORKDIR /opt/analyzer
 RUN echo 'analyst:x:1000:' >> /etc/group && \
     echo 'analyst:x:1000:1000:Analyst:/home/analyst:/bin/sh' >> /etc/passwd && \
     mkdir -p /home/analyst data && chown 1000:1000 /home/analyst data
-COPY console.js worker.js app.webmanifest shield.svg ./
-COPY *.py *.html *.css *.yaml sample.log sample.jsonl ./
+COPY *.py behavior.yaml ./
+COPY web/ ./web/
+COPY samples/ ./samples/
+COPY tests/ ./tests/
 USER 1000:1000
 CMD ["python","-m","streamlit","run","app.py","--server.address=0.0.0.0","--server.port=8501","--server.maxUploadSize=128","--server.headless=true","--browser.gatherUsageStats=false"]

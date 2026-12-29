@@ -46,7 +46,7 @@ def sidebar():
             if url.startswith(("https://","http://127.0.0.1:")):
                 st.link_button("Operations center",url)
             else:
-                st.link_button("Set up background monitoring","https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/TEAM.md")
+                st.link_button("Set up background monitoring","https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/docs/TEAM.md")
         st.link_button("Help and documentation", "https://github.com/Jainam1182s/Python-Web-Log-Analyzer")
     return demo, page
 
@@ -188,7 +188,7 @@ def center(page, section, demo):
     elif page == "Privacy":
         st.write("Private agent sharing is opt-in. Website forwarding sends normalized events to a trusted receiver.")
         st.code("python private_agent.py preview\npython private_agent.py unpair")
-        st.markdown("[Trust Center · consent, retention, deletion and credentials](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/PRIVACY.md)")
+        st.markdown("[Trust Center · consent, retention, deletion and credentials](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/docs/PRIVACY.md)")
         action("Manage connections", "Data sources")
     elif page == "Settings":
         st.write("Choose Dark, Light or System in the header. Times are shown in UTC.")
@@ -202,7 +202,7 @@ def center(page, section, demo):
             st.caption("Session only. Shows new findings during live monitoring and in-memory analysis. "
                        "The first scan includes existing matches. No external messages are sent.")
             st.write("Storage · "+storage.backend())
-            st.markdown("[Storage and deployment guide](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/OPERATIONS.md)")
+            st.markdown("[Storage and deployment guide](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/docs/OPERATIONS.md)")
         if st.button("Clear this workspace’s session snapshots and report list"):
             for k in ("scan","reports","choice","seen_alerts"):
                 section.pop(k,None)

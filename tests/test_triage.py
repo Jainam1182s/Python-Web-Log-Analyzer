@@ -23,7 +23,7 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(df["size"][0], 0)
 
     def test_inclusive_window(self):
-        df = parse_log_file("sample.log")
+        df = parse_log_file("samples/sample.log")
         hits = df[df.status == 401].copy()
         hits.loc[hits.index[-1], "timestamp"] = hits.timestamp.min() + pd.Timedelta(minutes=5)
         self.assertEqual(len(detect(hits.iloc[::-1])), 1)
@@ -31,7 +31,7 @@ class TriageTests(unittest.TestCase):
         self.assertTrue(detect(hits).empty)
 
     def test_dashboard(self):
-        app = AppTest.from_file("app.py").run(timeout=30)
+        app = AppTest.from_file("../app.py").run(timeout=30)
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         self.assertFalse(app.exception)

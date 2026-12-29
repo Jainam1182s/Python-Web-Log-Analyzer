@@ -2,7 +2,7 @@
 
 ## Detection checks
 
-Run `python test_accuracy.py` from the repository root with the virtual environment active. Each of 87 synthetic cases asks whether **one named rule** should fire. Forty positive and forty negative cases exercise the core and behavior rules. Seven more cases cover duplicate imports, ambiguous timestamps, expired credentials and repeated requests to one URL.
+Run `python -m tests.test_accuracy` from the repository root with the virtual environment active. Each of 87 synthetic cases asks whether **one named rule** should fire. Forty positive and forty negative cases exercise the core and behavior rules. Seven more cases cover duplicate imports, ambiguous timestamps, expired credentials and repeated requests to one URL.
 
 | Default filters | True positives | False positives | True negatives | Missed | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -13,7 +13,7 @@ The defaults suppress three duplicate-import alerts and one repeated broken link
 
 These are regression fixtures with intentionally selected examples. They cannot predict production precision, recall or false alerts per day. A case can trigger additional checks. The score considers its target rule only.
 
-Run `python -m unittest test_accuracy test_behavior` to compare complete sets of triggered rule names between the in-memory and SQLite paths with default filters, test behavior evidence, and check the 16 browser rules against their Python equivalents. Node.js is required for browser parity. The public lab has a separate guided identity example.
+Run `python -m unittest tests.test_accuracy tests.test_behavior` to compare complete sets of triggered rule names between the in-memory and SQLite paths with default filters, test behavior evidence, and check the 16 browser rules against their Python equivalents. Node.js is required for browser parity. The public lab has a separate guided identity example.
 
 ## SQLite benchmark
 

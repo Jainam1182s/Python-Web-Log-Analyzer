@@ -9,4 +9,4 @@
 - Give portal viewers aggregate counts only. Analysts retain access to per-agent summaries, and owners administer credentials.
 - Run 87 labeled cases across 40 checks and reproduce three SQLite benchmarks. See [validation notes](docs/validation.md).
 
-Existing inputs and saved scans remain supported. No database migration is required. Set the optional viewer role through the trusted identity provider. The dashboard remains a private, single-operator application. Review [deployment instructions](OPERATIONS.md) before connecting private data.
+Existing inputs and saved scans remain supported. No database migration is required. Set the optional viewer role through the trusted identity provider. The dashboard remains a private, single-operator application. Review [deployment instructions](docs/OPERATIONS.md) before connecting private data.

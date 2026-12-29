@@ -8,8 +8,8 @@ import tempfile
 
 PAGES = ("index.html", "store.html", "journal.html", "pen.html", "cart.html")
 FIXTURES = {
-    "sample.log": "b703c04e11cae9b00756bc47a91d74719f151ae3",
-    "sample.jsonl": "af933f94cd0b273bebf4f3d42b7ad79b7d207f73",
+    "samples/sample.log": "b703c04e11cae9b00756bc47a91d74719f151ae3",
+    "samples/sample.jsonl": "af933f94cd0b273bebf4f3d42b7ad79b7d207f73",
 }
 
 
@@ -43,7 +43,7 @@ def build(folder):
         if actual != expected:
             raise ValueError(f"Review changes to synthetic fixture {path} before release")
     run(sys.executable, "-m", "unittest", "discover")
-    from build_demo import build_pages
+    from tools.build_demo import build_pages
     build_pages(folder)
     check_site(folder)
 

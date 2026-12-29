@@ -56,14 +56,14 @@ class PlatformTests(unittest.TestCase):
             self.assertEqual(set(detect(reloaded).rule), names)
 
     def test_simulation_and_custom(self):
-        app = AppTest.from_file("app.py", default_timeout=30).run()
+        app = AppTest.from_file("../app.py", default_timeout=30).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
         app.selectbox(key="exercise_choice").set_value("Application errors").run()
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[-1].value, "2")
         with patch("streamlit.delta_generator.DeltaGenerator.file_uploader",
-                   return_value=[BytesIO(Path(f).read_bytes()) for f in ["sample.log", "sample.jsonl"]]):
+                   return_value=[BytesIO(Path(f).read_bytes()) for f in ["samples/sample.log", "samples/sample.jsonl"]]):
             app.selectbox(key="area").set_value("Operational").run()
             app.radio(key="workspace").set_value("Log Analysis").run()
             next(b for b in app.button if b.label=="Start analysis").click().run()
@@ -76,7 +76,7 @@ class PlatformTests(unittest.TestCase):
             site = Shop(db)
             try:
                 with patch("shop.SHOP_DB", db), patch("shop.shop", site):
-                    app = AppTest.from_file("app.py", default_timeout=30).run()
+                    app = AppTest.from_file("../app.py", default_timeout=30).run()
                     app.selectbox(key="area").set_value("Demonstration").run()
                     app.radio(key="workspace").set_value("Training shop").run()
                     app.button[0].click().run()

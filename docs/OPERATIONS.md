@@ -11,7 +11,7 @@ For the PostgreSQL deployment install Docker with Compose. From the repository, 
 ```powershell
 python -c "import secrets; open('.env','x').writelines(k+'='+secrets.token_hex(24)+chr(10) for k in ('DB_ADMIN_PASSWORD','ANALYST_PASSWORD'))"
 docker compose up --build --wait
-Get-Content sample.jsonl | docker compose exec -T dashboard python collector.py
+Get-Content samples/sample.jsonl | docker compose exec -T dashboard python collector.py
 ```
 
 Visit http://127.0.0.1:8501 and select **Operational → Live monitoring → Log Collector**. Stop any standalone dashboard using that port first. Use `docker compose down` to stop while retaining the volumes. Preserve credentials with the database. Changing the environment file alone does not rotate an initialized role's password.
@@ -41,7 +41,7 @@ $env:SOC_AGENT_KEY = (Get-Credential -UserName agent -Message 'Enter agent key a
 python agent.py https://shop.example "C:\logs\access.log"
 ```
 
-Replace both example values. The agent starts at the end of a new file, then checks for appended lines each second. To practice, use `python agent.py https://shop.example sample.jsonl --once` with your verified host. This sends the sample into the site's feed, so use a training site. After stopping with Ctrl+C, run `Remove-Item Env:SOC_AGENT_KEY` in that terminal.
+Replace both example values. The agent starts at the end of a new file, then checks for appended lines each second. To practice, use `python agent.py https://shop.example samples/sample.jsonl --once` with your verified host. This sends the sample into the site's feed, so use a training site. After stopping with Ctrl+C, run `Remove-Item Env:SOC_AGENT_KEY` in that terminal.
 
 For another machine, run the agent with the same Python dependencies on the log host and use a managed private HTTPS reverse proxy to the loopback receiver or an authenticated encrypted tunnel. Set SOC_RECEIVER to the HTTPS origin without a path for a proxy. Do not expose the dashboard or raw HTTP receiver publicly. Restrict proxy access to your agent and enforce request and rate limits. No remote proxy is provided. In Compose, the receiver is inside the dashboard container. Run the agent there with a read-only log mount or use the standalone launch.
 
@@ -69,7 +69,7 @@ The dashboard refreshes every three seconds while open. It can use different thr
 
 ## Behavioral checks
 
-The 16 core rules use a configurable rolling window. The 24 additional checks use [behavior.yaml](behavior.yaml) and [behavior.py](behavior.py). Restart after changing the policy. Re-run the tests and review the behavior of both positive and benign examples. Do not set a minimum above its history capacity. Dates and clock hours are UTC.
+The 16 core rules use a configurable rolling window. The 24 additional checks use [behavior.yaml](../behavior.yaml) and [behavior.py](../behavior.py). Restart after changing the policy. Re-run the tests and review the behavior of both positive and benign examples. Do not set a minimum above its history capacity. Dates and clock hours are UTC.
 
 | IDs | Signal and minimum units |
 |---|---|
@@ -101,7 +101,7 @@ Use size for download bytes and records for export counts. These inputs are norm
 
 ## Validation
 
-Run `python -m unittest discover` and `python test_accuracy.py` for the synthetic checks. The [accuracy report](docs/validation.md) covers all 40 checks. Run `python benchmark.py` for isolated SQLite measurements at 10K, 100K and 1M events. The behavior suite also verifies paged evidence on reordered files. Run `docker compose exec -T -e SOC_DB_TEST=1 dashboard python -m unittest test_database` only on a disposable test deployment. This test writes synthetic data. Use `python large.py --demo 1000000` with the desired backend to benchmark an isolated scan. No benchmark dataset is distributed.
+Run `python -m unittest discover` and `python -m tests.test_accuracy` for the synthetic checks. The [accuracy report](validation.md) covers all 40 checks. Run `python benchmark.py` for isolated SQLite measurements at 10K, 100K and 1M events. The behavior suite also verifies paged evidence on reordered files. Run `docker compose exec -T -e SOC_DB_TEST=1 dashboard python -m unittest tests.test_database` only on a disposable test deployment. This test writes synthetic data. Use `python large.py --demo 1000000` with the desired backend to benchmark an isolated scan. No benchmark dataset is distributed.
 
 ## Cloud audit exports
 

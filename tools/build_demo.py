@@ -13,7 +13,7 @@ from parser import parse_log_file
 
 
 def sample():
-    return pd.concat([parse_log_file(p) for p in ("sample.log", "sample.jsonl")],
+    return pd.concat([parse_log_file(p) for p in ("samples/sample.log", "samples/sample.jsonl")],
                      ignore_index=True).sort_values("timestamp", kind="stable")
 
 
@@ -31,13 +31,13 @@ def build_pages(folder):
         (folder / target).write_text(html, encoding="utf8")
     payload = json.dumps(dict(policy=POLICY, attack=ATTACK, rules=RULES, cases=cases, events=json.loads(sample().to_json(
         orient="records", date_format="iso"))), ensure_ascii=True).replace("<", r"\u003c")
-    html = Path("demo.html").read_text(encoding="utf8")
-    mast = Path("mast.html").read_text(encoding="utf8").replace("MODE", "Demonstration")
-    mast = mast.rstrip().removesuffix("</div>") + Path("theme.html").read_text(encoding="utf8") + "</div>"
+    html = Path("web/demo/demo.html").read_text(encoding="utf8")
+    mast = Path("web/shared/mast.html").read_text(encoding="utf8").replace("MODE", "Demonstration")
+    mast = mast.rstrip().removesuffix("</div>") + Path("web/demo/theme.html").read_text(encoding="utf8") + "</div>"
     html = html.replace("<!--MAST-->", mast)
-    style = Path("soc.css").read_text(encoding="utf8")
+    style = Path("web/shared/soc.css").read_text(encoding="utf8")
     html = html.replace("/*SOC*/", style)
-    script = Path("desk.js").read_text(encoding="utf8") + "\n" + Path("lab.js").read_text(encoding="utf8") + "\n" + Path("demo.js").read_text(encoding="utf8")
+    script = Path("web/demo/desk.js").read_text(encoding="utf8") + "\n" + Path("web/demo/lab.js").read_text(encoding="utf8") + "\n" + Path("web/demo/demo.js").read_text(encoding="utf8")
     (folder / "index.html").write_text(html.replace("/*ENGINE*/", script).replace("/*DATA*/", payload),
                                   encoding="utf8")
 

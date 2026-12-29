@@ -41,7 +41,7 @@ if "WLA_USERS" in os.environ:
         st.rerun()
 if site_ui.private():
     site_ui.connections.restore()
-st.html("<style>" + (ROOT / "soc.css").read_text(encoding="utf8") + "</style>")
+st.html("<style>" + (ROOT / "web/shared/soc.css").read_text(encoding="utf8") + "</style>")
 identity, appearance = st.columns([3, 1.45], vertical_alignment="center")
 brand = identity.empty()
 theme = appearance.radio("Theme", ["Dark", "Light", "System"], horizontal=True, index=2,
@@ -53,7 +53,7 @@ label = "Demonstration" if demo else "Operational"
 section = st.session_state.setdefault("desk-"+label, {})
 mode = {"Training shop":"Live monitoring", "Live simulation":"SOC Simulation",
         "Large log lab":"SOC Simulation", "Data sources":"Live monitoring"}.get(page,page)
-mast = (ROOT / "mast.html").read_text(encoding="utf8").replace("MODE", label)
+mast = (ROOT / "web/shared/mast.html").read_text(encoding="utf8").replace("MODE", label)
 accent = "training" if demo else "operations"
 brand.html(mast.replace('class="mast"', f'class="mast {accent} soc-{theme.lower()}"'))
 if page!="Overview":
@@ -213,9 +213,9 @@ def load():
             return rows,0
         if case in CASES:
             return st.session_state.exercise, 0
-        streams = [ROOT / "sample.log"]
+        streams = [ROOT / "samples/sample.log"]
         if case == "Mixed sample":
-            streams.append(ROOT / "sample.jsonl")
+            streams.append(ROOT / "samples/sample.jsonl")
     parts = [parse_log_file(s) for s in streams]
     return (pd.concat(parts, ignore_index=True).sort_values("timestamp", kind="stable"),
             sum(part.attrs["skipped"] for part in parts))
