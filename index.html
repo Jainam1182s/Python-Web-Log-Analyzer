@@ -267,6 +267,7 @@ body:has(.rail){max-width:none;padding:0}
 <small>Review</small>
 <button id="alertsBtn">Alerts</button><button id="investigateBtn">Investigations</button>
 <button id="reportsBtn">Reports</button><button id="rulesBtn">Detection rules</button>
+<button id="backupBtn">Backup and recovery</button>
 <small>Learn</small><button id="tourBtn">Guided tour</button>
 <button id="privacyBtn">Privacy demo</button>
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#readme">Run locally ↗</a></nav></aside>
@@ -302,6 +303,11 @@ body:has(.rail){max-width:none;padding:0}
 <button id="walk">Play walkthrough</button></section>
 <label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate new run</button>
 <p>Synthetic data only. Try <strong>Identity to export</strong> to investigate four MFA prompts, a sign-in, a role change and a 12,000-record export.</p>
+<details id="backupLab"><summary>Backup and recovery · synthetic exercise</summary>
+<p>Save this simulation in memory, change the exercise, then restore it. This tab keeps one snapshot until you reload. Only use fictional notes.</p>
+<div class="row"><button id="saveLab">Create demo backup</button>
+<button id="restoreLab" disabled>Restore demo backup</button></div>
+<p id="backupResult" role="status">No demo backup yet. No database or server connection.</p></details>
 <details id="batch"><summary>Batch investigation · 100,000 or 1,000,000 events locally</summary>
 <p>In the local dashboard, select a batch exercise in Demonstration → Large log lab. Python reads the generated file in batches, orders events by time and checks all 40 rules across batches. Open a saved run to inspect matching lines or export a report.</p>
 <div class="row"><b>Batch 1 · lines 4,999–5,000</b><span>2 failed sign-ins</span></div>
@@ -522,6 +528,7 @@ function intake(el, original, cases, load) {
       focusPanel(id);
     };
   }
+  el("backupBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("backupLab")};
   el("batchBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("batch")};
   el("privacyBtn").onclick=()=>{if(el("live").hidden)switchTo("live");focusPanel(step===3?"trust":"guide")};
   for(const id of ["simulation","live","custom"])el(id+"Btn").onclick=()=>{switchTo(id);focusPanel("headline")};
@@ -872,6 +879,38 @@ function start({events, rules, cases, attack, policy, targets}) {
     link.download=name+"."+format;
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  // This page has only generated events. Nothing in the snapshot leaves this tab.
+  let demoBackup;
+  const reviewCount=()=>reviews.size+" review"+(reviews.size===1?"":"s");
+  const settings=()=>Array.from(document.querySelectorAll("#settings input"));
+  el("saveLab").onclick=()=>{
+    stop();
+    demoBackup=JSON.stringify({events,origin,minutes,limits,selected,reviews:[...reviews],
+      exercise:el("exercise").value,position:cursor.value,inputs:settings().map(x=>x.value),
+      query:el("query").value,priority:el("priority").value,
+      checks:["dedup","varied","all"].map(k=>el(k).checked)});
+    el("restoreLab").disabled=false;
+    el("backupResult").textContent="Saved "+el("exercise").value+" · "+events.length+" synthetic events · "+reviewCount()+". Try a different exercise, then restore.";
+  };
+  el("restoreLab").onclick=()=>{
+    if(!demoBackup)return;
+    stop();
+    const saved=JSON.parse(demoBackup);
+    el("exercise").value=saved.exercise;
+    el("exercise").onchange();
+    ({events,origin,minutes,limits,selected}=saved);
+    cursor.max=events.length;
+    cursor.value=saved.position;
+    stop();
+    settings().forEach((input,i)=>input.value=saved.inputs[i]);
+    ["dedup","varied","all"].forEach((k,i)=>el(k).checked=saved.checks[i]);
+    el("query").value=saved.query;
+    el("priority").value=saved.priority;
+    reviews.clear();
+    for(const [key,value] of saved.reviews)reviews.set(key,value);
+    render();
+    el("backupResult").textContent="Restored "+saved.exercise+" · "+events.length+" synthetic events · "+reviewCount()+". Settings and replay position restored.";
   };
   intake(el,events,cases,(rows,label)=>{
     el("query").value=""; el("priority").value="All";
