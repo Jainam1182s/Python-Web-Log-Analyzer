@@ -1,5 +1,7 @@
 """Test and package an allowlisted public site. Run from the project root."""
 import argparse
+import ast
+from fnmatch import fnmatchcase
 from pathlib import Path
 import shutil
 import subprocess
@@ -35,7 +37,29 @@ def run(*args, cwd=None):
     subprocess.run(args, cwd=cwd, check=True)
 
 
+def check_runtime_files():
+    """Check project imports against this repository's deny-by-default build context."""
+    patterns = [line[1:] for line in Path(".dockerignore").read_text().splitlines()
+                if line.startswith("!")]
+    modules = {p.stem: p for p in Path(".").glob("*.py")}
+    for path in modules.values():
+        if not any(fnmatchcase(path.name, pattern) for pattern in patterns):
+            continue
+        for node in ast.walk(ast.parse(path.read_text("utf8"))):
+            if isinstance(node, ast.Import):
+                imports = [item.name for item in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imports = [node.module]
+            else:
+                continue
+            for name in imports:
+                target = modules.get(name.split(".")[0])
+                if target and not any(fnmatchcase(target.name, p) for p in patterns):
+                    raise ValueError(f"Docker build excludes {target} imported by {path}")
+
+
 def build(folder):
+    check_runtime_files()
     if not shutil.which("node"):
         raise RuntimeError("Node.js is required for parity tests")
     for path, expected in FIXTURES.items():
