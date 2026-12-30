@@ -8,6 +8,8 @@ import navigation as nav
 import time
 from incident import linked, tools
 from behavior import POLICY
+from response_policy import targets, DEFAULT_TARGETS
+from ops_rules import account_chains
 from pathlib import Path
 
 import pandas as pd
@@ -304,6 +306,13 @@ def review(snap):
     df,alerts,matches,origin,dataset,masked,as_of,repeats,removed,horizon,mode,options = snap["details"]
     minutes, limits, dedup, varied = (options[x] for x in ("minutes","thresholds","dedup","varied"))
     st.caption(snap["caption"])
+    review_limits = DEFAULT_TARGETS if demo else targets()
+    if "cloud" in df.source.values or "api" in df.source.values:
+        chain = next(account_chains(df, {"thresholds": limits, "disabled": []}), None)
+        if chain:
+            st.warning(f"Critical correlation · {chain['entity']} · {chain['reason']} "
+                       f"Review within {review_limits['Critical']} minutes. "
+                       "This Operations Console preview is separate from the 40 checks.")
     top = int(alerts.risk.max()) if not alerts.empty else 0
     high = int((alerts.priority == "High").sum())
     st.html(f'<div class="brief"><strong>Investigation queue</strong><span>{high} high priority</span>'
@@ -334,7 +343,7 @@ def review(snap):
             st.write(f"{alert.priority} priority · {alert.events} matching events · "
                      f"{alert.ips} IPs · {alert.sources}")
             st.markdown(f"**Risk {alert.risk} / 100**")
-            st.caption(f"{alert.confidence} · {alert.reason}")
+            st.caption(f"{alert.confidence} · {alert.reason} · Review target {review_limits[alert.priority]} min")
             if alert.critical:
                 st.warning("Critical asset involved")
             if alert.technique:
@@ -366,6 +375,7 @@ def review(snap):
                           generated_utc=as_of.isoformat(), events_analyzed=len(df),
                           range_minutes=(horizon or None) if mode=="Live monitoring" else None,
                           source=origin + (" (masked)" if masked else ""), incident=incident, window_minutes=minutes, thresholds=limits,
+                          review_target_minutes=review_limits[alert.priority],
                           finding=json.loads(alerts.loc[[alert.Index]].to_json(
                               orient="records", date_format="iso"))[0],
                           context=json.loads(related.to_json(orient="records", date_format="iso")))

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Web Log Analyzer | Operational</title>
-<link rel="stylesheet" href="console.css"><link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="shield.svg" type="image/svg+xml"><link rel="stylesheet" href="console.css"><link rel="manifest" href="app.webmanifest">
 <header><strong>Web Log Analyzer</strong> <small>OPERATIONAL</small></header>
 <h1>Operations center</h1>
 <form id="login"><label>Personal access key <input type="password" id="key" autocomplete="off" required></label><button>Sign in</button></form>
@@ -10,7 +10,11 @@
 <nav><button id="refresh">Refresh</button><button id="notify">Enable mobile alerts</button><button id="logout">Sign out</button></nav>
 <p id="health"></p><div id="metrics"></div><details id="inputs" hidden><summary>Storage and source activity</summary><div id="activity"></div></details>
 <section><h2>Incident queue</h2>
-<select id="filter" aria-label="Filter status"><option value="">All states</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select>
+<p id="targets"></p>
+<nav aria-label="Incident filters">
+<select id="level" aria-label="Filter priority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
+<label><input type="checkbox" id="late"> Overdue only</label>
+<select id="filter" aria-label="Filter status"><option value="">All states</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></nav>
 <div id="alerts"></div><button id="older">Older incidents</button></section>
 <section id="investigate"><h2>Evidence search</h2>
 <p>Combine exact matches. Dates include the full UTC day.</p>

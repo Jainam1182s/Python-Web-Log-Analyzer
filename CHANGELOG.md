@@ -1,5 +1,11 @@
 # Web Log Analyzer
 
+## SIEM investigation workflow
+
+- Correlate failed logins, a successful sign-in and a sensitive action across identity and cloud sources. Try the synthetic exercise locally or in the public lab.
+- Prioritize open incidents with configurable deadlines. Review verified evidence and recent changes before saving a decision.
+- Check for quiet sources, protect against stale console edits and retain incident review metadata until case removal.
+
 ## Maintenance and verification
 
 - Updated the OpenTelemetry log, metric and trace exporters in the Caddy build. Rebuild the edge image to apply the fixes.

@@ -5,7 +5,7 @@ from secrets import token_hex
 
 from events import frame, normalize
 
-CASES = ["Normal browsing", "Sign-in review", "Application errors", "Firewall denials", "Missing pages", "Cross-account review", "Repeated records"]
+CASES = ["Normal browsing", "Sign-in review", "Application errors", "Firewall denials", "Missing pages", "Cross-account review", "Repeated records", "Failed sign-ins to export"]
 
 
 def generate(case, *, now=None, ref=None):
@@ -20,10 +20,12 @@ def generate(case, *, now=None, ref=None):
     if case == "Normal browsing":
         for path in ["/", "/journal.html", "/pen.html", "/cart.html"]:
             add("access", "request", status=200, url=path)
-    elif case == "Sign-in review":
+    elif case in ("Sign-in review", "Failed sign-ins to export"):
         for host in (10, 10, 11):
             add("auth", "failure", host)
         add("auth", "success", 11)
+        if case == "Failed sign-ins to export":
+            add("cloud", "export", 11, records=800, asset="billing")
     elif case == "Application errors":
         for _ in range(3):
             add("access", "request", url="/checkout", status=503)

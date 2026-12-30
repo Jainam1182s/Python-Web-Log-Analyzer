@@ -8,6 +8,7 @@ import time
 import sqlite3
 import shutil
 import ops_reports
+from response_policy import targets, overdue
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -75,6 +76,10 @@ def summary(user=read):
         oldest = db.execute("SELECT received FROM events WHERE id>? ORDER BY id LIMIT 1",
                             (get(db,"cursor",0),)).fetchone()
         result["wait_seconds"] = max(0,int(time.time())-oldest[0]) if oldest else 0
+        limits = targets()
+        clause, params = overdue(int(time.time()), limits)
+        result["review_minutes"] = limits
+        result["overdue"] = db.execute("SELECT count(*) FROM alerts WHERE "+clause, params).fetchone()[0]
         result["cloud_skips"] = get(db,"cloud_skips",0)
         result["rejected_batches"] = get(db,"rejected_batches",0)
         if user[0]=="admin":
@@ -82,46 +87,81 @@ def summary(user=read):
             result["free_mb"] = shutil.disk_usage(Path(path).parent).free//1048576
             result["inputs"] = {r[0][11:]:int(r[1]) for r in db.execute(
                 "SELECT k,v FROM state WHERE k GLOB 'last_input/*' ORDER BY CAST(v AS INTEGER) LIMIT 20")}
+            quiet = int(os.getenv("WLA_QUIET_MINUTES", "30"))
+            if not 1 <= quiet <= 10080:
+                raise ValueError("WLA_QUIET_MINUTES must be 1 to 10080")
+            result["quiet_minutes"] = quiet
+            result["quiet_count"] = db.execute(
+                "SELECT count(*) FROM state WHERE k GLOB 'last_input/*' AND CAST(v AS INTEGER)<=?",
+                (int(time.time())-quiet*60,)).fetchone()[0]
             result.update(policy=get(db,"policy",DEFAULT),names=NAMES,limits=LIMITS,
                           audit=[dict(r) for r in db.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")])
         return result
 
 
 @app.get("/alerts")
-def alerts(before: int=2**63-1, status: str="", user=read):
+def alerts(before: int=2**63-1, status: str="", priority: str="", late: bool=False, user=read):
+    limits = targets()
+    now = int(time.time())
+    if not 0 < before < 2**63 or (priority and priority not in limits) or (status and status not in STATES):
+        raise HTTPException(422, "Invalid queue filter")
     with database() as db:
-        sql = "SELECT * FROM alerts WHERE id<?"
+        sql = ("SELECT alerts.*,coalesce((SELECT max(id) FROM reviews WHERE alert=alerts.id),0) "
+               "AS revision FROM alerts WHERE id<?")
         if user[0]=="viewer":
             sql = "SELECT id,created,rule,priority,status,owner FROM alerts WHERE id<?"
         args = [before]
         if status:
             sql+=" AND status=?"
             args.append(status)
-        return [dict(r) for r in db.execute(sql+" ORDER BY id DESC LIMIT 50",args)]
+        if priority:
+            sql+=" AND priority=?"
+            args.append(priority)
+        if late:
+            clause, values = overdue(now, limits)
+            sql+=" AND "+clause
+            args.extend(values)
+        rows = [dict(r) for r in db.execute(sql+" ORDER BY id DESC LIMIT 50",args)]
+        for row in rows:
+            if row["status"] == "Open" and row["priority"] in limits:
+                row["due"] = row["created"] + limits[row["priority"]]*60
+                row["late"] = row["due"] <= now
+        return rows
 
 
 @app.post("/incident/{number}")
 def update(number:int, body:dict, user=write):
     state,owner,note = [body.get(k) for k in ("status","owner","note")]
+    if not 0 < number < 2**63 or ("revision" in body and type(body["revision"]) is not int):
+        raise HTTPException(422, "Invalid review")
     if state not in STATES or not isinstance(owner,str) or not re.fullmatch(r"[\w.-]{0,48}",owner) or not isinstance(note,str) or len(note)>1000:
         raise HTTPException(422,"Invalid incident")
     with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        revision = db.execute("SELECT coalesce(max(id),0) FROM reviews WHERE alert=?", (number,)).fetchone()[0]
+        if body.get("revision", revision) != revision:
+            raise HTTPException(409, "A colleague changed this incident. Copy your notes and refresh before saving.")
         if not db.execute("UPDATE alerts SET status=?,owner=?,note=? WHERE id=?",
                           (state,owner,note,number)).rowcount:
             raise HTTPException(404)
+        db.execute("INSERT INTO reviews(alert,at,actor,status,owner) VALUES (?,?,?,?,?)",
+                   (number, int(time.time()), user[1], state, owner))
         audit(db,user[1],f"#{number} {state} assigned to {owner}")
     return {"saved":True}
 
 
-@app.get("/incident/{number}/report/{kind}")
-def export_incident(number:int, kind:str, user=write):
-    if kind not in ("pdf","csv") or not 0 < number < 2**63:
-        raise HTTPException(404,"Unknown report")
+def verified_context(number, revision=None):
+    if not 0 < number < 2**63:
+        raise HTTPException(404, "Unknown incident")
     with database() as db:
         db.execute("BEGIN")
         case = db.execute("SELECT * FROM alerts WHERE id=?", (number,)).fetchone()
         if not case:
             raise HTTPException(404,"Incident not found")
+        history = [dict(r) for r in db.execute(
+            "SELECT id,at,actor,status,owner FROM reviews WHERE alert=? ORDER BY id DESC LIMIT 25", (number,))]
+        if revision is not None and revision != (history[0]["id"] if history else 0):
+            raise HTTPException(409, "Review changed. Refresh the incident before exporting.")
         try:
             context = ops_reports.evidence(db,case)
         except (ValueError, KeyError, TypeError, OverflowError, sqlite3.OperationalError):
@@ -131,6 +171,23 @@ def export_incident(number:int, kind:str, user=write):
         raise HTTPException(409,"No retained evidence for this incident.")
     if count > ops_reports.LIMIT:
         raise HTTPException(409,"More than 5,000 related events. Use evidence search to narrow the review.")
+    return case, context, history
+
+
+@app.get("/incident/{number}/timeline")
+def timeline(number:int, user=write):
+    case, (rows, start, end), history = verified_context(number)
+    with database() as db:
+        audit(db,user[1],f"Reviewed verified timeline #{number}")
+    return dict(events=rows[:50], total=len(rows), start=start, end=end, reviews=history)
+
+
+@app.get("/incident/{number}/report/{kind}")
+def export_incident(number:int, kind:str, revision:int | None=None, user=write):
+    if kind not in ("pdf","csv"):
+        raise HTTPException(404,"Unknown report")
+    case, context, _ = verified_context(number, revision)
+    count = len(context[0])
     data = ops_reports.render(case,context,kind)
     with database() as db:
         audit(db,user[1],f"Exported #{number} {kind.upper()} / {count} records / SHA-256 {sha256(data).hexdigest()}")

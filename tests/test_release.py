@@ -56,6 +56,12 @@ class ReleaseTests(unittest.TestCase):
         script="\n".join(Path(n).read_text("utf8") for n in ["web/demo/desk.js","web/demo/lab.js","web/demo/demo.js"])+r"""
 const assert=require("node:assert/strict");
 const {rows,rules}=JSON.parse(require("fs").readFileSync(0,"utf8"));
+const chain=["failure","failure","failure","success","export"].map((action,i)=>({
+  timestamp:new Date(i*10000).toISOString(),action,account:"demo"}));
+assert.ok(chainPreview(chain,3));
+assert.ok(!chainPreview(chain.slice(0,4),3));
+assert.ok(!chainPreview(chain,4));
+assert.ok(!chainPreview([...chain.slice(0,4),{...chain[4],account:"other"}],3));
 const masked=aliases(rows);
 assert.notEqual(masked[0].ip,rows[0].ip);
 assert.notEqual(masked[0].url,rows[0].url);

@@ -45,7 +45,8 @@ class PlatformTests(unittest.TestCase):
     def test_exercises(self):
         expected = [set(), {"Account failures", "Success after failures", "Session IP changes"},
                     {"Application errors", "Server errors"}, {"Firewall denials"}, {"Missing paths"}, {"Failures across accounts"},
-                    {"Missing paths", "Account failures"}]
+                    {"Missing paths", "Account failures"},
+                    {"Account failures", "Success after failures", "Session IP changes"}]
         self.assertEqual(len(CASES), len(expected))
         for case, names in zip(CASES, expected):
             df = generate(case)
@@ -59,6 +60,8 @@ class PlatformTests(unittest.TestCase):
         app = dashboard_test(self).run()
         app.selectbox(key="area").set_value("Demonstration").run()
         app.radio(key="workspace").set_value("SOC Simulation").run()
+        app.selectbox(key="exercise_choice").set_value("Failed sign-ins to export").run()
+        self.assertTrue(any("Critical correlation" in w.value for w in app.warning))
         app.selectbox(key="exercise_choice").set_value("Application errors").run()
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[-1].value, "2")

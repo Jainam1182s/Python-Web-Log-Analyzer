@@ -27,7 +27,7 @@ def process(db):
         groups.setdefault(bucket.isoformat()[:16],[]).append(row)
     for minute,new in groups.items():
         base = datetime.fromisoformat(minute).replace(tzinfo=timezone.utc)
-        lower,upper = [(base+timedelta(minutes=n)).isoformat(timespec="milliseconds") for n in (-30,10)]
+        lower,upper = [(base+timedelta(minutes=n)).isoformat(timespec="milliseconds") for n in (-30,15)]
         context = db.execute("SELECT * FROM events WHERE stamp>=? AND stamp<? AND id<=? ORDER BY stamp DESC LIMIT 10001",
                              (lower,upper,end_id)).fetchall()
         if len(context)>10000:
@@ -38,7 +38,7 @@ def process(db):
         events = [correlation_row(json.loads(r["payload"]), r["origin"], r["id"])
                   for r in records.values()]
         for f in evaluate(events, config, base-timedelta(minutes=5)):
-            # Earlier records are context. Late arrivals may also affect the following five minutes.
+            # Earlier records are context. Two successive five-minute stages can follow a late event.
             if f["end"][:16]<minute:
                 continue
             signature = json.dumps([f["rule"],f["entity"],f["end"][:16]])
@@ -71,6 +71,7 @@ def maintain(db,now):
     cutoff = int(now.timestamp())-86400*days
     db.execute("DELETE FROM events WHERE received<? AND id<=?",(cutoff,get(db,"cursor",0)))
     db.execute("DELETE FROM alerts WHERE created<? AND status IN ('Resolved','False positive') AND id NOT IN (SELECT alert FROM outbox)",(cutoff,))
+    db.execute("DELETE FROM reviews WHERE NOT EXISTS (SELECT 1 FROM alerts WHERE alerts.id=reviews.alert)")
     db.execute("DELETE FROM reports WHERE created<?",(cutoff,))
     db.execute("DELETE FROM audit WHERE at<?",(cutoff,))
     audit(db,"worker","Retention applied: "+str(days)+" days")

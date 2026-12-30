@@ -9,6 +9,7 @@ from scenarios import CASES, generate, identity_case
 from behavior import POLICY
 from analyzer import RULES
 from triage import ATTACK
+from response_policy import DEFAULT_TARGETS
 from parser import parse_log_file
 
 
@@ -29,7 +30,7 @@ def build_pages(folder):
         html = html.replace('<a href="retired.html">Retired item</a>', '<a href="./">SOC lab</a>')
         html = html.replace("Each page visit makes a real HTTP request. Check the monitoring dashboard for its status.", "Training storefront. Use the SOC lab to measure HTTP responses.")
         (folder / target).write_text(html, encoding="utf8")
-    payload = json.dumps(dict(policy=POLICY, attack=ATTACK, rules=RULES, cases=cases, events=json.loads(sample().to_json(
+    payload = json.dumps(dict(targets=DEFAULT_TARGETS, policy=POLICY, attack=ATTACK, rules=RULES, cases=cases, events=json.loads(sample().to_json(
         orient="records", date_format="iso"))), ensure_ascii=True).replace("<", r"\u003c")
     html = Path("web/demo/demo.html").read_text(encoding="utf8")
     mast = Path("web/shared/mast.html").read_text(encoding="utf8").replace("MODE", "Demonstration")

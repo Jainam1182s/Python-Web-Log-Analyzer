@@ -1,5 +1,6 @@
 """Shared worker and preview policy. No evaluation of user expressions."""
-from datetime import datetime
+from collections import deque
+from datetime import datetime, timedelta
 from ipaddress import ip_address
 import json
 import re
@@ -78,6 +79,38 @@ def correlation_row(event, origin, record_id):
     return event
 
 
+def account_chains(df, config):
+    """Correlate strictly ordered stages on deduplicated event time."""
+    base = "Success after failures"
+    if base in config["disabled"]:
+        return
+    minimum = config["thresholds"].get(base, LIMITS[base])
+    span = timedelta(minutes=5)
+    failures, logins = {}, {}
+    for event in df.itertuples():
+        account, now = event.account, event.timestamp
+        if not account:
+            continue
+        if event.source == "auth" and event.action == "failure":
+            if account not in failures:
+                failures[account] = deque(maxlen=minimum)
+            failures[account].append(now)
+        elif event.source == "auth" and event.action == "success":
+            logins.pop(account, None)
+            prior = failures.pop(account, ())
+            if len(prior) == minimum and now-prior[0] <= span and prior[-1] < now:
+                logins[account] = prior[0], now
+        elif (account in logins and event.source in ("api", "cloud") and
+              event.action in ("role_change", "export", "sensitive_read")):
+            first, login = logins[account]
+            if login < now <= login+span:
+                yield dict(rule="Failed sign-ins to sensitive activity", group="account",
+                           priority="Critical", entity=account, start=first.isoformat(),
+                           end=now.isoformat(), login=login.isoformat(), threshold=minimum,
+                           reason=f"At least {minimum} failures within five minutes before sign-in, "
+                                  f"then {event.action} within five minutes. Verify the session and approval.")
+
+
 def evaluate(rows,config,window_start=None):
     sigma = validate(config)
     df,_ = prepare_events(frame(rows, include_id=True))
@@ -85,6 +118,7 @@ def evaluate(rows,config,window_start=None):
     found = detect(window,thresholds=config["thresholds"],varied_paths=True)
     results = [f for f in json.loads(found.to_json(orient="records",date_format="iso"))
                if f["rule"] not in config["disabled"]]
+    results.extend(account_chains(df, config))
     identities = {}
     indicators = set(config["indicators"])
     for row in sorted(rows,key=lambda r:r["timestamp"]):

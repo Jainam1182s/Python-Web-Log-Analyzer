@@ -197,6 +197,90 @@ class Operations(unittest.TestCase):
                     store.pull(db,"site_batches")
                 self.assertEqual({r["origin"] for r in store.search(db,"ip","")},{"collector","site/example.invalid"})
 
+    def critical_case(self):
+        self.rows = self.rows[:4] + [dict(self.rows[3], event_id="export", source="cloud",
+                      action="export", timestamp="2026-10-10T09:03:00Z", records=800)]
+        self.feed()
+        with store.database() as db:
+            worker.process(db)
+        result = self.call("/alerts?priority=Critical").json()
+        self.assertEqual(len(result), 1)
+        return result[0]
+
+    def test_late_first_failure(self):
+        original = self.rows[:4]
+        timestamps = ("09:04:01","09:04:02","09:04:03","09:09:01")
+        for row, stamp in zip(original, timestamps):
+            row["timestamp"] = "2026-10-10T"+stamp+"Z"
+        self.rows = original[1:]+[dict(original[3], event_id="late", source="cloud",
+                                  timestamp="2026-10-10T09:14:01Z", action="export")]
+        self.feed()
+        with store.database() as db:
+            worker.process(db)
+        self.assertEqual(self.call("/alerts?priority=Critical").json(), [])
+        self.rows = original[:1]
+        self.feed()
+        with store.database() as db:
+            worker.process(db)
+        self.assertEqual(len(self.call("/alerts?priority=Critical").json()), 1)
+
+    def test_due_and_source_health(self):
+        case = self.critical_case()
+        with store.database() as db:
+            store.put(db, "last_input/agent/agent", case["created"])
+        with patch.dict(os.environ, WLA_QUIET_MINUTES="2", WLA_REVIEW_CRITICAL="2"):
+            with patch("ops_api.time.time", return_value=case["created"]+119):
+                self.assertEqual(self.call("/alerts?late=true&priority=Critical").json(), [])
+            with patch("ops_api.time.time", return_value=case["created"]+120):
+                self.assertEqual(self.call("/summary").json()["quiet_count"], 1)
+                self.assertNotIn("quiet_count", self.call("/summary","viewer").json())
+                due = self.call("/alerts?late=true").json()
+                self.assertEqual(self.call("/summary").json()["overdue"], len(due))
+                self.assertIn(case["id"], [r["id"] for r in due if r["late"]])
+                self.assertEqual(self.call("/alerts?priority=unknown").status_code, 422)
+
+    def test_review_conflict_and_history(self):
+        case = self.critical_case()
+        url = "/incident/"+str(case["id"])
+        body = dict(status="Investigating", revision=case["revision"], owner="soc", note="sensitive")
+        self.assertEqual(self.call(url, "analyst", body).status_code, 200)
+        self.assertEqual(self.call(url, "admin", dict(body,status="Resolved")).status_code, 409)
+        self.assertEqual(self.call(url+"/report/pdf?revision=0").status_code, 409)
+        self.assertEqual(self.call(url+"/timeline","viewer").status_code, 403)
+        self.assertEqual(self.call(url+"/timeline","agent").status_code, 403)
+        result = self.call(url+"/timeline","analyst").json()
+        self.assertEqual(result["total"], 5)
+        self.assertEqual(result["events"][-1]["action"], "export")
+        self.assertEqual([r["actor"] for r in result["reviews"]], ["analyst"])
+        self.assertNotIn("sensitive", str(result["reviews"]))
+        self.assertEqual(self.call("/alerts?status=Open&priority=Critical").json(), [])
+        with store.database() as db:
+            db.execute("UPDATE events SET payload='{}' WHERE id=1")
+        self.assertEqual(self.call(url+"/timeline").status_code, 409)
+
+    def test_review_retention(self):
+        case = self.critical_case()
+        self.call("/incident/"+str(case["id"]), "analyst", dict(status="Resolved",owner="",note=""))
+        with store.database() as db:
+            db.execute("DELETE FROM outbox")
+            worker.maintain(db, datetime.now(timezone.utc)+timedelta(days=32))
+            self.assertEqual(db.execute("SELECT count(*) FROM reviews").fetchone()[0], 0)
+
+    def test_account_chain(self):
+        rows = [normalize(json.dumps(r)) for r in self.rows[:4]]
+        action = dict(rows[-1], source="cloud", action="export", timestamp="2026-10-10T09:06:30+00:00")
+        def chains(events, **policy):
+            return [f for f in rules.evaluate(events, dict(rules.DEFAULT, **policy))
+                    if f["rule"] == "Failed sign-ins to sensitive activity"]
+        hit, = chains([action]+rows)
+        self.assertEqual((hit["priority"], hit["entity"]), ("Critical", "user-17"))
+        for wrong in (dict(action, account="other"), dict(action, timestamp=rows[-1]["timestamp"]),
+                      dict(action, timestamp="2026-10-10T09:06:30.001Z")):
+            self.assertFalse(chains(rows+[wrong]))
+        self.assertFalse(chains([rows[0]]*3+rows[-1:]+[action]))
+        self.assertFalse(chains(rows+[action], disabled=["Success after failures"]))
+        self.assertFalse(chains(rows+[action], thresholds={"Success after failures":4}))
+
     def test_rules(self):
         self.assertEqual(len(rules.NAMES),40)
         config = dict(rules.DEFAULT,sigma="title: Login\nlogsource: {product: wla}\ndetection:\n  selection: {action: success}\n  condition: selection",

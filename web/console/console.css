@@ -15,4 +15,8 @@ button{color:var(--accent);font-weight:600}
 textarea{display:block;width:100%;margin:10px 0}
 pre{white-space:pre-wrap;font-size:14px}
 .check{border-bottom:1px solid var(--line);padding:8px 0}
+.overdue{font-weight:700;color:#b42a12}
+@media(prefers-color-scheme:dark){.overdue{color:#ffab92}}
+#alerts details details{padding:9px}
+#alerts select,#alerts input{margin:8px 4px 0 0}
 #message{position:sticky;top:0;background:var(--bg);font-weight:600}

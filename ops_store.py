@@ -22,6 +22,12 @@ CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, fingerpr
  created INTEGER, rule TEXT, priority TEXT, entity TEXT, detail TEXT,
  status TEXT DEFAULT 'Open', owner TEXT DEFAULT '', note TEXT DEFAULT '');
 CREATE INDEX IF NOT EXISTS lifecycle ON alerts(status,id);
+CREATE INDEX IF NOT EXISTS by_status ON alerts(status,id);
+CREATE INDEX IF NOT EXISTS by_review_due ON alerts(status,priority,created);
+CREATE INDEX IF NOT EXISTS by_creation ON alerts(created);
+CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY AUTOINCREMENT, alert INTEGER NOT NULL,
+ at INTEGER NOT NULL, actor TEXT NOT NULL, status TEXT NOT NULL, owner TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS by_incident ON reviews(alert,id);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER,actor TEXT,action TEXT);
 CREATE TABLE IF NOT EXISTS reports(period TEXT PRIMARY KEY, created INTEGER, summary TEXT);
 CREATE TABLE IF NOT EXISTS outbox(alert INTEGER,channel TEXT,attempt INTEGER DEFAULT 0,

@@ -78,7 +78,18 @@ function identityPreview(events, policy, minutes) {
   return alerts;
 }
 
-function start({events, rules, cases, attack, policy}) {
+// Only the five-event synthetic exercise uses this guided preview.
+function chainPreview(rows, threshold) {
+  if(rows.length!==5)return false;
+  const [a,b,c,login,operation]=rows;
+  const at=e=>Date.parse(e.timestamp);
+  return threshold<=3 && rows.every(e=>e.account===login.account) &&
+    [a,b,c].every(e=>e.action==="failure" && at(e)<at(login) && at(login)-at(e)<=300000) &&
+    login.action==="success" && operation.action==="export" &&
+    at(operation)>at(login) && at(operation)-at(login)<=300000;
+}
+
+function start({events, rules, cases, attack, policy, targets}) {
   const el = id => document.getElementById(id);
   const node = (tag,text) => {
     const item = document.createElement(tag);
@@ -147,6 +158,12 @@ function start({events, rules, cases, attack, policy}) {
     visible=batch.events;
     const removed=dedup?batch.repeats:0;
     el("quality").textContent=visible.length+" analyzed · "+batch.repeats+" identical repeats · "+removed+" excluded · 404 path minimum "+(varied?2:1);
+    const exercise=origin==="Synthetic · Failed sign-ins to export";
+    const chain=exercise && chainPreview(visible,limits["Success after failures"]??3);
+    el("chain").hidden=!exercise;
+    el("chain").textContent=chain ?
+      "Critical correlation · Three failed sign-ins, one successful sign-in and an export of 800 records. Review within "+targets.Critical+" minutes. Confirm the session and export approval. Separate from the core findings." :
+      "Operations Console preview · Watch for failures, a successful sign-in and an export on the same account. Each stage has a five-minute window.";
     findings = analyze(visible,rules,minutes,limits,varied);
     for(const a of findings)a.technique=attack[a.rule]||"";
     if(origin==="Synthetic · Identity to export")
@@ -246,11 +263,11 @@ function start({events, rules, cases, attack, policy}) {
       a.start<=chosen.end && a.end>=chosen.start).map(clean):[];
     el("linked").textContent=chosen?[chosen.confidence||"Indicator",chosen.critical?"Critical asset (+15)":"",
       timeline.length>1?"Overlapping findings · "+timeline.map(a=>a.rule).join(" / "):""].filter(Boolean).join(" · "):"";
-    report={timeline,duplicate_count:batch.repeats,excluded_duplicates:removed,deduplicate:dedup,minimum_404_paths:varied?2:1,generated_utc:new Date().toISOString(),events_analyzed:visible.length,source:origin,window_minutes:minutes,
+    report={timeline,review_target_minutes:chosen?targets[chosen.priority]:null,duplicate_count:batch.repeats,excluded_duplicates:removed,deduplicate:dedup,minimum_404_paths:varied?2:1,generated_utc:new Date().toISOString(),events_analyzed:visible.length,source:origin,window_minutes:minutes,
       thresholds:Object.fromEntries(rules.map(r=>[r[0],limits[r[0]]??r[4]])),
       finding:chosen?clean(chosen):null,context:rows.map(e=>({...e,evidence:chosen?.hits.includes(e)?"Match":"Context"}))};
     el("incident").hidden=!chosen;
-    el("risk").textContent=chosen?"Risk "+chosen.risk+" / 100":"";
+    el("risk").textContent=chosen?"Risk "+chosen.risk+" / 100 · Review target "+targets[chosen.priority]+" min":"";
     el("technique").textContent=chosen?.technique?"ATT&CK hypothesis · "+chosen.technique:"";
     if(chosen?.technique){
       const link=node("a",el("technique").textContent);

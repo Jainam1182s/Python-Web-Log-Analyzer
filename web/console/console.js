@@ -25,19 +25,45 @@ async function api(path, body){
 function incident(row){
   const card=node("details","");
   card.append(node("summary","#"+row.id+" · "+row.priority+" · "+row.rule+" / "+row.status+(row.owner?" / "+row.owner:"")));
-  card.append(node("p",stamp(row.created)));
+  card.append(node("p","Created "+stamp(row.created)));
+  if(row.due){
+    const due=node("p",(row.late?"Overdue since ":"Review by ")+stamp(row.due));
+    due.className=row.late?"overdue":"";
+    card.append(due);
+  }
   if(role==="viewer") return card;
-  card.append(json(JSON.parse(row.detail)));
+  const detail=JSON.parse(row.detail);
+  const raw=node("details","");
+  raw.append(node("summary","Detection details"),json(detail));
+  const inspect=node("button","View verified timeline");
+  const evidence=node("div","");
+  inspect.onclick=action(async()=>{
+    const data=await api("incident/"+row.id+"/timeline");
+    evidence.replaceChildren(node("h3","Verified context · "+data.events.length+" of "+data.total),
+      node("p","Related records can be benign. The CSV includes all retained context within the export limit."));
+    for(const e of data.events){
+      const item=node("details","");
+      item.append(node("summary",[e.timestamp,e.source,e.status||e.action,e.account||e.ip].join(" · ")),json(e));
+      evidence.append(item);
+    }
+    evidence.append(node("h3","Review history · latest 25"));
+    if(!data.reviews.length)evidence.append(node("p","No recorded changes."));
+    for(const h of data.reviews)evidence.append(node("p",[stamp(h.at),h.actor,h.status,h.owner||"Unassigned"].join(" · ")));
+  });
+  card.append(node("p",row.entity+" · "+(detail.reason||detail.next_check||row.rule)),raw,inspect,evidence);
   const state=$("filter").cloneNode(true),owner=node("input",""),note=node("textarea",""),save=node("button","Save review");
   state.removeAttribute("id");
   state.firstElementChild.remove();
   state.value=row.status;
+  state.setAttribute("aria-label","Status");
+  owner.setAttribute("aria-label","Owner alias");
+  note.setAttribute("aria-label","Evidence and decision");
   owner.placeholder="Owner alias";
   owner.value=row.owner;
   note.placeholder="Evidence and decision";
   note.value=row.note;
   save.onclick=action(async()=>{
-    await api("incident/"+row.id,{status:state.value,owner:owner.value,note:note.value});
+    await api("incident/"+row.id,{revision:row.revision,status:state.value,owner:owner.value,note:note.value});
     await refresh(false);
   });
   const tools=node("nav","");
@@ -49,7 +75,7 @@ function incident(row){
         throw Error("Save your review before downloading.");
       button.disabled=true;
       try{
-        const response=await fetch("/incident/"+row.id+"/report/"+kind,{
+        const response=await fetch("/incident/"+row.id+"/report/"+kind+"?revision="+row.revision,{
           headers:{Authorization:"Bearer "+token},cache:"no-store"});
         if(response.status===403){location.reload();return}
         if(!response.ok) throw Error((await response.json()).detail||"Export failed");
@@ -66,7 +92,9 @@ function incident(row){
   return card;
 }
 async function queue(older=false){
-  const rows=await api("alerts?status="+encodeURIComponent($("filter").value)+(older?"&before="+cursor:""));
+  const params=new URLSearchParams({priority:$("level").value,status:$("filter").value,late:$("late").checked});
+  if(older)params.set("before",cursor);
+  const rows=await api("alerts?"+params);
   if(!older) $("alerts").replaceChildren();
   if(!older&&!rows.length) $("alerts").append(node("p","No matching incidents."));
   $("alerts").append(...rows.map(incident));
@@ -129,11 +157,13 @@ async function refresh(reset=true){
     (d.error?" / "+d.error:"")+(d.gap?" / Source ID gap at "+stamp(d.gap):"")+(d.overflow?" · Context truncated at "+stamp(d.overflow):"");
   $("inputs").hidden=role!=="admin";
   if(role==="admin"){
+    $("inputs").querySelector("summary").textContent="Storage and source activity · "+d.quiet_count+" quiet";
     $("activity").replaceChildren(node("p",d.free_mb+" MiB free on journal drive"),
-      node("p","Last new event by origin (up to 20, quietest first). Silence can also mean no traffic."),
+      node("p",d.quiet_count+" sources quiet for at least "+d.quiet_minutes+" min. Check expected traffic and collector connectivity. Showing up to 20 sources, quietest first."),
       ...Object.entries(d.inputs).map(([name,t])=>node("p",name+" / "+stamp(t))));
   }
-  $("metrics").replaceChildren(...Object.entries({Queued:d.pending,"Oldest wait":d.wait_seconds+" s","Rejected batches":d.rejected_batches,"Cloud skips":d.cloud_skips,"Pending deliveries":d.notifications,...d.counts}).map(([k,v])=>node("span",k+" · "+v)));
+  $("targets").textContent="Open incidents · Review within "+Object.entries(d.review_minutes).map(([p,t])=>p+" "+t+" min").join(" / ");
+  $("metrics").replaceChildren(...Object.entries({Overdue:d.overdue,Queued:d.pending,"Oldest wait":d.wait_seconds+" s","Rejected batches":d.rejected_batches,"Cloud skips":d.cloud_skips,"Pending deliveries":d.notifications,...d.counts}).map(([k,v])=>node("span",k+" · "+v)));
   $("reports").replaceChildren(...d.reports.map(r=>node("p",r.period+" / "+(Object.entries(JSON.parse(r.summary)).map(([k,v])=>k+" "+v).join(", ")||"No alerts recorded"))));
   if(role==="admin"){
     if(reset) configure(d);
@@ -144,7 +174,13 @@ async function refresh(reset=true){
 $("login").onsubmit=action(async()=>{token=$("key").value;$("key").value="";await refresh()});
 $("logout").onclick=()=>location.reload();
 $("refresh").onclick=action(()=>refresh());
-$("filter").onchange=action(()=>queue());
+$("filter").onchange=$("level").onchange=action(()=>queue());
+$("late").onchange=action(()=>{
+  $("filter").disabled=$("late").checked;
+  if($("late").checked)$("filter").value="Open";
+  else $("filter").value="";
+  return queue();
+});
 $("older").onclick=action(()=>queue(true));
 $("search").onsubmit=action(()=>records());
 $("more").onclick=action(()=>records(true));

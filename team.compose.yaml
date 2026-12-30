@@ -17,6 +17,11 @@ services:
     command: ["python","-m","uvicorn","ops_api:app","--host","0.0.0.0","--port","8080","--no-access-log"]
     environment:
       WLA_USERS: ${WLA_USERS:?Required}
+      WLA_REVIEW_CRITICAL: ${WLA_REVIEW_CRITICAL:-15}
+      WLA_REVIEW_HIGH: ${WLA_REVIEW_HIGH:-60}
+      WLA_REVIEW_MEDIUM: ${WLA_REVIEW_MEDIUM:-240}
+      WLA_REVIEW_LOW: ${WLA_REVIEW_LOW:-1440}
+      WLA_QUIET_MINUTES: ${WLA_QUIET_MINUTES:-30}
       WLA_EVIDENCE_KEY: ${WLA_EVIDENCE_KEY:?Required}
     volumes: ["journal:/opt/analyzer/data"]
     restart: unless-stopped
