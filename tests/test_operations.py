@@ -99,6 +99,40 @@ class Operations(unittest.TestCase):
             db.execute("DELETE FROM events")
         self.assertEqual(self.call(path+"csv").status_code,409)
 
+    def test_same_time_agent_events(self):
+        row = dict(source="access", timestamp="2026-01-01T00:00:00Z",
+                   ip="192.0.2.1", status=401, url="/account")
+        self.rows = [dict(row, event_id=str(i)) for i in range(4)]
+        self.assertEqual(self.feed()["accepted"], 4)
+        self.assertEqual(self.feed()["accepted"], 0)
+        self.assertEqual(self.call("/policy", "admin", rules.DEFAULT).json(), [])
+        self.rows.append(dict(row, event_id="4"))
+        self.assertEqual(self.feed()["accepted"], 1)
+        self.assertEqual(self.feed()["accepted"], 0)
+        self.assert_detection("Repeated denials", 5)
+
+    def assert_detection(self, rule, count):
+        preview = self.call("/policy", "admin", rules.DEFAULT).json()
+        self.assertEqual([f["events"] for f in preview if f["rule"] == rule], [count])
+        with store.database() as db:
+            worker.process(db)
+            found = db.execute("SELECT detail FROM alerts WHERE rule=?", (rule,))
+            self.assertEqual([json.loads(r[0])["events"] for r in found], [count])
+
+    def test_identical_imports_without_ids(self):
+        row = normalize(json.dumps(login("Failure")))
+        for origin in ("site/test", "collector"):
+            events = [rules.correlation_row(row, origin, i) for i in range(3)]
+            self.assertEqual(rules.evaluate(events, rules.DEFAULT), [])
+
+    def test_same_time_cloud_events(self):
+        now = datetime.now(timezone.utc)
+        page = [dict(login("Failure"), eventID=str(i)) for i in range(3)]
+        with store.database() as db, patch("ops_cloud.pages", return_value=[page]):
+            self.assertEqual(ops_cloud.sync(db, "aws", "test", now), (3, 0))
+            self.assertEqual(ops_cloud.sync(db, "aws", "test", now), (0, 0))
+        self.assert_detection("Account failures", 3)
+
     def test_api_and_retries(self):
         self.assertEqual(self.api.get("/summary").status_code,403)
         for path in ("/summary","/alerts","/evidence?field=account"):

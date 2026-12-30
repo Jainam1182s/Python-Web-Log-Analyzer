@@ -69,9 +69,18 @@ def validate(config):
     return rule
 
 
+def correlation_row(event, origin, record_id):
+    """Use journal identity only for sources that deduplicate retries at intake."""
+    if origin.startswith(("agent/", "aws/", "azure/", "gcp/")):
+        # Each stored row already has a unique source-scoped reference. Keep
+        # the internal key out of the original evidence and analyst reports.
+        return dict(event, event_id=str(record_id))
+    return event
+
+
 def evaluate(rows,config,window_start=None):
     sigma = validate(config)
-    df,_ = prepare_events(frame(rows))
+    df,_ = prepare_events(frame(rows, include_id=True))
     window = df if window_start is None else df[df.timestamp>=window_start]
     found = detect(window,thresholds=config["thresholds"],varied_paths=True)
     results = [f for f in json.loads(found.to_json(orient="records",date_format="iso"))

@@ -131,8 +131,9 @@ def parse_log_line(line):
         return None
 
 
-def frame(rows, skipped=0):
-    df = pd.DataFrame(rows, columns=FIELDS).fillna("")
+def frame(rows, skipped=0, *, include_id=False):
+    columns = FIELDS + ["event_id"] if include_id else FIELDS
+    df = pd.DataFrame(rows, columns=columns).fillna("")
     df["timestamp"] = pd.to_datetime(df.timestamp, utc=True, format="ISO8601")
     df = df.sort_values("timestamp", kind="stable").reset_index(drop=True)
     df.attrs["skipped"] = skipped

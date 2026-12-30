@@ -2,6 +2,7 @@
 
 ## Maintenance and verification
 
+- The Operations Console now counts distinct agent and cloud events that arrive with identical timestamps and details. The worker and rule preview use the same logic. Existing incident history stays intact.
 - Detection controls now read saved workspace preferences directly. Tests check that the duplicate filter, time window and per-rule threshold survive navigation and reset together.
 - Dashboard tests avoid restoring saved website connections. The API tests use the supported Starlette test client dependency.
 - The guides distinguish detailed event forwarding, private summaries and the Operations Console. See [verification scope](docs/validation.md#verification-scope) for the two isolated database tests.

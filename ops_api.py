@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 
 from events import normalize
-from ops_rules import DEFAULT, LIMITS, NAMES, evaluate, validate
+from ops_rules import DEFAULT, LIMITS, NAMES, correlation_row, evaluate, validate
 from ops_store import audit, database, get, ingest, put, search, matching
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -171,7 +171,8 @@ def policy(body:dict, preview:bool=True,user=admin):
             rows = list(search(db,"ip",""))
             if not rows or not all(r["valid"] for r in rows):
                 raise HTTPException(409,"Need verified evidence to preview")
-            return evaluate([r["event"] for r in rows],body)
+            events = [correlation_row(r["event"], r["origin"], r["id"]) for r in rows]
+            return evaluate(events, body)
         put(db,"policy",body)
         audit(db,user[1],"Changed policy "+sha256(json.dumps(body,sort_keys=True).encode()).hexdigest()[:16])
         return {"saved":True}

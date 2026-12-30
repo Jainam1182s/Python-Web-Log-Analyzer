@@ -7,7 +7,7 @@ from pathlib import Path
 import time
 
 from ops_store import ROOT, audit, database, get, pull, put, snapshot, verified
-from ops_rules import DEFAULT, evaluate
+from ops_rules import DEFAULT, correlation_row, evaluate
 
 CHANNELS = ("SLACK","TEAMS","WEBHOOK","SMTP")
 
@@ -35,7 +35,9 @@ def process(db):
         records = {r["id"]:r for r in context[:10000]+new}
         if not all(verified(r) for r in records.values()):
             raise ValueError("Evidence mismatch")
-        for f in evaluate([json.loads(r["payload"]) for r in records.values()],config,base-timedelta(minutes=5)):
+        events = [correlation_row(json.loads(r["payload"]), r["origin"], r["id"])
+                  for r in records.values()]
+        for f in evaluate(events, config, base-timedelta(minutes=5)):
             # Earlier records are context. Late arrivals may also affect the following five minutes.
             if f["end"][:16]<minute:
                 continue
