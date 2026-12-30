@@ -16,7 +16,7 @@ def targets():
 
 
 def overdue(now, limits):
-    # Bind all values. Use the same predicate for the counter and queue filter.
+    # Use one indexed branch per priority and bind both values.
     parts, args = [], []
     for priority, minutes in limits.items():
         parts.append("(priority=? AND created<=?)")

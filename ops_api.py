@@ -77,9 +77,11 @@ def summary(user=read):
                             (get(db,"cursor",0),)).fetchone()
         result["wait_seconds"] = max(0,int(time.time())-oldest[0]) if oldest else 0
         limits = targets()
-        clause, params = overdue(int(time.time()), limits)
+        now = int(time.time())
         result["review_minutes"] = limits
-        result["overdue"] = db.execute("SELECT count(*) FROM alerts WHERE "+clause, params).fetchone()[0]
+        result["overdue"] = sum(db.execute(
+            "SELECT count(*) FROM alerts WHERE status='Open' AND priority=? AND created<=?",
+            (level, now-minutes*60)).fetchone()[0] for level, minutes in limits.items())
         result["cloud_skips"] = get(db,"cloud_skips",0)
         result["rejected_batches"] = get(db,"rejected_batches",0)
         if user[0]=="admin":
