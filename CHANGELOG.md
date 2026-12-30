@@ -2,6 +2,7 @@
 
 ## Maintenance and verification
 
+- Updated the OpenTelemetry log, metric and trace exporters in the Caddy build. Rebuild the edge image to apply the fixes.
 - The Operations Console now counts distinct agent and cloud events that arrive with identical timestamps and details. The worker and rule preview use the same logic. Existing incident history stays intact.
 - Detection controls now read saved workspace preferences directly. Tests check that the duplicate filter, time window and per-rule threshold survive navigation and reset together.
 - Dashboard tests avoid restoring saved website connections. The API tests use the supported Starlette test client dependency.

@@ -8,6 +8,13 @@ RUN go mod init local.invalid/edge && \
         github.com/klauspost/compress@v1.21.0 \
         go.opentelemetry.io/otel/sdk@v1.48.0 \
         go.opentelemetry.io/otel/sdk/log@v1.48.0 \
+        go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc@v0.24.0 \
+        go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp@v0.24.0 \
+        go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc@v1.48.0 \
+        go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp@v1.48.0 \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.48.0 \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.48.0 \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.48.0 \
         golang.org/x/crypto@v0.62.0 golang.org/x/net@v0.65.0 && \
     go mod verify && \
     go build -trimpath -o /out/caddy github.com/caddyserver/caddy/v2/cmd/caddy
