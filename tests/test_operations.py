@@ -163,6 +163,81 @@ class Operations(unittest.TestCase):
         self.assertTrue(self.call("/policy","admin",rules.DEFAULT).json())
         self.assertTrue(self.call("/policy?preview=false","admin",rules.DEFAULT).json()["saved"])
 
+    def test_console_recovery(self):
+        import sqlite3
+        from contextlib import closing
+        case = self.critical_case()
+        route = "/incident/"+str(case["id"])
+        self.call(route,"analyst",dict(owner="soc",status="Escalated",note="original"))
+        saved = self.call("/backups",body={})
+        self.assertEqual(saved.status_code,200)
+        item = saved.json()
+        self.assertEqual(item["counts"]["events"],5)
+        self.assertEqual(item["counts"]["reviews"],1)
+        self.assertEqual(self.call("/backups").json()[0]["id"],item["id"])
+        self.call(route,"analyst",dict(owner="soc",status="Resolved",note="later"))
+        restore = "/backups/"+item["id"]+"/restore"
+        locations = set()
+        for _ in range(2):
+            response = self.call(restore,body={})
+            self.assertEqual(response.status_code,200)
+            self.assertIn(dict(id=case["id"], priority="Critical", status="Escalated"),
+                          response.json()["recent"])
+            location = response.json()["location"]
+            locations.add(location)
+            self.assertTrue(location.startswith("recovered/"))
+            with closing(sqlite3.connect(self.root/location)) as db:
+                self.assertEqual(db.execute("SELECT status,note FROM alerts WHERE id=?",
+                                            (case["id"],)).fetchone(),("Escalated","original"))
+                self.assertEqual(db.execute("SELECT count(*) FROM reviews").fetchone()[0],1)
+                self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+        self.assertEqual(len(locations),2)
+        self.assertEqual(self.call("/alerts?priority=Critical").json()[0]["note"],"later")
+        audit = str(self.call("/summary").json()["audit"])
+        self.assertIn("Backup verified",audit)
+        self.assertIn("Recovery verified",audit)
+
+    def test_backup_permissions(self):
+        self.assertEqual(self.api.get("/backups").status_code,403)
+        self.assertEqual(self.call("/backups").json(),[])
+        for role in ("viewer","agent","analyst"):
+            self.assertEqual(self.call("/backups",role).status_code,403)
+            self.assertEqual(self.call("/backups",role,{}).status_code,403)
+            self.assertEqual(self.call("/backups/example/restore",role,{}).status_code,403)
+        for name in ("journal.db","bad","1234567890-0000000000000000"):
+            self.assertIn(self.call("/backups/"+name+"/restore",body={}).status_code,(404,409))
+        self.assertFalse((self.root/"recovered").exists())
+
+    def test_backup_integrity(self):
+        import sqlite3
+        from contextlib import closing
+        self.critical_case()
+        item = self.call("/backups",body={}).json()
+        restore = "/backups/"+item["id"]+"/restore"
+        with patch.dict(os.environ, WLA_EVIDENCE_KEY=os.urandom(32).hex()):
+            self.assertEqual(self.call(restore,body={}).status_code,409)
+        # A valid SQLite file with a modified non-event table must also fail.
+        with closing(sqlite3.connect(self.root/item["location"])) as db:
+            db.execute("UPDATE alerts SET note='modified'")
+            db.commit()
+        self.assertEqual(self.call(restore,body={}).status_code,409)
+        self.assertFalse(list((self.root/"recovered").iterdir()))
+        with store.database() as db:
+            db.execute("UPDATE events SET payload='{}' WHERE id=1")
+        self.assertEqual(self.call("/backups",body={}).status_code,409)
+        self.assertEqual(len(self.call("/backups").json()),1)
+        self.assertEqual(len(list((self.root/"backups").iterdir())),1)
+
+    def test_backup_capacity_and_busy(self):
+        import ops_backup
+        with ops_backup.busy:
+            self.assertEqual(self.call("/backups",body={}).status_code,409)
+        with patch("ops_backup.shutil.disk_usage") as disk:
+            disk.return_value.free = 0
+            self.assertEqual(self.call("/backups",body={}).status_code,507)
+        self.assertEqual(self.call("/backups").json(),[])
+        self.assertEqual(self.call("/backups",body={}).status_code,200)
+
     def test_recovery_isolation_and_retention(self):
         self.feed()
         with store.database(self.root/"other") as db:

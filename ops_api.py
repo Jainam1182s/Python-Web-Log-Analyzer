@@ -8,6 +8,7 @@ import time
 import sqlite3
 import shutil
 import ops_reports
+import ops_backup
 from response_policy import targets, overdue
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -99,6 +100,50 @@ def summary(user=read):
             result.update(policy=get(db,"policy",DEFAULT),names=NAMES,limits=LIMITS,
                           audit=[dict(r) for r in db.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")])
         return result
+
+
+@app.get("/backups")
+def backups(user=admin):
+    try:
+        return ops_backup.catalog()
+    except (OSError, ValueError, RuntimeError):
+        raise HTTPException(503, "Backup storage unavailable.") from None
+
+
+def journal_copy(user, source=None):
+    if not ops_backup.busy.acquire(blocking=False):
+        raise HTTPException(409, "Another backup or recovery is in progress.")
+    action = "Recovery" if source is not None else "Backup"
+    try:
+        with database() as db:
+            audit(db, user[1], action+" requested"+(" / "+source if source else ""))
+        try:
+            result = ops_backup.create(source)
+        except ops_backup.StorageFull:
+            with database() as db:
+                audit(db, user[1], action+" refused / disk space")
+            raise HTTPException(507, "Insufficient free space for a verified copy.") from None
+        except (OSError, KeyError, ValueError, RuntimeError, sqlite3.Error):
+            with database() as db:
+                audit(db, user[1], action+" failed")
+            raise HTTPException(409, action+" failed. Check storage, integrity and the evidence key.") from None
+        with database() as db:
+            audit(db, user[1], action+" verified / "+result["id"]+(" from "+source if source else ""))
+        return result
+    finally:
+        ops_backup.busy.release()
+
+
+@app.post("/backups")
+def create_backup(user=admin):
+    return journal_copy(user)
+
+
+@app.post("/backups/{identifier}/restore")
+def restore_backup(identifier:str, user=admin):
+    if not ops_backup.IDENTIFIER.fullmatch(identifier):
+        raise HTTPException(404, "Unknown backup")
+    return journal_copy(user, identifier)
 
 
 @app.get("/alerts")

@@ -9,6 +9,13 @@
 <main hidden>
 <nav><button id="refresh">Refresh</button><button id="notify">Enable mobile alerts</button><button id="logout">Sign out</button></nav>
 <p id="health"></p><div id="metrics"></div><details id="inputs" hidden><summary>Storage and source activity</summary><div id="activity"></div></details>
+<details id="protection" hidden><summary>Database backup and recovery</summary>
+<p>Admin only · Save a verified copy of the Operations journal on this server. Recovery creates a separate database and leaves the active journal running.</p>
+<div class="copies"><button id="backup">Create backup</button>
+<label>Available backups <select id="copies" disabled></select></label>
+<button id="recover" disabled>Restore to new copy</button></div>
+<p id="copyStatus" role="status" aria-live="polite"></p>
+<small>Copies are stored as unencrypted SQLite files. Protect this storage and keep the original evidence key separately. Saved copies stay until removed by the server administrator.</small></details>
 <section><h2>Incident queue</h2>
 <p id="targets"></p>
 <nav aria-label="Incident filters">

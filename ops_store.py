@@ -164,8 +164,12 @@ def snapshot(source, destination):
         with closing(sqlite3.connect(destination)) as copy:
             copy.row_factory = sqlite3.Row
             src.backup(copy)
-            if copy.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise ValueError("Invalid snapshot")
-            for row in copy.execute("SELECT * FROM events"):
-                if not verified(row):
-                    raise ValueError("Evidence mismatch")
+            verify_journal(copy)
+
+
+def verify_journal(db):
+    if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+        raise ValueError("Invalid snapshot")
+    for row in db.execute("SELECT * FROM events"):
+        if not verified(row):
+            raise ValueError("Evidence mismatch")

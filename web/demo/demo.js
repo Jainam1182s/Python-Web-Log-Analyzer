@@ -343,6 +343,38 @@ function start({events, rules, cases, attack, policy, targets}) {
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
+  // This page has only generated events. Nothing in the snapshot leaves this tab.
+  let demoBackup;
+  const reviewCount=()=>reviews.size+" review"+(reviews.size===1?"":"s");
+  const settings=()=>Array.from(document.querySelectorAll("#settings input"));
+  el("saveLab").onclick=()=>{
+    stop();
+    demoBackup=JSON.stringify({events,origin,minutes,limits,selected,reviews:[...reviews],
+      exercise:el("exercise").value,position:cursor.value,inputs:settings().map(x=>x.value),
+      query:el("query").value,priority:el("priority").value,
+      checks:["dedup","varied","all"].map(k=>el(k).checked)});
+    el("restoreLab").disabled=false;
+    el("backupResult").textContent="Saved "+el("exercise").value+" · "+events.length+" synthetic events · "+reviewCount()+". Try a different exercise, then restore.";
+  };
+  el("restoreLab").onclick=()=>{
+    if(!demoBackup)return;
+    stop();
+    const saved=JSON.parse(demoBackup);
+    el("exercise").value=saved.exercise;
+    el("exercise").onchange();
+    ({events,origin,minutes,limits,selected}=saved);
+    cursor.max=events.length;
+    cursor.value=saved.position;
+    stop();
+    settings().forEach((input,i)=>input.value=saved.inputs[i]);
+    ["dedup","varied","all"].forEach((k,i)=>el(k).checked=saved.checks[i]);
+    el("query").value=saved.query;
+    el("priority").value=saved.priority;
+    reviews.clear();
+    for(const [key,value] of saved.reviews)reviews.set(key,value);
+    render();
+    el("backupResult").textContent="Restored "+saved.exercise+" · "+events.length+" synthetic events · "+reviewCount()+". Settings and replay position restored.";
+  };
   intake(el,events,cases,(rows,label)=>{
     el("query").value=""; el("priority").value="All";
     reviews.clear();

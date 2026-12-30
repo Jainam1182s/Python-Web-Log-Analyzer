@@ -52,6 +52,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <small>Review</small>
 <button id="alertsBtn">Alerts</button><button id="investigateBtn">Investigations</button>
 <button id="reportsBtn">Reports</button><button id="rulesBtn">Detection rules</button>
+<button id="backupBtn">Backup and recovery</button>
 <small>Learn</small><button id="tourBtn">Guided tour</button>
 <button id="privacyBtn">Privacy demo</button>
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#readme">Run locally ↗</a></nav></aside>
@@ -66,6 +67,11 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <button id="walk">Play walkthrough</button></section>
 <label>Exercise <select id="exercise"></select></label> <button id="generate" disabled>Generate new run</button>
 <p>Synthetic data only. Try <strong>Identity to export</strong> to investigate four MFA prompts, a sign-in, a role change and a 12,000-record export.</p>
+<details id="backupLab"><summary>Backup and recovery · synthetic exercise</summary>
+<p>Save this simulation in memory, change the exercise, then restore it. This tab keeps one snapshot until you reload. Only use fictional notes.</p>
+<div class="row"><button id="saveLab">Create demo backup</button>
+<button id="restoreLab" disabled>Restore demo backup</button></div>
+<p id="backupResult" role="status">No demo backup yet. No database or server connection.</p></details>
 <details id="batch"><summary>Batch investigation · 100,000 or 1,000,000 events locally</summary>
 <p>In the local dashboard, select a batch exercise in Demonstration → Large log lab. Python reads the generated file in batches, orders events by time and checks all 40 rules across batches. Open a saved run to inspect matching lines or export a report.</p>
 <div class="row"><b>Batch 1 · lines 4,999–5,000</b><span>2 failed sign-ins</span></div>

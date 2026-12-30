@@ -80,6 +80,7 @@ function intake(el, original, cases, load) {
       focusPanel(id);
     };
   }
+  el("backupBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("backupLab")};
   el("batchBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("batch")};
   el("privacyBtn").onclick=()=>{if(el("live").hidden)switchTo("live");focusPanel(step===3?"trust":"guide")};
   for(const id of ["simulation","live","custom"])el(id+"Btn").onclick=()=>{switchTo(id);focusPanel("headline")};

@@ -1,5 +1,10 @@
 # Web Log Analyzer
 
+## Operations journal recovery
+
+- Added admin-only backup and recovery, full-file verification, audit entries and a recovered incident preview. The active journal remains in place.
+- Added an in-memory synthetic backup exercise to the public demonstration.
+
 ## SIEM investigation workflow
 
 - Correlate failed logins, a successful sign-in and a sensitive action across identity and cloud sources. Try the synthetic exercise locally or in the public lab.

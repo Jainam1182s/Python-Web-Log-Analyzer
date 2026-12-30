@@ -22,6 +22,8 @@
 2. Select **Success after failures**. Compare the timestamps and account identifiers across the four events.
 3. Shorten the detection window to **one minute**. Which events still qualify? Use the timeline to explain why the result changed.
 
+**Try backup and recovery.** In the demo, save a synthetic exercise under **Backup and recovery**, switch exercises and restore it in the same tab. In the [private Operations Console](docs/TEAM.md#one-click-journal-backup-and-recovery), administrators can create verified SQLite backups and restore them into separate server directories while monitoring continues.
+
 **Try cross-source correlation.** Select **SOC Simulation → Failed sign-ins to export**. Follow one account through three failures, a successful sign-in and an 800-record export. Verify whether the user and export were authorized. The public lab shows a synthetic preview. The [Operations Console](docs/TEAM.md#correlation-review-targets-and-source-health) adds live correlation, review deadlines, verified timelines, conflict checks and source health for your private deployment.
 
 | Choose a workspace | Data | What you can explore |

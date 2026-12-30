@@ -19,4 +19,9 @@ pre{white-space:pre-wrap;font-size:14px}
 @media(prefers-color-scheme:dark){.overdue{color:#ffab92}}
 #alerts details details{padding:9px}
 #alerts select,#alerts input{margin:8px 4px 0 0}
+.copies{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.copies label{min-width:0;flex:1 1 260px}
+.copies select{display:block;width:100%;margin-top:5px}
+.copies button:disabled{cursor:default;opacity:.6}
+#copyStatus{font-weight:600;overflow-wrap:anywhere}
 #message{position:sticky;top:0;background:var(--bg);font-weight:600}

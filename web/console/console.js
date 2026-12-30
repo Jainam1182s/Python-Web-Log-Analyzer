@@ -144,6 +144,54 @@ async function policy(preview){
   }
   $("result").textContent=JSON.stringify(await api("policy?preview="+preview,p),null,2);
 }
+let copying=false;
+async function listCopies(preferred){
+  const select=$("copies");
+  const selected=preferred || select.value;
+  const items=await api("backups");
+  select.replaceChildren(...items.map(x=>new Option(
+    stamp(x.created)+" · "+Math.ceil(x.size/1024)+" KiB · "+x.id.slice(-8),x.id)));
+  if(!items.length)select.append(new Option("No backups yet",""));
+  if(items.some(x=>x.id===selected))select.value=selected;
+  select.disabled=$("recover").disabled=copying || !select.value;
+}
+async function copyJournal(restore){
+  const selected=$("copies").value;
+  if(copying || (restore&&!selected))return;
+  copying=true;
+  $("backup").disabled=$("recover").disabled=$("copies").disabled=true;
+  const status=$("copyStatus");
+  status.textContent=restore?"Restoring and verifying a separate copy…":"Backing up and checking the journal…";
+  try{
+    const path=restore?"backups/"+encodeURIComponent(selected)+"/restore":"backups";
+    const result=await api(path,{});
+    const {events,alerts,reviews}=result.counts;
+    const count=(n,label)=>n+" "+label+(n===1?"":"s");
+    status.textContent=(restore?"Restored and verified. Active journal unchanged. ":"Backup verified. ")+
+      [count(events,"event"),count(alerts,"incident"),count(reviews,"review")].join(" · ")+". "+
+      "Server location under WLA_HOME: "+result.location+
+      (restore?" · Offline copy. Validate before switching services.":"");
+    if(result.recent.length){
+      status.append(node("br",""),node("span","Latest recovered incidents · "+
+        result.recent.map(row=>"#"+row.id+" "+row.priority+" / "+row.status).join(" · ")));
+    }
+    if(!restore)await listCopies(result.id);
+    const d=await api("summary");
+    if(d.audit)showAudit(d);
+  }catch(e){
+    if(status.textContent.endsWith("…"))status.textContent=e.message;
+    else $("message").textContent="Refresh to update the list and audit history.";
+  }finally{
+    copying=false;
+    $("backup").disabled=false;
+    $("copies").disabled=$("recover").disabled=!$("copies").value;
+  }
+}
+function showAudit(d){
+  $("audit").replaceChildren(...d.audit.map(r=>node("p",stamp(r.at)+" / "+r.actor+" / "+r.action)));
+}
+$("backup").onclick=action(()=>copyJournal(false));
+$("recover").onclick=action(()=>copyJournal(true));
 async function refresh(reset=true){
   const d=await api("summary");
   role=d.role;
@@ -151,7 +199,7 @@ async function refresh(reset=true){
   $("login").style.display="none";
   document.querySelector("main").hidden=false;
   $("investigate").hidden=role==="viewer";
-  $("manage").hidden=role!=="admin";
+  $("protection").hidden=$("manage").hidden=role!=="admin";
   const ok=Date.now()/1000-d.worker<120&&!d.error;
   $("health").textContent=d.actor+" / "+role+" · Worker "+(ok?"online":"requires attention")+" · Last check "+stamp(d.worker)+
     (d.error?" / "+d.error:"")+(d.gap?" / Source ID gap at "+stamp(d.gap):"")+(d.overflow?" · Context truncated at "+stamp(d.overflow):"");
@@ -167,7 +215,8 @@ async function refresh(reset=true){
   $("reports").replaceChildren(...d.reports.map(r=>node("p",r.period+" / "+(Object.entries(JSON.parse(r.summary)).map(([k,v])=>k+" "+v).join(", ")||"No alerts recorded"))));
   if(role==="admin"){
     if(reset) configure(d);
-    $("audit").replaceChildren(...d.audit.map(r=>node("p",stamp(r.at)+" / "+r.actor+" / "+r.action)));
+    showAudit(d);
+    if(!copying)try{await listCopies()}catch(e){$("copyStatus").textContent=e.message}
   }
   await queue();
 }
