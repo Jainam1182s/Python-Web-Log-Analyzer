@@ -1,5 +1,6 @@
 import json
 import shutil
+import tempfile
 import subprocess
 import unittest
 from pathlib import Path
@@ -92,6 +93,10 @@ assert.ok(pdf.startsWith("%PDF") && pdf.endsWith("%%EOF\n"));
 assert.equal(pdf.indexOf("xref\n"),Number(pdf.split("startxref\n")[1].split("\n")[0]));
 console.log(JSON.stringify(f.map(a=>[a.rule,a.score,a.risk])));
 """
-        actual=subprocess.check_output(["node","-e",script],input=json.dumps(dict(
-            rows=json.loads(df.to_json(orient="records",date_format="iso")),rules=RULES)),text=True)
+        # Avoid the Windows command line length limit as the browser client grows.
+        with tempfile.TemporaryDirectory() as temp:
+            test = Path(temp)/"browser.cjs"
+            test.write_text(script, encoding="utf8")
+            actual=subprocess.check_output(["node",str(test)],input=json.dumps(dict(
+                rows=json.loads(df.to_json(orient="records",date_format="iso")),rules=RULES)),text=True)
         self.assertEqual(json.loads(actual),found[["rule","score","risk"]].values.tolist())

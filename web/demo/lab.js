@@ -127,5 +127,5 @@ function intake(el, original, cases, load) {
     if(hash==="summary")el("headline").scrollIntoView();
   }
   route();
-  window.addEventListener("hashchange",route);
+  if(typeof window!=="undefined")window.addEventListener("hashchange",route);
 }
