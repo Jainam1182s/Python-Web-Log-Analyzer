@@ -426,3 +426,6 @@ body:has(.rail){max-width:none;padding:0}
 .stApp [data-testid=stSidebar] [class*="st-key-link-"] button[kind=primary]{background:#2258ce!important;color:white!important}
 .stApp [data-testid=stSidebar] [data-testid=stVerticalBlock]{gap:7px}
 .stApp [data-testid=stSidebar] details{padding:0}
+
+#chain:not([hidden]){border-left:4px solid var(--coral);padding:12px 16px;
+ background:var(--panel);color:var(--ink);font-weight:600}

@@ -46,3 +46,6 @@ class Website(unittest.TestCase):
             self.assertNotIn("exercise", pages["index.html"].ids)
             self.assertNotIn("batchBtn", pages["demo.html"].ids)
             self.assertIn("exercise", pages["demo.html"].ids)
+            demo = (folder/"demo.html").read_text("utf8")
+            self.assertLess(demo.index('id="chain"'), demo.index('id="technical"'))
+            self.assertLess(demo.index('id="chain"'), demo.index('id="advanced"'))

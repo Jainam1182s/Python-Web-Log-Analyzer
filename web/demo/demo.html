@@ -90,6 +90,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <div class="row view"><label>View <select id="perspective"><option>Analyst</option><option>Executive</option></select></label>
 <button id="reviewNow">Review findings →</button></div>
 <section id="decision" hidden><h2>What needs attention</h2><p id="impact"></p><strong>Recommended action</strong><p id="nextStep"></p><button id="evidence">Inspect evidence →</button></section>
+<p id="chain" role="status" hidden></p>
 <div id="technical">
 <div role="status" id="message"></div>
 <div class="metrics"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20"/></svg>Source IPs<b id="sources"></b></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 17H2zM12 9v4m0 3v.2"/></svg>HTTP client errors<b id="clients"></b></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v7H3zM3 14h18v7H3zM7 6h1m-1 11h1"/></svg>HTTP server errors<b id="servers"></b></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><button id="jump">Findings ↓</button><b id="count"></b></div></div>
@@ -106,7 +107,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <button id="restoreLab" disabled>Restore demo backup</button></div>
 <p id="backupResult" role="status">No demo backup yet. No database or server connection.</p></details>
 </div>
-<p id="quality"></p><p id="chain" role="status" hidden></p>
+<p id="quality"></p>
 <details id="rulePanel"><summary>Demo settings · 16 core rules · <span id="window"></span></summary>
 <p><label><input type="checkbox" id="dedup" checked> Count identical events once</label><br>
 <label><input type="checkbox" id="varied" checked> Require two distinct paths for repeated 404s</label></p>
