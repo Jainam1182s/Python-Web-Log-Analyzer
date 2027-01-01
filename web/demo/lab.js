@@ -114,7 +114,18 @@ function intake(el, original, cases, load) {
   el("backupBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("backupLab")};
   el("privacyBtn").onclick=()=>{if(el("live").hidden)switchTo("live");focusPanel(step===3?"trust":"guide")};
   for(const id of ["simulation","live","custom"])el(id+"Btn").onclick=()=>{switchTo(id);focusPanel("headline")};
-  switchTo(["live","custom"].includes(location.hash.slice(1))?location.hash.slice(1):"simulation");
-  if(location.hash==="#identity")el("walk").click();
-  if(location.hash==="#summary"){perspective(true);el("headline").scrollIntoView()}
+  let started=false;
+  function route(){
+    const hash=location.hash.slice(1);
+    const next=["live","custom"].includes(hash)?hash:"simulation";
+    if(el(next).hidden || !started){
+      switchTo(next);
+      started=true;
+    }
+    perspective(hash==="summary");
+    if(hash==="identity")el("walk").click();
+    if(hash==="summary")el("headline").scrollIntoView();
+  }
+  route();
+  window.addEventListener("hashchange",route);
 }

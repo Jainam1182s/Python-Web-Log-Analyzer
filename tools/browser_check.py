@@ -19,7 +19,9 @@ def check(base, engine):
                 page.set_viewport_size(dict(width=width,height=900))
                 page.wait_for_function("w=>innerWidth===w",arg=width)
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(path,width)
+        # A fragment change stays in the same document. Exercise both navigation paths.
         page.goto(base+"demo.html#summary")
+        page.locator("#decision").wait_for(timeout=5000)
         page.click("#evidence")
         page.select_option("#exercise",label="Failed sign-ins to export")
         page.get_by_text("Critical correlation",exact=False).wait_for()
