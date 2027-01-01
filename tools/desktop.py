@@ -9,6 +9,7 @@ ROOT=Path(__file__).resolve().parent
 os.chdir(ROOT)
 site.addsitedir(str(ROOT/"vendor"))
 sys.path.insert(0,str(ROOT))
+os.environ["STREAMLIT_GLOBAL_DEVELOPMENT_MODE"]="false"
 os.environ["STREAMLIT_BROWSER_GATHER_USAGE_STATS"]="false"
 if "--check" in sys.argv:
     from streamlit.testing.v1 import AppTest

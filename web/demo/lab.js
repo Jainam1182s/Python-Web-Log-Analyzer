@@ -116,5 +116,5 @@ function intake(el, original, cases, load) {
   for(const id of ["simulation","live","custom"])el(id+"Btn").onclick=()=>{switchTo(id);focusPanel("headline")};
   switchTo(["live","custom"].includes(location.hash.slice(1))?location.hash.slice(1):"simulation");
   if(location.hash==="#identity")el("walk").click();
-  if(location.hash==="#summary")perspective(true);
+  if(location.hash==="#summary"){perspective(true);el("headline").scrollIntoView()}
 }

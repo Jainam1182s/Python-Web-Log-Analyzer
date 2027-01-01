@@ -33,7 +33,7 @@ def check_site(folder):
         raise ValueError("Missing synthetic recovery exercise")
     if any(marker in index for marker in ('type="file"', 'fetch(', 'arrayBuffer(', 'XMLHttpRequest')) or "Synthetic data only" not in index:
         raise ValueError("Public site must be synthetic only")
-    if not all(marker in index for marker in ('id="walk"', 'id="query"', 'id="priority"', 'Demonstration')):
+    if not all(marker in index for marker in ('id="walk"', 'id="query"', 'id="priority"', 'id="perspective"', 'Simulated data')):
         raise ValueError("Missing demonstration workspace controls")
     if 'id="csv"' not in index or "function caseCSV" not in index or 'id="pdf"' not in index or "function casePDF" not in index or "function intake" not in index:
         raise ValueError("Missing investigation tools")
