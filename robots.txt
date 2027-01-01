@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://jainam1182s.github.io/Python-Web-Log-Analyzer/sitemap.xml
