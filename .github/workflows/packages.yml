@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/portable.py', 'tools/desktop.py', 'mobile/**', '.github/workflows/packages.yml']
+    paths: ['tools/portable.py', 'tools/desktop.py', 'tools/debian.sh', 'tools/windows.iss', 'mobile/**', '.github/workflows/packages.yml']
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,30 @@ jobs:
           binary = runtime / ('python.exe' if sys.platform=='win32' else 'bin/python3')
           subprocess.run([binary, '-m', 'pip', 'install', '--target', 'vendor', '-r', 'requirements.txt'],check=True)
           subprocess.run([sys.executable, 'tools/portable.py',runtime,'vendor','out'],check=True)
+      - name: Build the Windows per-user installer
+        if: runner.os == 'Windows'
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" tools\windows.iss
+      - name: Build the Linux package
+        if: runner.os == 'Linux'
+        run: bash tools/debian.sh
+      - name: Build a macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          mkdir disk
+          mv out/WebLogAnalyzer disk/
+          hdiutil create -srcfolder disk -volname 'Web Log Analyzer' -format UDZO out/WebLogAnalyzer.dmg
+          hdiutil verify out/WebLogAnalyzer.dmg
+      - name: Checksum installable artifacts
+        shell: python
+        run: |
+          from pathlib import Path
+          import hashlib
+          for file in Path('out').glob('WebLogAnalyzer.*'):
+              if file.suffix in ('.exe','.deb','.dmg'):
+                  with file.open('rb') as stream:
+                      digest = hashlib.file_digest(stream,'sha256').hexdigest()
+                  Path(str(file)+'.sha256').write_text(digest+'  '+file.name+'\n')
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: desktop-${{ matrix.os }}

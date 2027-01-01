@@ -29,3 +29,7 @@ Use the [team console](TEAM.md) through trusted HTTPS. Use a personal least-priv
 The Android and iOS sources in mobile read aggregate counts from the team console. Use the exact HTTPS origin your administrator supplied, with no path, and a dedicated viewer key. No key is saved to disk. Each check requires the key again. For investigations, use the full browser console. These are development targets, not store releases.
 
 Use bash mobile/android/build.sh with Android SDK 35, build tools 35.0.0 and JDK 17 on Linux to assemble an unsigned APK. Use bash mobile/ios/build.sh with Xcode on macOS for an iOS 17 simulator build. Review app identifiers, test the certificate and session lifecycle, sign with your own approved identities and complete distribution review before device use.
+
+## Installer evaluation
+
+The packaging workflow additionally builds a per-user Inno Setup executable on Windows, a Debian package on Linux and a disk image on macOS. These targets need real installation, update, removal and signing tests. Use a disposable test account. On macOS copy the entire WebLogAnalyzer folder from the disk image into a private writable directory first. On Debian the launcher unpacks its private runtime on first use under ~/.local/share/webloganalyzer and keeps data across updates. Allow space for both the archive and the runtime. For other Linux distributions use the portable archive. Back up before upgrading. Removing the installer does not erase data files.
