@@ -211,8 +211,11 @@ function start({events, rules, cases, attack, policy, targets}) {
     el("chart").replaceChildren(...Array.from(bins,([time,[n,errors]])=>{
       const bar=node("i",""), part=node("b","");
       bar.style.height=100*n/peak+"%";
+      if(bins.size<=8) bar.dataset.total=n;
       part.style.height=100*errors/n+"%";
       bar.title=time+" UTC · "+n+" events · "+errors+" HTTP errors";
+      bar.setAttribute("aria-label",bar.title);
+      bar.setAttribute("role","img");
       bar.append(part);
       return bar;
     }));

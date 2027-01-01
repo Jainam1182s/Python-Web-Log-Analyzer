@@ -40,6 +40,7 @@ function intake(el, original, cases, load) {
   el("advance").onclick=()=>{step++;setup()};
   el("resetSite").onclick=()=>{step=0;setup()};
   function switchTo(next){
+    el("extras").hidden=next!=="simulation";
     for(const id of ["simulation","live","custom"]){
       el(id).hidden=id!==next;
       el(id+"Btn").setAttribute("aria-pressed",String(id===next));
@@ -63,9 +64,22 @@ function intake(el, original, cases, load) {
   const narrow=()=>typeof matchMedia==="function" && matchMedia("(max-width:850px)").matches;
   el("menu").onclick=()=>{
     menu(el("rail").hidden);
-    if(narrow() && !el("rail").hidden)el("rail").scrollIntoView({block:"start"});
+    if(!el("rail").hidden){
+      el("simulationBtn").focus({preventScroll:true});
+      el("rail").scrollIntoView({block:"start"});
+    }
   };
-  if(narrow()) menu(false);
+  if(typeof matchMedia==="function"){
+    const compact=matchMedia("(max-width:850px)");
+    menu(!compact.matches);
+    compact.addEventListener("change",event=>menu(!event.matches));
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Escape" && narrow() && !el("rail").hidden){
+        menu(false);
+        el("menu").focus();
+      }
+    });
+  }
   function focusPanel(id){
     if(narrow())menu(false);
     const panel=el(id);
@@ -80,6 +94,7 @@ function intake(el, original, cases, load) {
       focusPanel(id);
     };
   }
+  el("jump").onclick=()=>focusPanel("alertPanel");
   el("backupBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("backupLab")};
   el("batchBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("batch")};
   el("privacyBtn").onclick=()=>{if(el("live").hidden)switchTo("live");focusPanel(step===3?"trust":"guide")};

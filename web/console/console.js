@@ -24,7 +24,12 @@ async function api(path, body){
 }
 function incident(row){
   const card=node("details","");
-  card.append(node("summary","#"+row.id+" · "+row.priority+" · "+row.rule+" / "+row.status+(row.owner?" / "+row.owner:"")));
+  const heading=node("summary","");
+  const priority=node("strong",row.priority);
+  priority.className="severity "+row.priority;
+  heading.append(node("span","#"+row.id),priority,node("b",row.rule),
+    node("span",row.status+(row.owner?" / "+row.owner:"")));
+  card.append(heading);
   card.append(node("p","Created "+stamp(row.created)));
   if(row.due){
     const due=node("p",(row.late?"Overdue since ":"Review by ")+stamp(row.due));
@@ -201,6 +206,7 @@ async function refresh(reset=true){
   $("investigate").hidden=role==="viewer";
   $("protection").hidden=$("manage").hidden=role!=="admin";
   const ok=Date.now()/1000-d.worker<120&&!d.error;
+  $("health").classList.toggle("attention",!ok || Boolean(d.gap || d.overflow));
   $("health").textContent=d.actor+" / "+role+" · Worker "+(ok?"online":"requires attention")+" · Last check "+stamp(d.worker)+
     (d.error?" / "+d.error:"")+(d.gap?" / Source ID gap at "+stamp(d.gap):"")+(d.overflow?" · Context truncated at "+stamp(d.overflow):"");
   $("inputs").hidden=role!=="admin";
@@ -211,7 +217,12 @@ async function refresh(reset=true){
       ...Object.entries(d.inputs).map(([name,t])=>node("p",name+" / "+stamp(t))));
   }
   $("targets").textContent="Open incidents · Review within "+Object.entries(d.review_minutes).map(([p,t])=>p+" "+t+" min").join(" / ");
-  $("metrics").replaceChildren(...Object.entries({Overdue:d.overdue,Queued:d.pending,"Oldest wait":d.wait_seconds+" s","Rejected batches":d.rejected_batches,"Cloud skips":d.cloud_skips,"Pending deliveries":d.notifications,...d.counts}).map(([k,v])=>node("span",k+" · "+v)));
+  $("metrics").replaceChildren(...Object.entries({...d.counts,Overdue:d.overdue,Queued:d.pending,"Oldest wait":d.wait_seconds+" s","Rejected batches":d.rejected_batches,"Cloud skips":d.cloud_skips,"Pending deliveries":d.notifications}).map(([k,v])=>{
+    const metric=node("span",k);
+    metric.append(node("b",v));
+    if(k==="Overdue" && v>0)metric.className="attention";
+    return metric;
+  }));
   $("reports").replaceChildren(...d.reports.map(r=>node("p",r.period+" / "+(Object.entries(JSON.parse(r.summary)).map(([k,v])=>k+" "+v).join(", ")||"No alerts recorded"))));
   if(role==="admin"){
     if(reset) configure(d);

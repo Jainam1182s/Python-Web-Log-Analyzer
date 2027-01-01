@@ -33,7 +33,7 @@ def action(label, page, area=None):
 
 def sidebar():
     with st.sidebar:
-        st.markdown("**Web Log Analyzer**")
+        st.markdown(":material/verified_user: **SOC workspace**")
         area = st.selectbox("Workspace", ["Operational", "Demonstration"], key="area",
                             on_change=go, args=("Overview",))
         demo = area == "Demonstration"
@@ -86,11 +86,14 @@ def overview(demo, section):
                 st.text(f"{host} · {state}")
     snap = section.get("scan")
     if not snap:
-        with st.container(border=True):
+        with st.container(key="intro"):
+            st.html('<div class="radar" aria-hidden="true"></div>')
             st.subheader("Suggested exercise" if demo else "Waiting for your first analysis")
             st.write("Open Live simulation to trace repeated MFA prompts, a role change and a bulk export." if demo else
                      "Your event timeline and findings will appear here after you open a feed or scan a file.")
-            if not demo:
+            if demo:
+                action("Open live simulation", "Live simulation")
+            else:
                 action("Explore with training data", "Overview", "Demonstration")
         return
     st.subheader("Latest analysis")

@@ -1,12 +1,12 @@
 *{box-sizing:border-box}
 :root{color-scheme:light dark;--bg:#f4f6fb;--card:white;--text:#172b47;--accent:#016458;--line:#cad4df}
 @media(prefers-color-scheme:dark){:root{--bg:#101725;--card:#192639;--text:#e8eff8;--accent:#70e1c9;--line:#354860}}
-body{background:var(--bg);color:var(--text);margin:3vh auto;padding:0 4%;max-width:1080px;font:16px/1.55 system-ui;overflow-wrap:anywhere}
+body{background:var(--bg);color:var(--text);margin:3vh auto;padding:0 4%;max-width:1320px;font:15px/1.55 system-ui;overflow-wrap:anywhere}
 header,nav,form,#metrics,.check{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 header,.check{justify-content:space-between}
 small,summary,h2,#health{color:var(--accent);font-weight:650}
-section,details,#metrics span{background:var(--card);padding:16px;margin:12px 0;border:1px solid var(--line);border-radius:12px}
-#metrics span{flex:1;min-width:130px}
+section,details{background:var(--card);padding:16px;margin:12px 0;border:1px solid var(--line);border-radius:12px}
+
 h2{margin:0 0 12px;font-size:20px}
 button,select,input,textarea{background:var(--bg);color:inherit;padding:10px;max-width:100%;min-width:0;font:inherit;border:1px solid var(--line);border-radius:8px}
 button,summary{cursor:pointer}
@@ -25,3 +25,56 @@ pre{white-space:pre-wrap;font-size:14px}
 .copies button:disabled{cursor:default;opacity:.6}
 #copyStatus{font-weight:600;overflow-wrap:anywhere}
 #message{position:sticky;top:0;background:var(--bg);font-weight:600}
+
+header{padding:16px 22px;background:#101e34;color:#fff;border-radius:14px;gap:8px}
+header img{vertical-align:middle;margin-right:10px}
+header strong{font-size:17px}
+header small{letter-spacing:.1em;color:#74edd2;font-size:11px}
+h1{letter-spacing:-.04em;margin:24px 0 14px;font-size:clamp(26px,3vw,34px)}
+h2{color:var(--text);letter-spacing:-.02em}
+#login:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);padding:clamp(20px,4vw,42px);
+ background:var(--card);border-radius:16px;border:1px solid var(--line);margin:7vh auto 1em;
+ max-width:450px;box-shadow:0 14px 40px #0b29480b}
+#login h2,#login p{margin:0 0 8px}
+#login label{font-weight:600}
+#login input{width:100%;display:block;margin:8px 0}
+#login button,#refresh,#backup{color:white;background:#2555c9;border-color:transparent}
+#login button:hover,#refresh:hover,#backup:hover{background:#193da6}
+body:has(#login:not([hidden])) h1{text-align:center;margin-top:8vh}
+#message:not(:empty){padding:12px;z-index:1;color:var(--accent);text-align:center}
+#health{font-weight:500;font-size:14px}
+#health:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:currentColor}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:10px;margin:18px 0}
+#metrics span{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px;font-size:13px;font-weight:500}
+#metrics b{display:block;font-size:24px;line-height:1.25;margin-top:6px;font-variant-numeric:tabular-nums}
+#alerts>details>summary{display:grid;grid-template-columns:48px 90px minmax(0,1fr) auto 14px;
+ gap:12px;align-items:center;color:var(--text);font-weight:500}
+#alerts>details>summary::-webkit-details-marker{display:none}
+#alerts>details>summary:after{content:"+";font-size:18px}
+#alerts>details[open]>summary:after{content:"−"}
+#alerts>details[open]{border-color:var(--accent)}
+.severity{background:var(--bg);padding:4px 10px;text-align:center;font-size:13px;border-radius:7px}
+.severity.Critical{color:#a31138;background:#ffe4ec}
+.severity.High{color:#963500;background:#ffe9d7}
+.severity.Medium{color:#794c02;background:#fff3cc}
+.severity.Low{color:#204c95;background:#e4eeff}
+#health.attention,#metrics .attention{color:light-dark(#ae243c,#ff9eae)}
+button,select,input:not([type=checkbox]){min-height:44px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+form label{min-width:0;max-width:100%}
+@media(min-width:820px){
+ body:has(#login[hidden]) main>nav{justify-content:flex-end;margin-top:-62px;margin-bottom:22px}
+ section{padding:24px}
+}
+@media(max-width:819px){
+ #alerts>details>summary{grid-template-columns:auto auto 1fr auto;gap:8px;font-size:14px}
+ #alerts>details>summary b{grid-row:2;grid-column:1/-1}
+ #alerts>details>summary span:last-child{text-align:right}
+ header,section,details{padding:12px}
+ #search label,#search input{width:100%}
+ nav{gap:6px}
+ nav button{flex:auto;font-size:14px}
+ #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #metrics span{padding:10px}
+ #metrics span:last-child:nth-child(odd){grid-column:1/-1}
+}
