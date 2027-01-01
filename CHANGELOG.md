@@ -1,5 +1,12 @@
 # Web Log Analyzer
 
+## Product site and cross-platform evaluation
+
+- Added a standalone homepage, source downloads, onboarding and security information. The interactive exercise now lives at demo.html.
+- Grouped training and administration tools, added executive summaries and simplified theme selection.
+- Added evaluation build tooling and read-only mobile companion sources. Public downloads remain source-only.
+
+
 ## Operations journal recovery
 
 - Added admin-only backup and recovery, full-file verification, audit entries and a recovered incident preview. The active journal remains in place.

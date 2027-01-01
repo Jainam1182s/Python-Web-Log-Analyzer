@@ -247,6 +247,11 @@ function start({events, rules, cases, attack, policy, targets}) {
       clock(chosen.start)+" – "+clock(chosen.end)+" UTC · Score "+chosen.score+" / threshold "+chosen.threshold+
       " · "+new Set(chosen.hits.map(x=>x.ip)).size+" source IP(s)" : "Waiting for a matching window.";
     el("advice").textContent = chosen ? chosen.advice : "Move the slider or adjust the detection settings.";
+    const urgent=findings.filter(a=>["High","Critical"].includes(a.priority)).length;
+    el("impact").textContent=visible.length+" events reviewed. "+findings.length+" findings, "+urgent+
+      " high or critical. "+(chosen?"Selected finding: "+chosen.rule+". Confirm the activity before escalating.":"No finding selected. Check filters and coverage.");
+    el("nextStep").textContent=chosen?chosen.advice:"Review the time range and active filters.";
+    el("evidence").disabled=!chosen;
     let rows = visible;
     if (chosen) {
       const nearby = visible.filter(e=>Date.parse(e.timestamp)>=Date.parse(chosen.start)-minutes*60000 &&

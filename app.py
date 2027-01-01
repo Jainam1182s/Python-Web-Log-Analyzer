@@ -24,7 +24,7 @@ from scenarios import CASES, generate, identity_case
 from shop import SHOP_DB, shop
 
 ROOT = Path(__file__).resolve().parent
-st.set_page_config(page_title="Web Log Analyzer · SOC Lab", layout="wide")
+st.set_page_config(page_title="Web Log Analyzer", layout="wide")
 import os
 if "WLA_USERS" in os.environ:
     from ops_api import principal
@@ -44,10 +44,10 @@ if "WLA_USERS" in os.environ:
 if site_ui.private():
     site_ui.connections.restore()
 st.html("<style>" + (ROOT / "web/shared/soc.css").read_text(encoding="utf8") + "</style>")
-identity, appearance = st.columns([3, 1.45], vertical_alignment="center")
+identity, appearance = st.columns([5, 1], vertical_alignment="center")
 brand = identity.empty()
-theme = appearance.radio("Theme", ["Dark", "Light", "System"], horizontal=True, index=2,
-                                     key="theme", label_visibility="collapsed") or "System"
+with appearance.popover("◐", help="Appearance"):
+    theme = st.radio("Theme", ["Dark", "Light", "System"], index=2, key="theme")
 if "next_page" in st.session_state:
     st.session_state.workspace = st.session_state.pop("next_page")
 demo, page = nav.sidebar()
@@ -55,11 +55,11 @@ label = "Demonstration" if demo else "Operational"
 section = st.session_state.setdefault("desk-"+label, {})
 mode = {"Training shop":"Live monitoring", "Live simulation":"SOC Simulation",
         "Large log lab":"SOC Simulation", "Data sources":"Live monitoring"}.get(page,page)
-mast = (ROOT / "web/shared/mast.html").read_text(encoding="utf8").replace("MODE", label)
+mast = (ROOT / "web/shared/mast.html").read_text(encoding="utf8").replace("<em>MODE</em>", "")
 accent = "training" if demo else "operations"
 brand.html(mast.replace('class="mast"', f'class="mast {accent} soc-{theme.lower()}"'))
-if page!="Overview":
-    st.caption(label+"   /   "+page)
+if demo:
+    st.caption("Simulated data")
 st.title({"Overview":"Training overview" if demo else "Security overview"}.get(page,page))
 if page in {"Overview","Guided tour","Alerts","Reports","Privacy","Privacy demo","Settings"}:
     nav.center(page, section, demo)

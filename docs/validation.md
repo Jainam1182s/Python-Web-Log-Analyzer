@@ -8,7 +8,7 @@ Run commands from the repository root with the Python 3.11 project environment a
 | --- | --- |
 | `python -m pip check` | Installed dependencies agree |
 | `python -m unittest discover -v` | Default suite including Streamlit, API and browser-rule checks |
-| `python release.py` | Repeat discovery, verify fixture IDs and build five synthetic HTML pages |
+| `python release.py` | Repeat discovery, verify fixture IDs and build the public website and synthetic demo |
 | `python -m tests.test_accuracy` | Recompute the labeled results below |
 
 Two integration tests require disposable PostgreSQL databases. Run [dashboard storage](OPERATIONS.md#validation) and [portal isolation](PRIVACY.md#verification-and-deployment-limits) separately. The latter uses generated identity claims. Neither exercises a production identity provider. Never point the tests at live data.

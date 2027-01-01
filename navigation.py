@@ -37,7 +37,19 @@ def sidebar():
         area = st.selectbox("Workspace", ["Operational", "Demonstration"], key="area",
                             on_change=go, args=("Overview",))
         demo = area == "Demonstration"
-        page = st.radio("Navigation", LAB if demo else OP, key="workspace", label_visibility="collapsed")
+        shortcuts = (["Overview", "SOC Simulation", "Live simulation", "Alerts", "Reports"] if demo else
+                     ["Overview", "Live monitoring", "Log Analysis", "Alerts", "Reports", "Data sources"])
+        current = st.session_state.get("workspace", "Overview")
+        for name in shortcuts:
+            title = {"Overview":"Dashboard", "Alerts":"Investigations"}.get(name, name)
+            active = current == name or (current == "Investigations" and name == "Alerts")
+            st.button(title, key="link-"+name, on_click=go, args=(name,), width="stretch",
+                      type="primary" if active else "secondary")
+        with st.expander("Training Lab" if demo else "Administration"):
+            pages = LAB if demo else OP
+            page = st.radio("All tools", pages, key="workspace", label_visibility="collapsed")
+        if not demo:
+            st.caption("Configure rules, notifications and privacy in Administration.")
         st.divider()
         st.caption("Training data only" if demo else "Private dashboard")
         if not demo:
@@ -115,6 +127,16 @@ def overview(demo, section):
                        'The last minute may be incomplete. This is context only.')
     else:
         st.caption("Volume comparison needs six active minutes in this analysis.")
+    if st.toggle("Executive summary", key="summary-"+str(demo)):
+        urgent = alerts[alerts.priority.isin(["High", "Critical"])]
+        if alerts.empty:
+            st.info("No findings in the loaded data. Check the source and time range before drawing conclusions.")
+        else:
+            lead = alerts.sort_values("risk", ascending=False).iloc[0]
+            st.write(f"{len(urgent)} findings need priority review. The highest risk finding is {lead.rule}.")
+            st.write("Recommended action", lead.next_check)
+            action("Open investigation queue", "Alerts")
+        return
     st.dataframe(alerts[["priority","rule","events","end"]].head(8), hide_index=True, width="stretch")
     action("Review alerts", "Alerts")
 
@@ -124,8 +146,8 @@ def center(page, section, demo):
         overview(demo, section)
     elif page == "Guided tour":
         st.write("1. Run the identity exercise and watch the events arrive.")
-        st.write("2. Open Alerts and look for repeated MFA prompts. Compare the role change and export times.")
-        st.write("3. Open Investigations, record your decision and save the review. Download a PDF in Reports.")
+        st.write("2. Open Investigations and look for repeated MFA prompts. Compare the role change and export times.")
+        st.write("3. Select Investigate, record your decision and save the review. Download a PDF in Reports.")
         action("Start identity exercise", "Live simulation")
     elif page == "Alerts":
         snap = section.get("scan")
@@ -194,7 +216,7 @@ def center(page, section, demo):
         st.markdown("[Trust Center · consent, retention, deletion and credentials](https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/docs/PRIVACY.md)")
         action("Manage connections", "Data sources")
     elif page == "Settings":
-        st.write("Choose Dark, Light or System in the header. Times are shown in UTC.")
+        st.write("Open ◐ in the header to select a theme. Times are shown in UTC.")
         if not demo:
             options = ["Off", "High only", "High and medium"]
             preference = st.selectbox("In-app notifications", options,

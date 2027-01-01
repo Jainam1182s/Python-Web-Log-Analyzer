@@ -8,7 +8,8 @@ import subprocess
 import sys
 import tempfile
 
-PAGES = ("index.html", "store.html", "journal.html", "pen.html", "cart.html")
+PAGES = ("index.html", "demo.html", "docs.html", "about.html", "security.html", "download.html",
+         "404.html", "site.css", "shield.svg", "robots.txt", "sitemap.xml", "store.html", "journal.html", "pen.html", "cart.html")
 FIXTURES = {
     "samples/sample.log": "b703c04e11cae9b00756bc47a91d74719f151ae3",
     "samples/sample.jsonl": "af933f94cd0b273bebf4f3d42b7ad79b7d207f73",
@@ -24,7 +25,10 @@ def check_site(folder):
         if any(s in page.lower() for s in ("nasa", "opencitations", "charles university", "polish online",
                                           "traffic.json", "replay.html", "historical replay", "/*engine*/", "/*data*/")):
             raise ValueError(f"Unexpected archive reference or incomplete build in {name}")
-    index = (folder / "index.html").read_text("utf8")
+    home = (folder / "index.html").read_text("utf8")
+    if 'href="demo.html"' not in home or "<script" in home or "/*DATA*/" in home:
+        raise ValueError("Homepage must link to the separate demo")
+    index = (folder / "demo.html").read_text("utf8")
     if not all(marker in index for marker in ('id="saveLab"', 'id="restoreLab"', 'el("restoreLab").onclick')):
         raise ValueError("Missing synthetic recovery exercise")
     if any(marker in index for marker in ('type="file"', 'fetch(', 'arrayBuffer(', 'XMLHttpRequest')) or "Synthetic data only" not in index:

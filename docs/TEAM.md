@@ -1,6 +1,6 @@
 # Web Log Analyzer | Operations center
 
-The local Streamlit app opens **Operational**. GitHub Pages opens **Demonstration** and only ships the five static synthetic pages. Its handoff exercise saves training decisions in the current tab. Never put an access key or real evidence in the public exercise.
+The local Streamlit app opens **Operational**. GitHub Pages opens the product homepage. Its separate [demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/demo.html) uses simulated events only. Its handoff exercise saves training decisions in the current tab. Never put an access key or real evidence in the public exercise.
 
 This optional deployment is a single-host pilot. Keep the existing analyst desktop on loopback. The separate team console handles incoming data and persistent reviews. The existing summary-sharing portal still uses its own OIDC and PostgreSQL setup. Neither the desktop's saved reviews nor its one-off file scans are silently copied to the team console.
 

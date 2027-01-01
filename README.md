@@ -8,9 +8,11 @@
 
 [Background monitoring and team setup](docs/TEAM.md) · [Project updates](CHANGELOG.md) · [Cloud log setup](docs/OPERATIONS.md#cloud-audit-exports) · [Benchmark results](docs/validation.md)
 
+[Product homepage](https://jainam1182s.github.io/Python-Web-Log-Analyzer/) · [Downloads](https://jainam1182s.github.io/Python-Web-Log-Analyzer/download.html) · [Desktop and mobile guide](docs/DISTRIBUTION.md)
+
 **Trace a security alert back to the events that triggered it.** Investigate sign-ins, web requests and account activity, then export a PDF summary, a JSON investigation or CSV evidence.
 
-[![Live demo](https://img.shields.io/badge/Live%20demo-087F70?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik01IDNMMjEgMTIgNSAyMVoiLz48L3N2Zz4%3D)](https://jainam1182s.github.io/Python-Web-Log-Analyzer/) [![Quick start](https://img.shields.io/badge/Quick%20start-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNCAyTDMgMTRIMTBMOSAyMiAyMSA5SDEzWiIvPjwvc3ZnPg%3D%3D)](#run-locally) [![Detection rules](https://img.shields.io/badge/Detection%20rules-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyTDIxIDZWMTJRMjEgMTggMTIgMjJRMyAxOCAzIDEyVjZaIE04IDEyTDExIDE1IDE2IDkiLz48L3N2Zz4%3D)](#core-detection-rules) [![Input formats](https://img.shields.io/badge/Input%20formats-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik03IDNINFYyMUg3TTE3IDNIMjBWMjFIMTdNOSA5SDE1TTkgMTVIMTUiLz48L3N2Zz4%3D)](#input-formats) [![Testing](https://img.shields.io/badge/Testing-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik04IDNIMTZNMTAgM1YxMEwzIDIxSDIxTDE0IDEwVjNNNyAxNUgxNyIvPjwvc3ZnPg%3D%3D)](#test-and-deploy)
+[![Live demo](https://img.shields.io/badge/Live%20demo-087F70?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik01IDNMMjEgMTIgNSAyMVoiLz48L3N2Zz4%3D)](https://jainam1182s.github.io/Python-Web-Log-Analyzer/demo.html) [![Quick start](https://img.shields.io/badge/Quick%20start-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNCAyTDMgMTRIMTBMOSAyMiAyMSA5SDEzWiIvPjwvc3ZnPg%3D%3D)](#run-locally) [![Detection rules](https://img.shields.io/badge/Detection%20rules-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyTDIxIDZWMTJRMjEgMTggMTIgMjJRMyAxOCAzIDEyVjZaIE04IDEyTDExIDE1IDE2IDkiLz48L3N2Zz4%3D)](#core-detection-rules) [![Input formats](https://img.shields.io/badge/Input%20formats-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik03IDNINFYyMUg3TTE3IDNIMjBWMjFIMTdNOSA5SDE1TTkgMTVIMTUiLz48L3N2Zz4%3D)](#input-formats) [![Testing](https://img.shields.io/badge/Testing-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik04IDNIMTZNMTAgM1YxMEwzIDIxSDIxTDE0IDEwVjNNNyAxNUgxNyIvPjwvc3ZnPg%3D%3D)](#test-and-deploy)
 
 <a name="try-an-investigation"></a>
 
@@ -18,7 +20,7 @@
 
 **Three failed sign-ins, then a success.** Did someone mistype a password, or does the account need a closer look?
 
-1. Choose **Play walkthrough** to follow an identity incident, or open **SOC Simulation → Mixed sample** in the [demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/).
+1. Choose **Play walkthrough** to follow an identity incident, or open **Dashboard → Mixed sample** in the [demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/demo.html).
 2. Select **Success after failures**. Compare the timestamps and account identifiers across the four events.
 3. Shorten the detection window to **one minute**. Which events still qualify? Use the timeline to explain why the result changed.
 
@@ -44,7 +46,7 @@
 
 | Goal | Entry point | What travels |
 | --- | --- | --- |
-| Try the project in a browser | [Synthetic demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/) | Generated examples only |
+| Try the project in a browser | [Synthetic demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/demo.html) | Generated examples only |
 | Review an authorized file | Operational → Log Analysis | Local file access or upload to your private Streamlit instance |
 | Monitor an authorized website | [Connect Website](docs/OPERATIONS.md#connect-your-website) | Health requests and a separately authorized event feed |
 | Keep event details on the source computer | [Private agent](docs/PRIVACY.md) | Local detection with optional counts and rule IDs |
@@ -268,6 +270,6 @@ The analyzer returns the strongest qualifying window for each rule and entity, k
 
 ## 🧪 Test and deploy
 
-Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Check dependencies with `python -m pip check`. See [test coverage and database prerequisites](docs/validation.md#verification-scope). Run `python release.py` to execute the tests and build the five public pages under `public-build/`. Open `public-build/index.html` for the offline synthetic lab.
+Use Python 3.11, Node.js and Git. Install requirements in a virtual environment. Check dependencies with `python -m pip check`. See [test coverage and database prerequisites](docs/validation.md#verification-scope). Run `python release.py` to execute the tests and build the allowlisted public site under `public-build/`. Open `public-build/demo.html` for the offline synthetic lab.
 
 From a reviewed checkout with Git push access, `python release.py --publish` runs the same checks and pushes just the verified pages to the configured origin's gh-pages branch. GitHub Pages publishes from that branch. Changes to the synthetic samples require deliberate review of the fixture IDs in release.py. Never serve the source directory or include private archives in a build.

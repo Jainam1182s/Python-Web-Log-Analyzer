@@ -59,9 +59,12 @@ function intake(el, original, cases, load) {
   el("replayCase").onclick=replay;
   function menu(open){
     el("rail").hidden=!open;
+    document.querySelector("main").inert=open && narrow();
+    document.body.classList.toggle("drawer",open && narrow());
     el("menu").setAttribute("aria-expanded",String(open));
   }
   const narrow=()=>typeof matchMedia==="function" && matchMedia("(max-width:850px)").matches;
+  el("closeNav").onclick=()=>{menu(false);el("menu").focus()};
   el("menu").onclick=()=>{
     menu(el("rail").hidden);
     if(!el("rail").hidden){
@@ -80,24 +83,38 @@ function intake(el, original, cases, load) {
       }
     });
   }
+  function perspective(executive){
+    el("perspective").value=executive?"Executive":"Analyst";
+    el("decision").hidden=!executive;
+    el("technical").hidden=executive;
+  }
+  el("perspective").onchange=()=>perspective(el("perspective").value==="Executive");
   function focusPanel(id){
     if(narrow())menu(false);
+    if(id==="incident" && el(id).hidden){
+      id="alertPanel";
+      el("matches").textContent="Select a matching finding to prepare a report.";
+    }
     const panel=el(id);
+    if(el("technical").contains(panel))perspective(false);
+    if(el("advanced").contains(panel))el("advanced").open=true;
     if(panel.tagName==="DETAILS")panel.open=true;
     panel.tabIndex=-1;
     panel.focus();
     panel.scrollIntoView({block:"start"});
   }
-  for(const [btn,id] of Object.entries({alerts:"alertPanel",investigate:"case",reports:"incident",rules:"rulePanel",tour:"tour"})){
+  for(const [btn,id] of Object.entries({investigate:"alertPanel",reports:"incident",rules:"rulePanel",tour:"tour"})){
     el(btn+"Btn").onclick=()=>{
       if(id!=="tour" && el("results").hidden) return focusPanel("guide");
       focusPanel(id);
     };
   }
-  el("jump").onclick=()=>focusPanel("alertPanel");
+  el("evidence").onclick=()=>focusPanel("case");
+  el("reviewNow").onclick=el("jump").onclick=()=>focusPanel("alertPanel");
   el("backupBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("backupLab")};
-  el("batchBtn").onclick=()=>{if(el("simulation").hidden)switchTo("simulation");focusPanel("batch")};
   el("privacyBtn").onclick=()=>{if(el("live").hidden)switchTo("live");focusPanel(step===3?"trust":"guide")};
   for(const id of ["simulation","live","custom"])el(id+"Btn").onclick=()=>{switchTo(id);focusPanel("headline")};
   switchTo(["live","custom"].includes(location.hash.slice(1))?location.hash.slice(1):"simulation");
+  if(location.hash==="#identity")el("walk").click();
+  if(location.hash==="#summary")perspective(true);
 }

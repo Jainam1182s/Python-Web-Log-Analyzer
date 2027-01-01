@@ -1,0 +1,66 @@
+name: Evaluate desktop and mobile builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/portable.py', 'tools/desktop.py', 'mobile/**', '.github/workflows/packages.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.11'
+      - run: python -m pip install uv==0.14.0
+      - name: Prepare portable Python
+        run: uv python install 3.11 --install-dir runtime --no-bin
+      - name: Assemble a clean evaluation build
+        shell: python
+        run: |
+          import pathlib, subprocess, sys
+          runtime = next(p for p in pathlib.Path('runtime').glob('cpython-3.11.*') if p.is_dir() and not p.is_symlink())
+          binary = runtime / ('python.exe' if sys.platform=='win32' else 'bin/python3')
+          subprocess.run([binary, '-m', 'pip', 'install', '--target', 'vendor', '-r', 'requirements.txt'],check=True)
+          subprocess.run([sys.executable, 'tools/portable.py',runtime,'vendor','out'],check=True)
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: desktop-${{ matrix.os }}
+          path: out/WebLogAnalyzer.*
+          retention-days: 5
+          if-no-files-found: error
+  mobile:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: android
+            artifact: build/Analyzer-unsigned.apk
+          - os: macos-latest
+            platform: ios
+            artifact: build/iOS-Simulator.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.platform == 'android'
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - run: bash mobile/${{ matrix.platform }}/build.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: evaluation-${{ matrix.platform }}
+          path: ${{ matrix.artifact }}
+          retention-days: 5
+          if-no-files-found: error

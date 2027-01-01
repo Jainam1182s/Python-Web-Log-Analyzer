@@ -1,6 +1,6 @@
-<div class="theme-switch" role="group" aria-label="Theme">
+<details class="appearance"><summary aria-label="Appearance" title="Appearance">◐</summary><div class="theme-switch" role="group" aria-label="Theme">
 <button data-theme="dark">Dark</button><button data-theme="light">Light</button><button data-theme="system">System</button>
-</div>
+</div></details>
 <script>
 (() => {
   const choices = document.querySelectorAll(".theme-switch button");
@@ -15,6 +15,7 @@
   apply(saved);
   choices.forEach(button => button.onclick = () => {
     apply(button.dataset.theme);
+    button.closest("details").open=false;
     try { localStorage.setItem(key, button.dataset.theme); } catch {}
   });
   window.addEventListener("storage", event => { if (event.key === key) apply(event.newValue); });

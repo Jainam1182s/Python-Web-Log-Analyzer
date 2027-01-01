@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Web Log Analyzer · SOC Lab</title>
+<title>Web Log Analyzer · Interactive demo</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;max-width:1210px;padding:28px 4%;color:var(--ink);background:var(--floor);font:15px/1.5 system-ui}
@@ -42,22 +42,22 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 </style>
 <div class="shell"><aside class="rail" id="rail"><div class="rail-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>SOC workspace</div><nav aria-label="Training navigation">
 
-<small>Training</small>
-<button id="simulationBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>SOC Simulation</button><button id="liveBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Live simulation</button>
-<button id="customBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 21H4V3h11l4 4v4M8 8h5M8 12h2M19 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0l3 5"/></svg>Sample analysis</button>
-<a href="store.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v10h16V11M2 10l3-7h14l3 7Q19 14 16 10Q12 14 8 10Q5 14 2 10M10 21v-6h4v6"/></svg>Training shop</a><button id="batchBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0"/></svg>Large log lab</button>
-<small>Review</small>
-<button id="alertsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 17H2zM12 9v4m0 3v.2"/></svg>Alerts</button><button id="investigateBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Investigations</button>
-<button id="reportsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM8 16v-3M12 16V8M16 16v-6"/></svg>Reports</button><button id="rulesBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 17h11m4 0h3M8 4h4v4H8zM14 15h4v4h-4z"/></svg>Detection rules</button>
-<button id="backupBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l3 2"/></svg>Backup and recovery</button>
-<small>Learn</small><button id="tourBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M10 8l6 4-6 4z"/></svg>Guided tour</button>
-<button id="privacyBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>Privacy demo</button>
-<a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#readme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M21 3L10 14M10 5H4v15h15v-6"/></svg>Run locally ↗</a></nav></aside>
+<button id="closeNav">Close menu ×</button>
+<button id="simulationBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Dashboard</button><button id="liveBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Live monitoring</button>
+
+
+
+<button id="investigateBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Investigations</button>
+<button id="reportsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM8 16v-3M12 16V8M16 16v-6"/></svg>Reports</button>
+
+<details><summary>Settings</summary><button id="customBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 21H4V3h11l4 4v4M8 8h5M8 12h2M19 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0l3 5"/></svg>Sample analysis</button><button id="rulesBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 17h11m4 0h3M8 4h4v4H8zM14 15h4v4h-4z"/></svg>Detection rules</button><button id="backupBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l3 2"/></svg>Backup and recovery</button></details><details><summary>Help</summary><button id="tourBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M10 8l6 4-6 4z"/></svg>Guided tour</button><button id="privacyBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg>Privacy demo</button><a href="docs.html">Documentation</a></details>
+
+<a href="download.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M21 3L10 14M10 5H4v15h15v-6"/></svg>Get full project →</a></nav></aside>
 <main><div class="topline"><button id="menu" aria-label="Navigation" aria-controls="rail" aria-expanded="true">☰ <span>Navigation</span></button>
 <!--MAST--></div>
 <details id="tour"><summary>Guided tour · synthetic data only</summary>
 <p>Choose Live simulation and complete the three steps. Watch seven events arrive. Review the alerts, inspect the evidence and download a sample report. Open Trust Center to try sharing without sending any data.</p></details>
-<div class="heading"><h1 id="headline">Investigate security events</h1><span class="synthetic">Synthetic data only</span></div>
+<div class="heading"><h1 id="headline">Investigate security events</h1><span class="synthetic">Simulated data</span></div>
 <div id="simulation">
 <section class="walk"><div class="radar" aria-hidden="true"></div><div><strong>Trace an identity incident</strong>
 <div id="chapter" aria-live="polite">Follow seven events from MFA prompts to a bulk export.</div></div>
@@ -87,6 +87,10 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <label>Sample <select id="sample"><option value="mixed">Mixed sources</option><option value="web">Web requests</option></select></label>
 <label><input type="checkbox" id="mask" checked> Mask identifiers</label></div>
 <div id="results">
+<div class="row view"><label>View <select id="perspective"><option>Analyst</option><option>Executive</option></select></label>
+<button id="reviewNow">Review findings →</button></div>
+<section id="decision" hidden><h2>What needs attention</h2><p id="impact"></p><strong>Recommended action</strong><p id="nextStep"></p><button id="evidence">Inspect evidence →</button></section>
+<div id="technical">
 <div role="status" id="message"></div>
 <div class="metrics"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20"/></svg>Source IPs<b id="sources"></b></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 17H2zM12 9v4m0 3v.2"/></svg>HTTP client errors<b id="clients"></b></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v7H3zM3 14h18v7H3zM7 6h1m-1 11h1"/></svg>HTTP server errors<b id="servers"></b></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6"/></svg><button id="jump">Findings ↓</button><b id="count"></b></div></div>
 <section class="activity">
@@ -96,20 +100,12 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <div class="row"><button id="play">Run again</button><input type="range" min="1" id="cursor" aria-label="Events visible">
 <button id="reset">Reset</button></div>
 </section>
-<div id="extras"><details id="backupLab"><summary>Backup and recovery · synthetic exercise</summary>
+<details id="advanced"><summary>Analysis settings and tools</summary><div id="extras"><details id="backupLab"><summary>Backup and recovery · synthetic exercise</summary>
 <p>Save this simulation in memory, change the exercise, then restore it. This tab keeps one snapshot until you reload. Only use fictional notes.</p>
 <div class="row"><button id="saveLab">Create demo backup</button>
 <button id="restoreLab" disabled>Restore demo backup</button></div>
 <p id="backupResult" role="status">No demo backup yet. No database or server connection.</p></details>
-<details id="batch"><summary>Batch investigation · 100,000 or 1,000,000 events locally</summary>
-<p>In the local dashboard, select a batch exercise in Demonstration → Large log lab. Python reads the generated file in batches, orders events by time and checks all 40 rules across batches. Open a saved run to inspect matching lines or export a report.</p>
-<div class="row"><b>Batch 1 · lines 4,999–5,000</b><span>2 failed sign-ins</span></div>
-<div class="row"><b>Batch 2 · lines 5,001–5,002</b><span>1 failure, then a successful sign-in</span></div>
-<p>One account, three failures followed by success. Select the next step to see the result.</p>
-<details><summary>Inspect the synthetic test result</summary>
-<p>1,000,000 valid records · 1 duplicate excluded · 2 additional lines rejected. The account triggered <strong>Account failures</strong> and <strong>Success after failures</strong>. Verify the sign-in with the account owner.</p>
-<p>These are counts from a local test. No large file is loaded here.</p></details>
-<a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer#large-files" target="_blank" rel="noopener noreferrer">Run the exercise locally ↗</a></details></div>
+</div>
 <p id="quality"></p><p id="chain" role="status" hidden></p>
 <details id="rulePanel"><summary>Demo settings · 16 core rules · <span id="window"></span></summary>
 <p><label><input type="checkbox" id="dedup" checked> Count identical events once</label><br>
@@ -124,7 +120,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <p>Start at 15, 40 or 70 for low, medium or high. Each unit above threshold adds 5, up to 20. Multiple source IPs add 10. The maximum is 100. Related rules can overlap.</p>
 <p>Synthetic records stay in this tab. Only the theme preference is saved by this site. Masking replaces four fields with aliases before analysis. Check notes and exports for sensitive information. Reload the demo to clear the session.</p>
 <a href="https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/docs/PRIVACY.md" rel="noreferrer" target="_blank">Privacy guide</a></details>
-<div class="brief"><strong>Investigation queue</strong><span id="high"></span><span id="peakRisk"></span><span id="interval"></span></div>
+</details><div class="brief"><strong>Investigation queue</strong><span id="high"></span><span id="peakRisk"></span><span id="interval"></span></div>
 <p id="queue" role="status"></p>
 <details><summary>Team handoff exercise</summary>
 <p>Assign a synthetic finding, check the evidence, then escalate or resolve it. Use a training alias. This activity stays in this tab.</p>
@@ -139,7 +135,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <p id="linked"></p><h2>What to check next</h2><p id="advice"></p>
 <div class="row"><strong>Evidence timeline</strong><button id="exportContext">Export context</button><label><input id="all" type="checkbox"> All events</label></div>
 <p>Highlighted rows triggered this finding. Other rows provide context.</p>
-<div class="scroll"><table><thead><tr><th>Evidence<th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Evidence table"><table><thead><tr><th>Evidence<th>Date / UTC<th>Source<th>Result<th>IP<th>Account<th>Session<th>Path</tr></thead><tbody id="rows"></tbody></table></div>
 <fieldset id="incident"><legend>Incident review</legend>
 <label>Status <select id="state"><option>Unreviewed</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></label>
 <label>Owner <input id="owner" maxlength="48" placeholder="Analyst alias"></label>
@@ -148,7 +144,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <div class="row"><button id="pdf">Download PDF summary</button><button id="csv">Download evidence CSV</button><button id="download">Download investigation report (JSON)</button></div></fieldset></article></div>
 <p>Risk is a triage score, not a probability. ATT&amp;CK links are hypotheses. PDF summaries use ASCII and show up to eight evidence rows. An alert is a prompt for review. Check the source and surrounding events before escalating.</p>
 </div>
-</main></div>
+</div></main></div>
 <script>
 /*ENGINE*/
 start(/*DATA*/);
