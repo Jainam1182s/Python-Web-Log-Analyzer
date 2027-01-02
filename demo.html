@@ -466,6 +466,40 @@ body:has(.rail){max-width:none;padding:0}
 #chain:not([hidden]){border-left:4px solid var(--coral);padding:12px 16px;
  background:var(--panel);color:var(--ink);font-weight:600}
 
+/* Reserve space for changing investigation text and keyboard navigation. */
+html:has(.shell){scrollbar-gutter:stable}
+.shell :is(#stats,#count,#chapter,#matches,#queue,#origin),.stApp [data-testid=stMetricValue]{font-variant-numeric:tabular-nums}
+.shell :is(#matches,#queue,#reviewNote,#stats){display:block;min-height:1.6em}
+.shell :is(#summary,#advice,#chapter){min-height:3em}
+.shell #list{min-height:158px}
+.emptyFindings{background:var(--floor);border:1px dashed var(--line);padding:14px;border-radius:12px}
+.shell .emptyFindings button{width:auto;min-height:44px;color:var(--accent)}
+.shell :is(#review,#exercise,#recoveryPoint,#backupRole){max-width:100%;text-overflow:ellipsis}
+.shell :is(#case,#incident,#list,#results,#backupLab){overflow-wrap:anywhere}
+.shell :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.scanPreview{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.scanPreview i{height:92px;border-radius:12px;background:var(--line)}
+.scanPreview i:last-child{height:155px;grid-column:1/-1}
+@media(max-width:640px){
+ .scanPreview{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shell main{padding-inline:14px}
+ .shell :is(input,select,textarea){font-size:16px;min-width:0;max-width:100%}
+ .shell :is(#backupLab,#incident) .row>*{flex:1 1 100%;min-width:0}
+ .shell #backupLab select{width:100%}
+ .shell #chapter{min-height:4.5em}
+ .stApp [data-testid=stButton] button{min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes pageEnter{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+ @keyframes scanPulse{to{opacity:.4}}
+ .scanPreview{animation:scanPulse .9s ease infinite alternate}
+ .shell :is(#simulation,#live,#custom,#technical,#decision):not([hidden]),.stApp .st-key-quick,.stApp [data-testid=stHeading] h1{animation:pageEnter .18s ease-out}
+ .shell :is(button,select,input),.stApp button{transition:background-color .16s,border-color .16s}
+}
+@media(prefers-reduced-motion:reduce){
+ .shell *,.stApp .scanPreview{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+
 #chapter,#matches{font-size:.9rem;color:var(--muted);margin-top:5px}
 
 #query,#priority{display:block;box-sizing:border-box;width:100%;padding:9px;margin:5px 0 12px;
@@ -597,7 +631,7 @@ body:has(.rail){max-width:none;padding:0}
 <fieldset id="incident"><legend>Incident review</legend>
 <label>Status <select id="state"><option>Unreviewed</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></label>
 <label>Owner <input id="owner" maxlength="48" placeholder="Analyst alias"></label>
-<textarea id="notes" maxlength="500" rows="3" aria-label="Investigation notes" placeholder="Evidence, reasoning and next steps"></textarea>
+<textarea id="notes" maxlength="500" rows="3" aria-label="Investigation notes" placeholder="Evidence, reasoning and next steps"></textarea><small id="reviewNote" role="status"></small>
 <p>Saved in this tab for this dataset only. Export before switching. Notes and owner are unmasked.</p>
 <div class="row"><button id="pdf">Download PDF summary</button><button id="csv">Download evidence CSV</button><button id="download">Download investigation report (JSON)</button></div></fieldset></article></div>
 <p>Risk is a triage score, not a probability. ATT&amp;CK links are hypotheses. PDF summaries use ASCII and show up to eight evidence rows. An alert is a prompt for review. Check the source and surrounding events before escalating.</p>
@@ -1055,12 +1089,34 @@ function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
       btn.onclick = () => { selected=id(a); render(); };
       return btn;
     }));
-    if (!chosen) el("list").textContent = findings.length ? "Clear the search or priority filter." : visible.length ? "No findings under current settings. Check the filters or inspect all events." : "Waiting for events.";
+    const filtered=findings.length>0;
+    if(!chosen){
+      const blank=node("div","");
+      blank.className="emptyFindings";
+      blank.append(node("strong",filtered?"No matches":"No findings yet"),
+        node("p",filtered?"Try a different priority or remove the search text.":
+          "Check the visible events and rule thresholds. A quiet window alone cannot confirm safety."));
+      const clear=node("button",filtered?"Clear filters":"Review all events");
+      clear.onclick=()=>{
+        if(filtered){
+          el("query").value="";
+          el("priority").value="All";
+          el("query").focus();
+        }else{
+          stop();
+          el("all").checked=true;
+          el("rows").closest(".scroll").focus();
+        }
+        render();
+      };
+      blank.append(clear);
+      el("list").append(blank);
+    }
     el("badge").textContent = chosen ? chosen.priority.toUpperCase()+" PRIORITY" : "OBSERVING";
-    el("title").textContent = chosen ? chosen.rule+" · "+chosen.entity : "Incoming events";
+    el("title").textContent = chosen ? chosen.rule+" · "+chosen.entity : filtered?"No matching finding":"No finding selected";
     el("summary").textContent = chosen ?
       clock(chosen.start)+" – "+clock(chosen.end)+" UTC · Score "+chosen.score+" / threshold "+chosen.threshold+
-      " · "+new Set(chosen.hits.map(x=>x.ip)).size+" source IP(s)" : "Waiting for a matching window.";
+      " · "+new Set(chosen.hits.map(x=>x.ip)).size+" source IP(s)" : filtered?"Clear filters to see the other findings.":"No rule has matched the events shown.";
     el("advice").textContent = chosen ? chosen.advice : "Move the slider or adjust the detection settings.";
     const urgent=findings.filter(a=>["High","Critical"].includes(a.priority)).length;
     el("impact").textContent=visible.length+" events reviewed. "+findings.length+" findings, "+urgent+
@@ -1100,6 +1156,7 @@ function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
     }
     const incident=chosen&&reviews.get(id(chosen))||{status:"Unreviewed",owner:"",notes:""};
     report.incident=incident;
+    el("reviewNote").textContent=chosen&&reviews.has(id(chosen))?"Review saved in this tab.":"Changes stay in this tab.";
     for(const [field,key] of [["state","status"],["owner","owner"],["notes","notes"]]){
       const input=el(field);
       input.value=incident[key];
@@ -1108,6 +1165,7 @@ function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
         if(!chosen)return;
         incident[key]=input.value;
         reviews.set(id(chosen),incident);
+        el("reviewNote").textContent="Review saved in this tab.";
         updateQueue();
         if(key==="status"){stop();render();}
       };
