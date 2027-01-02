@@ -90,7 +90,29 @@ def evaluate(filtered, cases=all_examples):
     return counts, results
 
 
+def http_examples():
+    from ops_rules import DEFAULT, evaluate as evaluate_policy, correlation_row
+    for rule,sequence in [
+        ("Repeated HTTP protocol errors",[(400,"GET")]*5),
+        ("Repeated HTTP rate limits",[(429,"GET")]*5),
+        ("HTTP method change after rejection",[(405,"GET"),(405,"PUT"),(201,"POST")])
+    ]:
+        for expected in (True,False):
+            rows=[]
+            for i,(status,method) in enumerate(sequence if expected else sequence[:-1]):
+                raw=dict(timestamp=f"2026-05-02T00:00:0{i}Z",ip="192.0.2.2",source="access",
+                         status=status,method=method,url="/shop")
+                rows.append(correlation_row(normalize(json.dumps(raw)),"agent/shop",i))
+            yield rule,expected,any(r["rule"]==rule for r in evaluate_policy(rows,DEFAULT))
+
+
 class AccuracyTests(unittest.TestCase):
+    def test_console_thresholds(self):
+        rows=list(http_examples())
+        self.assertEqual(len(rows),6)
+        for rule,expected,observed in rows:
+            self.assertEqual(expected,observed,rule)
+
     def test_tradeoffs(self):
         before, _ = evaluate(False)
         after, results = evaluate(True)
@@ -141,6 +163,7 @@ console.log(JSON.stringify([false,true].map(on=>cases.map(([name,_,rows])=>
 
 
 if __name__ == "__main__":
+    print("Additional console checks",list(http_examples()))
     for filtered in (False,True):
         metrics, results = evaluate(filtered)
         print(len({r[0] for r in results}), "rules | Filters", "on" if filtered else "off", len(results), "cases",metrics)

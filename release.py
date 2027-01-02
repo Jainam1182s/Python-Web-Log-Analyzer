@@ -29,6 +29,8 @@ def check_site(folder):
     if 'href="demo.html"' not in home or "<script" in home or "/*DATA*/" in home:
         raise ValueError("Homepage must link to the separate demo")
     index = (folder / "demo.html").read_text("utf8")
+    if "HTTP response patterns" not in index or 'id="http"' not in index:
+        raise ValueError("Missing synthetic HTTP exercise")
     if not all(marker in index for marker in ('id="saveLab"', 'id="restoreLab"', 'el("restoreLab").onclick')):
         raise ValueError("Missing synthetic recovery exercise")
     if any(marker in index for marker in ('type="file"', 'fetch(', 'arrayBuffer(', 'XMLHttpRequest')) or "Synthetic data only" not in index:

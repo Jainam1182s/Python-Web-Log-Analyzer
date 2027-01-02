@@ -7,7 +7,7 @@ from packaging.version import Version
 
 def check():
     findings = []
-    for name, minimum in (("pillow", "13.1.0.dev0"), ("setuptools", "78.1.1")):
+    for name, minimum in (("pillow", "13.1.0"), ("setuptools", "78.1.1")):
         installed = version(name)
         if Version(installed) < Version(minimum):
             raise SystemExit(f"Update {name} before deploying")

@@ -1,8 +1,6 @@
 pandas==2.3.2
 streamlit==1.69.0
-# Pillow PR 10641 is merged after 13.0.0. Restrict extra wheel discovery to Pillow.
---find-links https://pypi.anaconda.org/scientific-python-nightly-wheels/simple/pillow/
-pillow>=13.1.0.dev0,<=13.1.0
+pillow==13.1.0
 setuptools==84.2.1
 reportlab==4.4.4
 PyYAML==6.0.3

@@ -3,6 +3,7 @@ services:
   worker:
     build: .
     command: ["python","operations.py","run"]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     environment:
       WLA_EVIDENCE_KEY: ${WLA_EVIDENCE_KEY:?Required}
@@ -20,6 +21,8 @@ services:
       WLA_CLIENT: ${WLA_CLIENT:-}
       WLA_REDIRECT: ${WLA_REDIRECT:-}
       WLA_MFA_ACR: ${WLA_MFA_ACR:-}
+      WLA_SESSION_ONLY: "1"
+      WLA_REQUESTS_PER_MINUTE: ${WLA_REQUESTS_PER_MINUTE:-600}
       WLA_USERS: ${WLA_USERS:?Required}
       WLA_REVIEW_CRITICAL: ${WLA_REVIEW_CRITICAL:-15}
       WLA_REVIEW_HIGH: ${WLA_REVIEW_HIGH:-60}
@@ -28,6 +31,7 @@ services:
       WLA_QUIET_MINUTES: ${WLA_QUIET_MINUTES:-30}
       WLA_EVIDENCE_KEY: ${WLA_EVIDENCE_KEY:?Required}
     volumes: ["journal:/opt/analyzer/data"]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     depends_on:
       worker:

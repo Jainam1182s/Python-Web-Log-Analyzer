@@ -170,12 +170,16 @@ function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
       findings.push(...identityPreview(visible,policy,minutes));
     if(origin==="Synthetic · HTTP response patterns"){
       el("chain").hidden=false;
-      el("chain").textContent="Operations Console preview · Three 60-second checks supplement the core rules. The two rate-limit findings cover the same requests. Inspect the 405 responses before the successful POST.";
+      el("chain").textContent="Operations Console preview · Three 60-second checks supplement the core rules. Rules that match identical rate-limit evidence share one finding. Inspect the 405 responses before the successful POST.";
       for(const alert of httpAlerts){
         const hits=alert.evidence_ids.map(i=>visible[i]);
         if(!hits.every(Boolean))continue;
+        const overlap=alert.rule==="Repeated HTTP rate limits" ?
+          findings.findIndex(a=>a.rule==="Rate limits" && a.hits.length===hits.length &&
+            a.hits.every((row,i)=>row===hits[i])):-1;
+        if(overlap>=0)findings.splice(overlap,1);
         findings.push({...alert,hits,start:hits[0].timestamp,end:hits.at(-1).timestamp,
-          score:alert.threshold,risk:40,advice:alert.reason,technique:""});
+          score:alert.threshold,risk:40,advice:alert.reason+(overlap>=0?" The core Rate limits rule matched these same requests.":""),technique:""});
       }
     }
     const preview=()=>{

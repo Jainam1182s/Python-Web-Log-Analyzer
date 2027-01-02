@@ -1,5 +1,6 @@
 """Tenant-local team console. Authentication is enforced on every data route."""
 from hashlib import sha256
+from threading import Lock
 import json
 import os
 from pathlib import Path
@@ -28,6 +29,9 @@ STATES = ["Open","Investigating","Escalated","Resolved","False positive"]
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
+    size=request.headers.get("content-length")
+    if size and (not size.isascii() or not size.isdigit() or len(size)>10 or int(size)>524288):
+        return Response(status_code=413)
     response = await call_next(request)
     response.headers.update({"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
         "Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
@@ -36,15 +40,39 @@ async def protect(request: Request, call_next):
 
 principal = ops_access.static_user
 
+# Bound requests independently per authenticated identity and process.
+_usage = {}
+_usage_lock = Lock()
+
+
+def budget(user):
+    maximum = int(os.getenv("WLA_REQUESTS_PER_MINUTE","0"))
+    if maximum <= 0:
+        if os.getenv("WLA_SESSION_ONLY")=="1":
+            maximum=600
+        else:
+            return
+    minute = int(time.monotonic()//60)
+    with _usage_lock:
+        if _usage.get("minute") != minute:
+            _usage.clear()
+            _usage["minute"] = minute
+        name = tuple(user)
+        if _usage.get(name,0) >= maximum:
+            raise HTTPException(429,"Request budget exhausted",headers={"Retry-After":"60"})
+        _usage[name] = _usage.get(name,0)+1
+
 
 def allow(*roles, mobile=False):
     def guard(request: Request):
         auth = request.headers.get("authorization","")
-        user = ops_access.principal(auth[7:]) if auth.startswith("Bearer ") else None
+        user = ops_access.principal(auth[7:],refresh=request.headers.get("X-WLA-Poll")!="1") if auth.startswith("Bearer ") else None
         if mobile and auth.startswith("Bearer person."):
             user=ops_access.viewer(auth[7:])
         if not user or user[0] not in roles or not re.fullmatch(r"[\w.-]{1,48}",user[1]):
             raise HTTPException(403,"Access denied")
+        if request.url.path!="/identity/logout":
+            budget(user)
         return user
     return Depends(guard)
 
@@ -270,7 +298,7 @@ def timeline(number:int, user=write):
     case, (rows, start, end), history = verified_context(number)
     with database() as db:
         audit(db,user[1],f"Reviewed verified timeline #{number}")
-    return dict(events=rows[:50], total=len(rows), start=start, end=end, reviews=history)
+    return dict(events=rows[:50], total=len(rows), assessment=ops_reports.assess(case), start=start, end=end, reviews=history)
 
 
 @app.get("/incident/{number}/report/{kind}")

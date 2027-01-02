@@ -26,7 +26,7 @@ Build from reviewed source on main. Run the Python and Node tests. Publish only 
 
 ## PostgreSQL
 
-Use a dedicated database, restrict network access and keep credentials out of Git. Compose publishes only a loopback dashboard port. Review history is an application log, not a tamper-proof audit system. The desktop is single-operator. Authentication is off by default. A configured WLA_USERS setting requires an administrator key on the desktop. See [deployment guidance](docs/OPERATIONS.md).
+Use a dedicated database, restrict network access and keep credentials out of Git. Desktop Compose publishes a loopback dashboard port. Team Compose publishes ports 80 and 443 through Caddy. Restrict access before starting it. See [pilot safeguards](docs/READINESS.md). Review history is an application log, not a tamper-proof audit system. The desktop is single-operator. Authentication is off by default. A configured WLA_USERS setting requires an administrator key on the desktop. See [deployment guidance](docs/OPERATIONS.md).
 
 ## Web log collector access
 

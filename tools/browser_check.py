@@ -24,7 +24,7 @@ def check(base, engine):
         page.locator("#decision").wait_for(timeout=5000)
         page.click("#evidence")
         page.select_option("#exercise",label="HTTP response patterns")
-        assert page.locator("#list button").count()==4
+        assert page.locator("#list button").count()==3
         for name in ("HTTP method change after rejection","Repeated HTTP protocol errors","Repeated HTTP rate limits"):
             page.locator("#list button").filter(has_text=name).click()
             assert name in page.inner_text("#title")

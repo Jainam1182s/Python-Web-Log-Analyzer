@@ -74,11 +74,22 @@ def cell(value):
     return value
 
 
+def assess(case):
+    detail=json.loads(case["detail"])
+    if detail.get("linked_rules"):
+        return "Same evidence matched multiple rules. Count once and verify client retries."
+    if detail.get("truncated"):
+        return "Partial evidence. Check the original feed before deciding."
+    if detail.get("evidence_ids"):
+        return "Directly linked records. Verify authorization before escalating."
+    return "Related context only. Check the time window and identity before escalating."
+
+
 def spreadsheet(case, rows, lo, hi, generated):
     buf = StringIO(newline="")
     meta = dict(incident_id=case["id"], rule=case["rule"], priority=case["priority"],
                 entity=case["entity"], review_status=case["status"], owner=case["owner"],
-                notes=case["note"], generated_utc=generated, context_from=lo, context_through=hi)
+                notes=case["note"], assessment=assess(case), generated_utc=generated, context_from=lo, context_through=hi)
     writer = csv.writer(buf, quoting=csv.QUOTE_ALL)
     writer.writerow([*meta, *rows[0]])
     for row in rows:
@@ -140,11 +151,11 @@ def summary(case, rows, lo, hi, generated):
         y = 409+i*20
         if i%2==0:
             bar(y,20,"#EDF5F5")
-        activity = " ".join(str(v) for v in (r["action"], r["status"], r["resource"] or r["url"]) if v)
+        activity = " ".join(str(v) for v in (r["method"] or r["action"], r["status"], r["resource"] or r["url"]) if v)
         for (x,w),v in zip(columns,(r["journal_id"],r["timestamp"][:19].replace("T"," "),r["source"],r["ip"],activity)):
             text(x,y+14,v,9,ink,False,w)
     text(36,675,"First and last six shown." if len(rows)>12 else "All available rows shown.",10,accent,True)
-    text(36,695,"Same-entity context can include unrelated activity. A finding alone does not confirm compromise.")
+    text(36,695,assess(case))
     text(36,712,"Summary fields may be shortened. Use CSV for full saved notes, timestamps and retained context.")
     bar(732,1,accent)
     text(36,753,"PRIVATE    /    Analyst review    /    Store exports securely",9,accent,True)

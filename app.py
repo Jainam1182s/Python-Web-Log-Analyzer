@@ -60,7 +60,7 @@ accent = "training" if demo else "operations"
 brand.html(mast.replace('class="mast"', f'class="mast {accent} soc-{theme.lower()}"'))
 if demo:
     st.caption("Simulated data")
-st.title({"Overview":"Training overview" if demo else "Security overview"}.get(page,page))
+st.title({"Overview":"Training overview" if demo else "Security overview","Alerts":"Incidents"}.get(page,page))
 if page in {"Overview","Guided tour","Alerts","Reports","Privacy","Privacy demo","Settings"}:
     nav.center(page, section, demo)
     st.stop()
@@ -86,7 +86,7 @@ if mode == "Live monitoring":
     if page != "Data sources":
         horizon = st.selectbox("Event time range", [0, 5, 15, 60],
                            format_func=lambda n: f"Last {n} minutes" if n else "All loaded events")
-        masked = st.checkbox("Mask identifiers in views and exports", value=False, key=label+"-mask")
+        masked = st.checkbox("Mask identifiers in views and exports", value=True, key=label+"-mask")
     if source == "Local shop":
         st.subheader("Field Notes · local shop")
         st.caption("Only this computer can reach the training site. Open a product or the retired item "

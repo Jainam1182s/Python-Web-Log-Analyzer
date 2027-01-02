@@ -79,12 +79,14 @@ def viewer(token):
         return ["viewer",row["name"]] if row else None
 
 
-def principal(token):
+def principal(token, *, refresh=True):
     if not 40<=len(token)<=8192:
         return None
     hashed=digest(token)
     legacy=static_user(token)
     if legacy:
+        if legacy[0]!="agent" and os.getenv("WLA_SESSION_ONLY")=="1":
+            return None
         return legacy
     now=int(time.time())
     with registry() as db:
@@ -93,7 +95,7 @@ def principal(token):
                             (hashed,now,now-900)).fetchone()
             if not item:
                 return None
-            if item["seen"]<now-30:
+            if refresh and item["seen"]<now-30:
                 db.execute("UPDATE sessions SET seen=? WHERE digest=?",(now,hashed))
             if item["bootstrap"]:
                 user=bootstrap().get(item["bootstrap"])
@@ -199,7 +201,7 @@ def exchange(body):
     key=keys(issuer).get_signing_key_from_jwt(token).key
     claims=jwt.decode(token,key,algorithms=["RS256"],issuer=issuer,audience=client,
                       options={"require":["iat","exp","sub","nonce","acr","iss","aud"]})
-    if (claims["nonce"]!=body["nonce"] or claims.get("azp",client)!=client
+    if (not isinstance(claims.get("aud"),str) and claims.get("azp")!=client) or (claims["nonce"]!=body["nonce"] or claims.get("azp",client)!=client
             or claims["acr"]!=os.environ["WLA_MFA_ACR"] or claims["exp"]-claims["iat"]>900
             or claims["iss"]!=issuer or not claims["sub"]):
         raise ValueError()
@@ -211,7 +213,7 @@ def login(body,peer):
     now=int(time.time())
     expiry=now+8*3600
     token=body.get("key","")
-    if not isinstance(token,str) or len(token)>8192:
+    if not isinstance(token,str) or len(token)>8192 or ("code" in body and "key" in body):
         raise HTTPException(403,"Sign in failed")
     hashed=digest(token)
     user=static_user(token)
@@ -220,6 +222,8 @@ def login(body,peer):
         user=None
         try:
             subject,expiry=exchange(body)
+            if expiry<=now or expiry>now+900:
+                raise ValueError("Invalid session lifetime")
         except (ValueError,TypeError,KeyError,httpx.HTTPError,jwt.PyJWTError,AttributeError):
             raise HTTPException(403,"SSO verification failed") from None
     with registry() as db:

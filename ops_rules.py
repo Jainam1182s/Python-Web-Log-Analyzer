@@ -1,5 +1,5 @@
 """Shared worker and preview policy. No evaluation of user expressions."""
-from collections import deque
+from collections import defaultdict, deque
 from datetime import datetime, timedelta
 from ipaddress import ip_address
 import json
@@ -199,6 +199,34 @@ def account_chains(df, config):
                                   f"then {event.action} within five minutes. Verify the session and approval.")
 
 
+def consolidate(results, rows):
+    """Keep distinct sources separate. Merge only identical sets of journal records."""
+    core={f["entity"]:f for f in results if f["rule"]=="Rate limits"}
+    if not core:
+        return results
+    limits=defaultdict(list)
+    for row in rows:
+        if row["source"]=="access" and row.get("status")==429:
+            limits[row["ip"]].append(row)
+    merged=set()
+    for alert in results:
+        if alert["rule"]!="Repeated HTTP rate limits" or not alert.get("evidence_ids"):
+            continue
+        match=core.get(alert["entity"])
+        if not match or match["events"]!=alert["events"]:
+            continue
+        start,end=(datetime.fromisoformat(match[k]) for k in ("start","end"))
+        if start!=datetime.fromisoformat(alert["start"]) or end!=datetime.fromisoformat(alert["end"]):
+            continue
+        ids=[r.get("_record") for r in limits[alert["entity"]]
+             if start<=datetime.fromisoformat(r["timestamp"])<=end]
+        if None not in ids and sorted(alert["evidence_ids"])==sorted(ids):
+            alert["linked_rules"]=[match["rule"]]
+            alert["reason"]+=" The core Rate limits rule matched these same requests."
+            merged.add(alert["entity"])
+    return [f for f in results if f["rule"]!="Rate limits" or f["entity"] not in merged]
+
+
 def evaluate(rows,config,window_start=None):
     sigma = validate(config)
     df,_ = prepare_events(frame(rows, include_id=True))
@@ -242,4 +270,4 @@ def evaluate(rows,config,window_start=None):
             if signal and signal["unusual"]:
                 results.append(dict(rule="Volume spike / "+field,entity=value,priority="Medium",
                                     end=group.timestamp.max().isoformat(),reason=signal))
-    return results
+    return consolidate(results,ordered)

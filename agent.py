@@ -90,7 +90,7 @@ def forward(path, host, key, client, state, *, once=False, from_start=False, del
                     res = client.post(f"/v1/sites/{host}/events", content=body, headers={
                         "Authorization":"Bearer "+key, "X-Delivery-ID":delivery,
                         "Content-Type":"application/x-ndjson"})
-                    if res.status_code < 500:
+                    if res.status_code < 500 and res.status_code != 429:
                         res.raise_for_status()
                         print(res.json(), flush=True)
                         break

@@ -13,7 +13,7 @@ Run commands from the repository root with the Python 3.11 project environment a
 
 Two integration tests require disposable PostgreSQL databases. Run [dashboard storage](OPERATIONS.md#validation) and [portal isolation](PRIVACY.md#verification-and-deployment-limits) separately. The latter uses generated identity claims. Neither exercises a production identity provider. Never point the tests at live data.
 
-The Windows maintenance run passed 75 default checks and both opt-in tests on separate, disposable PostgreSQL 16 databases. The default discovery command lists the two opt-in tests as skipped when those databases are absent.
+Use the test count printed by discovery for the current checkout. This pilot passed 100 default tests plus both opt-in tests on disposable PostgreSQL databases. The default discovery command lists the two opt-in tests as skipped when those databases are absent.
 
 GitHub Actions runs the release check with Python warnings treated as errors. The verification job runs the portal test on disposable PostgreSQL. The security job checks dashboard storage and persistence with the scanned Compose images. The proxy job checks HTTPS, redirects and protected routes.
 
@@ -59,3 +59,11 @@ Run all three sizes with `python benchmark.py` or use `python benchmark.py --siz
 Timing includes ingestion, indexing, detection and finalizing the database. It excludes input generation and dashboard rendering. Peak memory is the process high-water mark including imports and generation. Temporary disk use can exceed the final file size.
 
 The sample mostly contains successful web requests with 200 rotating source addresses and a short authentication sequence across a batch boundary. More distinct identifiers, more findings, other disks and competing processes can change the result. This measures one offline workload. It does not establish maximum live throughput or PostgreSQL performance.
+
+## Pilot measurements
+
+A Windows run on synthetic data processed 1,000,000 valid events in 35.288 seconds at 28,338 events per second. Peak process memory reached 163.3 MiB. The analysis database used 180.2 MiB. This is one local file run. It does not measure API throughput.
+
+Four concurrent senders delivered 1,200 events and retried each once in a 60.56-second intake rehearsal. The final journal contained exactly 1,200 events, the worker reached the last stored ID and no context overflow was reported. This test bypasses HTTP, uses controlled bursts and checks signatures at the end. SQLite can skip IDs on duplicate inserts.
+
+Six separate HTTP cases cover positive and negative boundaries for method changes, response errors and rate limits. All six passed. Keep these distinct from the 87-case accuracy benchmark. The HTTP example groups identical rate-limit evidence within one evaluation. Different evidence sets, earlier incidents and different windows can still generate separate cases.

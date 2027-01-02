@@ -38,10 +38,10 @@ def sidebar():
                             on_change=go, args=("Overview",))
         demo = area == "Demonstration"
         shortcuts = (["Overview", "SOC Simulation", "Live simulation", "Alerts", "Reports"] if demo else
-                     ["Overview", "Live monitoring", "Log Analysis", "Alerts", "Reports", "Data sources"])
+                     ["Overview", "Live monitoring", "Log Analysis", "Alerts", "Reports", "Data sources", "Settings"])
         current = st.session_state.get("workspace", "Overview")
         for name in shortcuts:
-            title = {"Overview":"Dashboard", "Alerts":"Investigations"}.get(name, name)
+            title = {"Overview":"Dashboard", "Alerts":"Incidents"}.get(name, name)
             active = current == name or (current == "Investigations" and name == "Alerts")
             st.button(title, key="link-"+name, on_click=go, args=(name,), width="stretch",
                       type="primary" if active else "secondary")
@@ -49,14 +49,14 @@ def sidebar():
             pages = LAB if demo else OP
             page = st.radio("All tools", pages, key="workspace", label_visibility="collapsed")
         if not demo:
-            st.caption("Configure rules, notifications and privacy in Administration.")
+            st.caption("Open Settings for detection rules, notifications and privacy.")
         st.divider()
         st.caption("Training data only" if demo else "Private dashboard")
         if not demo:
             import os
             url = os.getenv("WLA_CONSOLE_URL","")
             if url.startswith(("https://","http://127.0.0.1:")):
-                st.link_button("Operations center",url)
+                st.link_button("Operations Console",url)
             else:
                 st.link_button("Set up web log monitoring","https://github.com/Jainam1182s/Python-Web-Log-Analyzer/blob/main/docs/TEAM.md")
         st.link_button("Help and documentation", "https://github.com/Jainam1182s/Python-Web-Log-Analyzer")
@@ -106,6 +106,21 @@ def overview(demo, section):
             if demo:
                 action("Open live simulation", "Live simulation")
             else:
+                with st.expander("Help me choose a source"):
+                    goal=st.radio("What do you have?", ["A saved log file","A growing log on this computer",
+                                  "A website I manage","An existing collector"], key="first-source")
+                    route,hint={
+                        "A saved log file":(None,"Choose an authorized access log or JSON Lines file. Review skipped lines before trusting totals."),
+                        "A growing log on this computer":("Private agent","Select the file once and run the private agent. It watches new lines while running."),
+                        "A website I manage":("Website","Verify your domain and authorize a feed. A URL alone only shows availability."),
+                        "An existing collector":("Log Collector","Pipe normalized events into the collector and check the latest arrival.")
+                    }[goal]
+                    st.write(hint)
+                    def begin():
+                        if route:
+                            section["source"]=route
+                        go("Data sources" if route else "Log Analysis")
+                    st.button("Continue setup",on_click=begin)
                 action("Explore with training data", "Overview", "Demonstration")
         return
     st.subheader("Latest analysis")
@@ -218,6 +233,12 @@ def center(page, section, demo):
     elif page == "Settings":
         st.write("Open ◐ in the header to select a theme. Times are shown in UTC.")
         if not demo:
+            st.subheader("Workspace settings")
+            for col,(label,target) in zip(st.columns(3),[("Detection rules","Detection rules"),
+                         ("Source connections","Data sources"),("Privacy and sharing","Privacy")]):
+                with col:
+                    action(label,target)
+            st.caption("Team accounts, journal backups and source health are managed in the Operations Console.")
             options = ["Off", "High only", "High and medium"]
             preference = st.selectbox("In-app notifications", options,
                                       index=options.index(section.get("notify", "Off")))

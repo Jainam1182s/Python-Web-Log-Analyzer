@@ -1,4 +1,4 @@
-# Web Log Analyzer | Operations center
+# Web Log Analyzer | Operations Console
 
 The local Streamlit app opens **Operational**. GitHub Pages opens the product homepage. Its separate [demo](https://jainam1182s.github.io/Python-Web-Log-Analyzer/demo.html) uses simulated events only. Its handoff exercise saves training decisions in the current tab. Never put an access key or real evidence in the public exercise.
 
@@ -8,7 +8,7 @@ See [managed users, optional Keycloak sign-in, web log collector keys and sessio
 
 ## Start privately in VS Code
 
-Use PowerShell in the repository root with the project virtual environment active. Activate `.\.venv\Scripts\Activate.ps1` for a fresh checkout or `.\venv\Scripts\Activate.ps1` for an existing venv. Confirm that `python` points to that environment. Run the key tool once in a private terminal. Store the four new personal keys separately in a password manager. Never share a key between people. The final two lines are server settings. Back up the evidence key separately before ingesting anything.
+For team deployment, first review [readiness and recovery](READINESS.md). Use PowerShell in the repository root with the project virtual environment active. Activate `.\.venv\Scripts\Activate.ps1` for a fresh checkout or `.\venv\Scripts\Activate.ps1` for an existing venv. Confirm that `python` points to that environment. Run the key tool once in a private terminal. Store the four new personal keys separately in a password manager. Never share a key between people. The final two lines are server settings. Back up the evidence key separately before ingesting anything.
 
 ```powershell
 python ops_keys.py
@@ -27,7 +27,7 @@ $console = Start-Process $python -ArgumentList '-m uvicorn ops_api:app --host 12
 & $python -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-Open [Operations center](http://127.0.0.1:8080) and use your personal key. Streamlit started with WLA_USERS requires an admin key. Without it, the original private desktop remains single-user. Keep the desktop, API and secrets on a trusted machine. After stopping Streamlit with Ctrl+C, stop the two child processes with `$worker.Stop()` and `$console.Stop()` in that same shell. For automatic restart use the supervised deployment below.
+Open [Operations Console](http://127.0.0.1:8080) and use your personal key. Streamlit started with WLA_USERS requires an admin key. Without it, the original private desktop remains single-user. Keep the desktop, API and secrets on a trusted machine. After stopping Streamlit with Ctrl+C, stop the two child processes with `$worker.Stop()` and `$console.Stop()` in that same shell. For automatic restart use the supervised deployment below.
 
 ## Phase 1 · Collection, processing, alerts and evidence
 

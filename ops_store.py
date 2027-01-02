@@ -41,6 +41,23 @@ CREATE TABLE IF NOT EXISTS outbox(alert INTEGER,channel TEXT,attempt INTEGER DEF
 """
 
 
+def migrate(db):
+    """Upgrade an unnumbered journal atomically. Never downgrade a newer journal."""
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version > 1:
+        raise ValueError("Newer journal schema. Use a compatible application.")
+    if version == 0:
+        indexes = "".join(f"CREATE INDEX IF NOT EXISTS by_{field} ON events({field},id);"
+                          for field in ("ip","account","device","source","origin"))
+        try:
+            db.executescript("BEGIN IMMEDIATE;" + SCHEMA + indexes +
+                             "CREATE INDEX IF NOT EXISTS rule_entity ON alerts(rule,entity,created);"
+                             "PRAGMA user_version=1; COMMIT;")
+        except sqlite3.Error:
+            db.rollback()
+            raise
+
+
 @contextmanager
 def database(root=None):
     folder = root or ROOT
@@ -48,9 +65,7 @@ def database(root=None):
     with closing(sqlite3.connect(folder / "journal.db", timeout=20)) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA journal_mode=WAL")
-        db.executescript(SCHEMA)
-        for field in ("ip","account","device","source","origin"):
-            db.execute(f"CREATE INDEX IF NOT EXISTS by_{field} ON events({field},id)")
+        migrate(db)
         with db:
             yield db
 

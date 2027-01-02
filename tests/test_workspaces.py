@@ -19,6 +19,16 @@ class Workspaces(unittest.TestCase):
         self.app.radio(key="workspace").set_value(name).run()
         self.assertFalse(self.app.exception)
 
+    def test_setup_and_settings(self):
+        a=self.app
+        a.radio(key="first-source").set_value("A growing log on this computer").run()
+        next(b for b in a.button if b.label=="Continue setup").click().run()
+        self.assertEqual(a.radio(key="workspace").value,"Data sources")
+        self.assertTrue(any(x.value=="Private agent" for x in a.selectbox))
+        self.page("Settings")
+        next(b for b in a.button if b.label=="Detection rules").click().run()
+        self.assertEqual(a.radio(key="workspace").value,"Detection rules")
+
     def test_separate_centers(self):
         a = self.app
         self.assertEqual(a.selectbox(key="area").value, "Operational")

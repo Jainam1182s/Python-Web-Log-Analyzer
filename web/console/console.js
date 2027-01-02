@@ -15,10 +15,12 @@ function action(fn){
     try {await fn()} catch(e){$("message").textContent=e.message}
   };
 }
-async function api(path, body){
-  const result=await fetch("/"+path,{headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+async function api(path, body, poll=false){
+  const result=await fetch("/"+path,{headers:{...(poll?{"X-WLA-Poll":"1"}:{}),Authorization:"Bearer "+token,"Content-Type":"application/json"},
     method:body?"POST":"GET",body:JSON.stringify(body),cache:"no-store"});
   if(result.status===403 && role) location.replace("/");
+  if(result.status===429) throw Error("Too many requests. Wait a minute before retrying.");
+  if(result.status===413) throw Error("Request too large. Reduce the batch and retry.");
   if(!result.ok) throw Error((await result.json()).detail || "Request failed");
   return result.json();
 }
@@ -45,17 +47,17 @@ function incident(row){
   inspect.onclick=action(async()=>{
     const data=await api("incident/"+row.id+"/timeline");
     evidence.replaceChildren(node("h3","Verified context · "+data.events.length+" of "+data.total),
-      node("p","Related records can be benign. The CSV includes all retained context within the export limit."));
+      node("p",data.assessment),node("p","Times are UTC. The CSV includes all retained context within the export limit."));
     for(const e of data.events){
       const item=node("details","");
-      item.append(node("summary",[e.timestamp,e.source,e.status||e.action,e.account||e.ip].join(" · ")),json(e));
+      item.append(node("summary",[e.timestamp,e.source,e.method,e.status||e.action,e.url,e.account||e.ip].filter(Boolean).join(" · ")),json(e));
       evidence.append(item);
     }
     evidence.append(node("h3","Review history · latest 25"));
     if(!data.reviews.length)evidence.append(node("p","No recorded changes."));
     for(const h of data.reviews)evidence.append(node("p",[stamp(h.at),h.actor,h.status,h.owner||"Unassigned"].join(" · ")));
   });
-  card.append(node("p",row.entity+" · "+(detail.reason||detail.next_check||row.rule)),raw,inspect,evidence);
+  card.append(node("p",row.entity+" · "+(typeof detail.reason==="string"?detail.reason:detail.next_check||"Inspect the detection details and baseline before deciding.")),raw,inspect,evidence);
   const state=$("filter").cloneNode(true),owner=node("input",""),note=node("textarea",""),save=node("button","Save review");
   state.removeAttribute("id");
   state.firstElementChild.remove();
@@ -220,6 +222,13 @@ $("recover").onclick=action(()=>copyJournal(true));
 async function refresh(reset=true){
   const d=await api("summary");
   role=d.role;
+  $("guidance").textContent={
+    admin:"Check source activity and storage, then review overdue incidents.",
+    analyst:"Open an incident, verify the timeline and save your decision before exporting.",
+    viewer:"Read-only queue. Ask an analyst to review any incident that needs investigation.",
+    auditor:"Review incident status and recent audit history. Evidence is restricted.",
+    executive:"Review open incidents, overdue decisions and trends in the period reports."
+  }[role];
   $("login").hidden=true;
   $("login").style.display="none";
   document.querySelector("main").hidden=false;
@@ -233,6 +242,20 @@ async function refresh(reset=true){
   $("health").textContent=d.actor+" / "+role+" · Worker "+(ok?"online":"requires attention")+" · Last check "+stamp(d.worker)+
     (d.error?" / "+d.error:"")+(d.gap?" / Source ID gap at "+stamp(d.gap):"")+(d.overflow?" · Context truncated at "+stamp(d.overflow):"");
   $("inputs").hidden=role!=="admin";
+  const sections={queuePanel:"Incidents",investigate:"Evidence",periods:"Reports",
+    inputs:"Sources",protection:"Recovery",manage:"Settings",auditPanel:"Audit"};
+  $("sections").replaceChildren(...Object.entries(sections).filter(([id])=>!$(id).hidden)
+    .map(([id,title])=>{
+      const link=node("a",title);
+      link.href="#"+id;
+      link.onclick=()=>{
+        const target=$(id);
+        if(target.tagName==="DETAILS")target.open=true;
+        target.tabIndex=-1;
+        target.focus();
+      };
+      return link;
+    }));
   if(role==="admin"){
     $("inputs").querySelector("summary").textContent="Storage and source activity · "+d.quiet_count+" quiet";
     $("activity").replaceChildren(node("p",d.free_mb+" MiB free on journal drive"),
@@ -289,7 +312,7 @@ if("serviceWorker" in navigator) navigator.serviceWorker.register("/worker.js").
 setInterval(async()=>{
   if(last===undefined)return;
   try {
-    const rows=await api("alerts");
+    const rows=await api("alerts",undefined,true);
     if(rows.some(r=>r.id>last&&["High","Critical"].includes(r.priority)))
       await registration.showNotification("Web Log Analyzer",{body:"New priority incident. Refresh the private console."});
     last=rows[0]?.id||last;

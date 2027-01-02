@@ -3,12 +3,13 @@
 <title>Web Log Analyzer | Operational</title>
 <link rel="icon" href="shield.svg" type="image/svg+xml"><link rel="stylesheet" href="console.css"><link rel="manifest" href="app.webmanifest">
 <header><strong><img src="shield.svg" width="34" height="34" alt="">Web Log Analyzer</strong> <small>OPERATIONAL</small></header>
-<h1>Operations center</h1>
+<h1>Operations Console</h1>
 <form id="login"><h2>Sign in to your workspace</h2><p>Use the key issued by your administrator to access the incident queue.</p><label>Personal access key <input type="password" id="key" autocomplete="off" required></label><button>Sign in</button><button id="sso" type="button" hidden>Sign in through your organization</button></form>
 <p role="alert" id="message"></p>
 <main hidden>
 <nav><button id="refresh">Refresh</button><button id="notify">Enable mobile alerts</button><button id="logout">Sign out</button></nav>
-<p id="health"></p><div id="metrics"></div><details id="inputs" hidden><summary>Storage and source activity</summary><div id="activity"></div></details>
+<nav id="sections" aria-label="Workspace sections"></nav>
+<p id="guidance" role="status"></p><p id="health"></p><div id="metrics"></div><details id="inputs" hidden><summary>Storage and source activity</summary><div id="activity"></div></details>
 <details id="protection" hidden><summary>Database backup and recovery</summary>
 <p>Admin only · Save a verified copy of the Operations journal on this server. Recovery creates a separate database and leaves the active journal running.</p>
 <div class="copies"><button id="backup">Create backup</button>
@@ -38,8 +39,8 @@
 <label>Through<br><input type="date" name="end"></label>
 <button>Search</button><button type="reset">Clear filters</button></form>
 <div id="records"></div><button id="more" hidden>Older records</button></section>
-<details><summary>Scheduled reports · UTC</summary><div id="reports"></div></details>
-<div id="manage"><details id="access"><summary>People and web log collectors</summary>
+<details id="periods"><summary>Scheduled reports · UTC</summary><div id="reports"></div></details>
+<div id="manage"><h2>Settings</h2><details id="access"><summary>People and web log collectors</summary>
 <p>One organization per installation. Grant the least access required. Managed access expires after 90 days. A web log collector can only submit events to /ingest.</p>
 <form id="enroll">
 <label>Alias <input id="alias" required maxlength="48" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,47}"></label>

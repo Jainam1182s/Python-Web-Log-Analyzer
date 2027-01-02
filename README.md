@@ -12,6 +12,8 @@
 
 [Product homepage](https://jainam1182s.github.io/Python-Web-Log-Analyzer/) · [Downloads](https://jainam1182s.github.io/Python-Web-Log-Analyzer/download.html) · [Desktop and mobile guide](docs/DISTRIBUTION.md)
 
+**Deployment status** · Public synthetic demo, private desktop and supervised single-organization pilot. [Readiness and recovery checklist](docs/READINESS.md)
+
 **Trace a security alert back to the events that triggered it.** Investigate sign-ins, web requests and account activity, then export a PDF summary, a JSON investigation or CSV evidence.
 
 [![Live demo](https://img.shields.io/badge/Live%20demo-087F70?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik01IDNMMjEgMTIgNSAyMVoiLz48L3N2Zz4%3D)](https://jainam1182s.github.io/Python-Web-Log-Analyzer/demo.html) [![Quick start](https://img.shields.io/badge/Quick%20start-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNCAyTDMgMTRIMTBMOSAyMiAyMSA5SDEzWiIvPjwvc3ZnPg%3D%3D)](#run-locally) [![Detection rules](https://img.shields.io/badge/Detection%20rules-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyTDIxIDZWMTJRMjEgMTggMTIgMjJRMyAxOCAzIDEyVjZaIE04IDEyTDExIDE1IDE2IDkiLz48L3N2Zz4%3D)](#core-detection-rules) [![Input formats](https://img.shields.io/badge/Input%20formats-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik03IDNINFYyMUg3TTE3IDNIMjBWMjFIMTdNOSA5SDE1TTkgMTVIMTUiLz48L3N2Zz4%3D)](#input-formats) [![Testing](https://img.shields.io/badge/Testing-334B68?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik04IDNIMTZNMTAgM1YxMEwzIDIxSDIxTDE0IDEwVjNNNyAxNUgxNyIvPjwvc3ZnPg%3D%3D)](#test-and-deploy)
@@ -32,8 +34,9 @@
 
 | Choose a workspace | Data | What you can explore |
 | --- | --- | --- |
-| **Browser demo** | Generated records only | 16 core checks and a guided identity incident |
+| **Browser demo** | Generated records only | 16 core checks plus guided identity and HTTP investigations |
 | **Local dashboard** | Authorized logs or sample data | 40 checks, live monitoring, large files and saved reviews |
+| **Operations Console** | Approved private feeds | 43 configurable checks, team reviews and recovery |
 
 > [!IMPORTANT]
 > Keep private logs on a trusted computer. Use the local dashboard for real investigations and review [how data is stored](docs/PRIVACY.md) before importing files.
@@ -115,7 +118,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-**Temporary Pillow dependency.** The last stable Pillow release tested (13.0.0) predates [the ImageMath fix](https://github.com/python-pillow/Pillow/pull/10641). The install accepts the upstream 13.1 development build from the [Pillow nightly channel](https://pypi.anaconda.org/scientific-python-nightly-wheels/simple/pillow/) until 13.1.0 is available. Development wheels can change without a version bump. Use a clean environment or reinstall Pillow without the pip cache if you used a development wheel before the fix. Switch back to a stable pin after release and validation.
+**Installation.** In a fresh checkout run `python install.py` with Python 3.11, then launch `dashboard.py` with the displayed interpreter. Existing environments are preserved. The requirements now use a stable Pillow pin.
 
 Run `python tools/check_dependencies.py` to check the installed Pillow and setuptools versions against OSV. This sends just the two public package names and versions. CI also audits dependencies, checks code and secrets, and lists all high and critical container findings. The analyzer image uses Wolfi with Python 3.11. CI requires OS and Python package coverage and blocks every high or critical finding, including advisories without a fix. The runtime scan covers the analyzer used by the dashboard, worker and console. PostgreSQL and Caddy have separate Docker builds and all-severity vulnerability checks. CI tests database persistence, HTTPS and access control. [Migrate existing Debian database volumes](docs/OPERATIONS.md#existing-postgresql-volumes) before switching to the Alpine build.
 
@@ -225,7 +228,7 @@ Choose **Repeated records**. It contains eight visits to one missing page and on
 - **Count identical events once** keeps the first copy within the current analysis batch. It compares all normalized fields including the UTC timestamp at millisecond precision. Query strings are already removed. Real requests may look identical, especially with second-resolution logs. Original files and SQLite rows are untouched.
 - **Require two distinct paths for repeated 404s** only affects the Missing paths rule. Disable it to investigate a single targeted URL. Neither toggle changes other thresholds.
 
-Run `python -m tests.test_accuracy` to compare precision, recall, F1 and false positives on 87 labeled synthetic cases across all 40 checks. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
+Run `python -m tests.test_accuracy` to compare precision, recall, F1 and false positives on 87 labeled synthetic cases across 40 dashboard checks. Six additional cases test the three console HTTP checks separately. Each example checks one named rule. Test cases include ambiguous activity and do not estimate real-world accuracy. CI also compares both detection engines.
 
 <a name="core-detection-rules"></a>
 

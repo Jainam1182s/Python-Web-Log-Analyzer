@@ -1,5 +1,12 @@
 # Web Log Analyzer
 
+## Web investigations and pilot safeguards
+
+- Added HTTP method and response checks, scoped Sigma filters, digest indicators, scheduled analytics and mapped external web alerts.
+- Grouped identical rate-limit evidence, aligned report guidance and added role-specific console navigation.
+- Added source setup guidance, a project installer, team session checks, migration tests and offline journal and access recovery.
+- Added positive and negative HTTP cases, a concurrent ingestion rehearsal and [deployment gates](docs/READINESS.md).
+
 ## Managed console access and web log collection
 
 - Added managed users, role changes, session revocation, intake-only web log collector keys and optional Keycloak login.
