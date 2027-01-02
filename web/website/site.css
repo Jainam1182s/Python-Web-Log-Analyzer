@@ -69,3 +69,11 @@ section{padding:36px 0}.screen{padding:18px}.facts{display:grid;gap:6px}.actions
 :focus-visible{outline:3px solid currentColor;outline-offset:4px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(max-width:600px){.actions{flex-wrap:wrap}.actions a{overflow-wrap:anywhere;min-height:44px}}
+
+html{scrollbar-gutter:stable}
+@media(prefers-reduced-motion:no-preference){
+ @view-transition{navigation:auto}
+ ::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
+ .actions a{transition:background-color .15s,color .15s}
+}
+@media(max-width:480px){.actions a{flex:1 1 100%;text-align:center}.cards>*{min-width:0;overflow-wrap:anywhere}}

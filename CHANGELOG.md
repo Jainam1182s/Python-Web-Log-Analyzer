@@ -1,5 +1,11 @@
 # Web Log Analyzer
 
+## Investigation experience
+
+- Review edits appear immediately with a pending label. A failed save restores the prior heading and keeps the draft. Exports still require a confirmed revision.
+- Slow requests show loading placeholders. Updated mobile layouts, stable content areas and reduced-motion support keep controls easier to follow.
+- Empty queues and searches now suggest a next step. Demo reviews remain in the current tab.
+
 ## Console security and scheduled backups
 
 - Enabled standalone request budgets, protected browser sessions with HttpOnly cookies and kept bearer sessions for programmatic clients.

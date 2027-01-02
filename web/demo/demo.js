@@ -254,12 +254,34 @@ function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
       btn.onclick = () => { selected=id(a); render(); };
       return btn;
     }));
-    if (!chosen) el("list").textContent = findings.length ? "Clear the search or priority filter." : visible.length ? "No findings under current settings. Check the filters or inspect all events." : "Waiting for events.";
+    const filtered=findings.length>0;
+    if(!chosen){
+      const blank=node("div","");
+      blank.className="emptyFindings";
+      blank.append(node("strong",filtered?"No matches":"No findings yet"),
+        node("p",filtered?"Try a different priority or remove the search text.":
+          "Check the visible events and rule thresholds. A quiet window alone cannot confirm safety."));
+      const clear=node("button",filtered?"Clear filters":"Review all events");
+      clear.onclick=()=>{
+        if(filtered){
+          el("query").value="";
+          el("priority").value="All";
+          el("query").focus();
+        }else{
+          stop();
+          el("all").checked=true;
+          el("rows").closest(".scroll").focus();
+        }
+        render();
+      };
+      blank.append(clear);
+      el("list").append(blank);
+    }
     el("badge").textContent = chosen ? chosen.priority.toUpperCase()+" PRIORITY" : "OBSERVING";
-    el("title").textContent = chosen ? chosen.rule+" · "+chosen.entity : "Incoming events";
+    el("title").textContent = chosen ? chosen.rule+" · "+chosen.entity : filtered?"No matching finding":"No finding selected";
     el("summary").textContent = chosen ?
       clock(chosen.start)+" – "+clock(chosen.end)+" UTC · Score "+chosen.score+" / threshold "+chosen.threshold+
-      " · "+new Set(chosen.hits.map(x=>x.ip)).size+" source IP(s)" : "Waiting for a matching window.";
+      " · "+new Set(chosen.hits.map(x=>x.ip)).size+" source IP(s)" : filtered?"Clear filters to see the other findings.":"No rule has matched the events shown.";
     el("advice").textContent = chosen ? chosen.advice : "Move the slider or adjust the detection settings.";
     const urgent=findings.filter(a=>["High","Critical"].includes(a.priority)).length;
     el("impact").textContent=visible.length+" events reviewed. "+findings.length+" findings, "+urgent+
@@ -299,6 +321,7 @@ function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
     }
     const incident=chosen&&reviews.get(id(chosen))||{status:"Unreviewed",owner:"",notes:""};
     report.incident=incident;
+    el("reviewNote").textContent=chosen&&reviews.has(id(chosen))?"Review saved in this tab.":"Changes stay in this tab.";
     for(const [field,key] of [["state","status"],["owner","owner"],["notes","notes"]]){
       const input=el(field);
       input.value=incident[key];
@@ -307,6 +330,7 @@ function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
         if(!chosen)return;
         incident[key]=input.value;
         reviews.set(id(chosen),incident);
+        el("reviewNote").textContent="Review saved in this tab.";
         updateQueue();
         if(key==="status"){stop();render();}
       };

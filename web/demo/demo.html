@@ -144,7 +144,7 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <fieldset id="incident"><legend>Incident review</legend>
 <label>Status <select id="state"><option>Unreviewed</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></label>
 <label>Owner <input id="owner" maxlength="48" placeholder="Analyst alias"></label>
-<textarea id="notes" maxlength="500" rows="3" aria-label="Investigation notes" placeholder="Evidence, reasoning and next steps"></textarea>
+<textarea id="notes" maxlength="500" rows="3" aria-label="Investigation notes" placeholder="Evidence, reasoning and next steps"></textarea><small id="reviewNote" role="status"></small>
 <p>Saved in this tab for this dataset only. Export before switching. Notes and owner are unmasked.</p>
 <div class="row"><button id="pdf">Download PDF summary</button><button id="csv">Download evidence CSV</button><button id="download">Download investigation report (JSON)</button></div></fieldset></article></div>
 <p>Risk is a triage score, not a probability. ATT&amp;CK links are hypotheses. PDF summaries use ASCII and show up to eight evidence rows. An alert is a prompt for review. Check the source and surrounding events before escalating.</p>

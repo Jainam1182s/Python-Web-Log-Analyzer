@@ -303,10 +303,10 @@ def update(number:int, body:dict, user=write):
         if not db.execute("UPDATE alerts SET status=?,owner=?,note=? WHERE id=?",
                           (state,owner,note,number)).rowcount:
             raise HTTPException(404)
-        db.execute("INSERT INTO reviews(alert,at,actor,status,owner) VALUES (?,?,?,?,?)",
+        review=db.execute("INSERT INTO reviews(alert,at,actor,status,owner) VALUES (?,?,?,?,?)",
                    (number, int(time.time()), user[1], state, owner))
         audit(db,user[1],f"#{number} {state} assigned to {owner}")
-    return {"saved":True}
+    return {"saved":True,"revision":review.lastrowid}
 
 
 def verified_context(number, revision=None):

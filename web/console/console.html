@@ -24,7 +24,7 @@
 <select id="level" aria-label="Filter priority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
 <label><input type="checkbox" id="late"> Overdue only</label>
 <select id="filter" aria-label="Filter status"><option value="">All states</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></nav>
-<div id="alerts"></div><button id="older">Older incidents</button></section>
+<div id="alerts" aria-label="Incident results" role="region"></div><button id="older" hidden>Older incidents</button></section>
 <section id="investigate">
 <details id="spikes"><summary>Request anomalies</summary>
 <p>Latest 50 signals. Flighting is for testing. Production signals can contribute to correlated incidents.</p>
@@ -39,7 +39,7 @@
 <label>From<br><input type="date" name="start"></label>
 <label>Through<br><input type="date" name="end"></label>
 <button>Search</button><button type="reset">Clear filters</button></form>
-<div id="records"></div><button id="more" hidden>Older records</button></section>
+<div id="records" aria-label="Evidence results" role="region"></div><button id="more" hidden>Older records</button></section>
 <details id="periods"><summary>Scheduled reports · UTC</summary><div id="reports"></div></details>
 <div id="manage"><h2>Settings</h2><details id="access"><summary>People and web log collectors</summary>
 <p>One organization per installation. Grant the least access required. Managed access expires after 90 days. A web log collector can only submit events to /ingest.</p>

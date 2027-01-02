@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let role, last, cursor, recordCursor, query, registration;
+let role, last, cursor, recordCursor, query, registration, reviewMinutes;
 const stamp = t => t ? new Date(t*1000).toISOString().slice(0,19).replace("T"," ")+" UTC" : "never";
 const node = (tag,text) => {
   const n=document.createElement(tag);
@@ -24,20 +24,58 @@ async function api(path, body, poll=false){
   if(!result.ok) throw Error((await result.json()).detail || "Request failed");
   return result.json();
 }
+// Ignore superseded searches and keep existing content in place during refresh.
+const active=new WeakMap();
+async function loadInto(target,path,body){
+  const marker={};
+  active.set(target,marker);
+  target.setAttribute("aria-busy","true");
+  const timer=setTimeout(()=>{
+    if(active.get(target)===marker)target.classList.add("loading");
+  },140);
+  try{
+    const result=await api(path,body);
+    return active.get(target)===marker?result:null;
+  }catch(error){
+    if(active.get(target)===marker)throw error;
+    return null;
+  }finally{
+    clearTimeout(timer);
+    if(active.get(target)===marker){
+      target.classList.remove("loading");
+      target.removeAttribute("aria-busy");
+      active.delete(target);
+    }
+  }
+}
+function empty(title,description,label,callback){
+  const box=node("div","");
+  box.className="empty";
+  box.append(node("strong",title),node("p",description));
+  if(label)box.append(control(label,callback));
+  return box;
+}
 function incident(row){
   const card=node("details","");
   const heading=node("summary","");
   const priority=node("strong",row.priority);
   priority.className="severity "+row.priority;
-  heading.append(node("span","#"+row.id),priority,node("b",row.rule),
-    node("span",row.status+(row.owner?" / "+row.owner:"")));
+  const label=r=>r.status+(r.owner?" / "+r.owner:"");
+  const current=node("span",label(row));
+  heading.append(node("span","#"+row.id),priority,node("b",row.rule),current);
   card.append(heading);
   card.append(node("p","Created "+stamp(row.created)));
-  if(row.due){
-    const due=node("p",(row.late?"Overdue since ":"Review by ")+stamp(row.due));
-    due.className=row.late?"overdue":"";
-    card.append(due);
+  const dueLabel=node("p","");
+  function updateDeadline(){
+    dueLabel.hidden=row.status!=="Open"||!reviewMinutes[row.priority];
+    if(dueLabel.hidden)return;
+    const deadline=row.created+60*reviewMinutes[row.priority];
+    const late=deadline*1000<=Date.now();
+    dueLabel.textContent=(late?"Overdue since ":"Review by ")+stamp(deadline);
+    dueLabel.classList.toggle("overdue",late);
   }
+  updateDeadline();
+  card.append(dueLabel);
   if(["viewer","auditor"].includes(role)) return card;
   const detail=JSON.parse(row.detail);
   const raw=node("details","");
@@ -45,7 +83,8 @@ function incident(row){
   const inspect=node("button","View verified timeline");
   const evidence=node("div","");
   inspect.onclick=action(async()=>{
-    const data=await api("incident/"+row.id+"/timeline");
+    const data=await loadInto(evidence,"incident/"+row.id+"/timeline");
+    if(!data)return;
     evidence.replaceChildren(node("h3","Verified context · "+data.events.length+" of "+data.total),
       node("p",data.assessment),node("p","Times are UTC. The CSV includes all retained context within the export limit."));
     for(const e of data.events){
@@ -69,9 +108,40 @@ function incident(row){
   owner.value=row.owner;
   note.placeholder="Evidence and decision";
   note.value=row.note;
+  const feedback=node("p","");
+  for(const field of [state,owner,note])field.oninput=()=>{feedback.textContent="Unsaved changes";};
+  feedback.setAttribute("role","status");
+  feedback.className="feedback";
   save.onclick=action(async()=>{
-    await api("incident/"+row.id,{revision:row.revision,status:state.value,owner:owner.value,note:note.value});
-    await refresh(false);
+    const draft={revision:row.revision,status:state.value,owner:owner.value,note:note.value};
+    const controls=[state,owner,note,save,inspect,...tools.querySelectorAll("button")];
+    controls.forEach(el=>el.disabled=true);
+    current.textContent=label(draft)+" · Saving…";
+    feedback.textContent="Saving review…";
+    card.setAttribute("aria-busy","true");
+    try{
+      const confirmation=await api("incident/"+row.id,draft);
+      Object.assign(row,draft,{revision:confirmation.revision});
+      feedback.textContent="Review saved.";
+      updateDeadline();
+      if(($("filter").value && $("filter").value!==row.status) ||
+         ($("late").checked && (dueLabel.hidden||!dueLabel.classList.contains("overdue")))){
+        feedback.textContent+=" This incident will leave the filtered list on refresh.";
+      }
+      active.delete(evidence);
+      evidence.removeAttribute("aria-busy");
+      evidence.classList.remove("loading");
+      evidence.replaceChildren();
+    }catch(error){
+      feedback.textContent="Save unconfirmed. Your draft is still here. "+error.message;
+      return;
+    }finally{
+      current.textContent=label(row);
+      card.removeAttribute("aria-busy");
+      controls.forEach(el=>el.disabled=false);
+    }
+    try{await refresh(false,true)}
+    catch{feedback.textContent="Review saved. Refresh to update the totals."}
   });
   const tools=node("nav","");
   tools.setAttribute("aria-label","Reports for incident "+row.id);
@@ -95,24 +165,39 @@ function incident(row){
     });
     tools.append(button);
   }
-  card.append(state,owner,note,save,node("p","Reports include saved notes and verified context. Keep downloads private."),tools);
+  card.append(state,owner,note,save,feedback,node("p","Reports include saved notes and verified context. Keep downloads private."),tools);
   return card;
 }
 async function queue(older=false){
   const params=new URLSearchParams({priority:$("level").value,status:$("filter").value,late:$("late").checked});
   if(older)params.set("before",cursor);
-  const rows=await api("alerts?"+params);
+  const rows=await loadInto($("alerts"),"alerts?"+params);
+  if(!rows)return;
   if(!older) $("alerts").replaceChildren();
-  if(!older&&!rows.length) $("alerts").append(node("p","No matching incidents."));
+  if(!older&&!rows.length){
+    const filtered=$("level").value||$("filter").value||$("late").checked;
+    $("alerts").append(filtered ?
+      empty("No matching incidents.","Try a different priority or review state.","Clear filters",async()=>{
+        $("level").value=$("filter").value="";
+        $("late").checked=$("filter").disabled=false;
+        await queue();
+      }) :
+      empty("No incidents yet","Check source activity and the worker status before concluding the feed is quiet.","Refresh queue",()=>queue()));
+  }
   $("alerts").append(...rows.map(incident));
   cursor=rows.at(-1)?.id;
   $("older").hidden=rows.length<50;
 }
 async function records(older=false){
   if(!older) query=Object.fromEntries(new FormData($("search")));
-  const rows=await api("evidence"+(older?"?before="+recordCursor:""),query);
+  const rows=await loadInto($("records"),"evidence"+(older?"?before="+recordCursor:""),query);
+  if(!rows)return;
   if(!older) $("records").replaceChildren();
-  if(!rows.length) $("records").append(node("p","No records found."));
+  if(!rows.length&&!older)$("records").append(empty("No evidence found","Check the exact identifier and UTC dates.","Reset search",()=>{
+    $("search").reset();
+    $("records").replaceChildren();
+    $("search").elements.ip.focus();
+  }));
   rows.forEach(r=>{
     const card=node("details","");
     card.append(node("summary",(r.valid?"Verified":"INTEGRITY ERROR")+" · "+r.origin+" · "+r.event.timestamp),json(r.event));
@@ -219,9 +304,11 @@ function showAudit(d){
 }
 $("backup").onclick=action(()=>copyJournal(false));
 $("recover").onclick=action(()=>copyJournal(true));
-async function refresh(reset=true){
-  const d=await api("summary");
+async function refresh(reset=true,keepQueue=false){
+  const d=await loadInto($("metrics"),"summary");
+  if(!d)return;
   role=d.role;
+  reviewMinutes=d.review_minutes;
   $("guidance").textContent={
     admin:"Check source activity and storage, then review overdue incidents.",
     analyst:"Open an incident, verify the timeline and save your decision before exporting.",
@@ -270,6 +357,7 @@ async function refresh(reset=true){
     return metric;
   }));
   $("reports").replaceChildren(...d.reports.map(r=>node("p",r.period+" / "+(Object.entries(JSON.parse(r.summary)).map(([k,v])=>k+" "+v).join(", ")||"No alerts recorded"))));
+  if(!d.reports.length)$("reports").append(empty("No scheduled reports yet","The worker prepares summaries for completed UTC periods."));
   if(role==="admin"){
     const copy=d.automatic_backup;
     $("automatic").textContent="Last automatic journal backup · "+stamp(copy.last)+
@@ -279,7 +367,7 @@ async function refresh(reset=true){
     showAudit(d);
     if(!copying)try{await listCopies()}catch(e){$("copyStatus").textContent=e.message}
   }
-  if(role!=="executive")await queue();
+  if(role!=="executive"&&!keepQueue)await queue();
 }
 async function login(body){
   const response=await fetch("/identity/login",{method:"POST",headers:{"X-WLA-Console":"1","Content-Type":"application/json"},body:JSON.stringify(body)});

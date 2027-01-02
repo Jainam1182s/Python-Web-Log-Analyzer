@@ -23,6 +23,9 @@ def check(base, engine):
         page.goto(base+"demo.html#summary")
         page.locator("#decision").wait_for(timeout=5000)
         page.click("#evidence")
+        page.fill("#query","absent-synthetic-rule")
+        page.get_by_role("button",name="Clear filters",exact=True).click()
+        assert not page.input_value("#query")
         page.select_option("#exercise",label="HTTP response patterns")
         assert page.locator("#list button").count()==3
         for name in ("HTTP method change after rejection","Repeated HTTP protocol errors","Repeated HTTP rate limits"):

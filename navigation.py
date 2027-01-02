@@ -167,7 +167,8 @@ def center(page, section, demo):
     elif page == "Alerts":
         snap = section.get("scan")
         if snap is None:
-            st.info("Open a feed or run an analysis first.")
+            st.info("No incidents to review yet. Start an analysis to populate this queue.")
+            action("Start an exercise" if demo else "Analyze a log", "SOC Simulation" if demo else "Log Analysis")
             return
         st.caption(snap["caption"])
         queue = snap["alerts"]
@@ -204,7 +205,8 @@ def center(page, section, demo):
     elif page == "Reports":
         reports = section.get("reports", {})
         if not reports:
-            st.info("Open a finding to prepare a report. Large scans also offer exports in their review screen.")
+            st.info("No reports prepared yet. Open a finding to prepare a report. Large scans also offer exports in their review screen.")
+            action("Review incidents","Alerts")
             return
         st.caption("Recent reports prepared in this session · Last 20 opened findings")
         key = st.selectbox("Report", list(reversed(reports)), format_func=lambda k:

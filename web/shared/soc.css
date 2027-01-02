@@ -429,3 +429,37 @@ body:has(.rail){max-width:none;padding:0}
 
 #chain:not([hidden]){border-left:4px solid var(--coral);padding:12px 16px;
  background:var(--panel);color:var(--ink);font-weight:600}
+
+/* Reserve space for changing investigation text and keyboard navigation. */
+html:has(.shell){scrollbar-gutter:stable}
+.shell :is(#stats,#count,#chapter,#matches,#queue,#origin),.stApp [data-testid=stMetricValue]{font-variant-numeric:tabular-nums}
+.shell :is(#matches,#queue,#reviewNote,#stats){display:block;min-height:1.6em}
+.shell :is(#summary,#advice,#chapter){min-height:3em}
+.shell #list{min-height:158px}
+.emptyFindings{background:var(--floor);border:1px dashed var(--line);padding:14px;border-radius:12px}
+.shell .emptyFindings button{width:auto;min-height:44px;color:var(--accent)}
+.shell :is(#review,#exercise,#recoveryPoint,#backupRole){max-width:100%;text-overflow:ellipsis}
+.shell :is(#case,#incident,#list,#results,#backupLab){overflow-wrap:anywhere}
+.shell :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.scanPreview{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.scanPreview i{height:92px;border-radius:12px;background:var(--line)}
+.scanPreview i:last-child{height:155px;grid-column:1/-1}
+@media(max-width:640px){
+ .scanPreview{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shell main{padding-inline:14px}
+ .shell :is(input,select,textarea){font-size:16px;min-width:0;max-width:100%}
+ .shell :is(#backupLab,#incident) .row>*{flex:1 1 100%;min-width:0}
+ .shell #backupLab select{width:100%}
+ .shell #chapter{min-height:4.5em}
+ .stApp [data-testid=stButton] button{min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes pageEnter{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+ @keyframes scanPulse{to{opacity:.4}}
+ .scanPreview{animation:scanPulse .9s ease infinite alternate}
+ .shell :is(#simulation,#live,#custom,#technical,#decision):not([hidden]),.stApp .st-key-quick,.stApp [data-testid=stHeading] h1{animation:pageEnter .18s ease-out}
+ .shell :is(button,select,input),.stApp button{transition:background-color .16s,border-color .16s}
+}
+@media(prefers-reduced-motion:reduce){
+ .shell *,.stApp .scanPreview{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}

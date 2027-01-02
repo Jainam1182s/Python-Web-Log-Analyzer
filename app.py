@@ -254,7 +254,7 @@ def analyze():
     st.caption(f"{origin}  /  UTC  /  {len(df):,} events  /  " +
                ("Persistent storage" if mode == "Live monitoring" else f"{skipped:,} lines skipped"))
     if df.empty:
-        st.info("Waiting for events from the selected feed." if mode == "Live monitoring"
+        st.info("No events received yet. Check the selected source, collector and last arrival time." if mode == "Live monitoring"
                 else "No valid records. Check the format and timezone.")
         return
     df, repeats = prepare_events(df, dedup)
@@ -262,7 +262,14 @@ def analyze():
     st.caption(f"{len(df):,} analyzed · {repeats:,} identical repeats · {removed:,} excluded · "
                f"404 path minimum {2 if varied else 1}")
     matches = {}
-    alerts = detect(df, minutes, limits, matches=matches, varied_paths=varied)
+    preview = st.empty()
+    if len(df)>=1000 and "scan" not in section:
+        preview.html('<div class="scanPreview" role="status" aria-label="Analyzing events">' +
+                     '<i></i>'*5 + '</div>')
+    try:
+        alerts = detect(df, minutes, limits, matches=matches, varied_paths=varied)
+    finally:
+        preview.empty()
     if masked:
         original = df
         df = mask(df)
@@ -405,6 +412,8 @@ def explore(df):
                                        ["status", "url", "ip"]):
                 col.write(label)
                 col.dataframe(view.loc[view[key].astype(bool), key].value_counts().head(10).rename("Events"))
+        else:
+            st.info("No events match these filters. Clear the event search or widen the time range.")
 
 
 @st.fragment(run_every=3 if mode == "Live monitoring" else 1 if page=="Live simulation" else None)
