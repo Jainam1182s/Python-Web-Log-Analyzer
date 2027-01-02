@@ -36,7 +36,7 @@ function incident(row){
     due.className=row.late?"overdue":"";
     card.append(due);
   }
-  if(role==="viewer") return card;
+  if(["viewer","auditor"].includes(role)) return card;
   const detail=JSON.parse(row.detail);
   const raw=node("details","");
   raw.append(node("summary","Detection details"),json(detail));
@@ -203,7 +203,10 @@ async function refresh(reset=true){
   $("login").hidden=true;
   $("login").style.display="none";
   document.querySelector("main").hidden=false;
-  $("investigate").hidden=role==="viewer";
+  $("investigate").hidden=!["admin","analyst"].includes(role);
+  $("queuePanel").hidden=$("notify").hidden=role==="executive";
+  $("auditPanel").hidden=!["admin","auditor"].includes(role);
+  if(role==="auditor")showAudit(d);
   $("protection").hidden=$("manage").hidden=role!=="admin";
   const ok=Date.now()/1000-d.worker<120&&!d.error;
   $("health").classList.toggle("attention",!ok || Boolean(d.gap || d.overflow));
@@ -230,7 +233,7 @@ async function refresh(reset=true){
     showAudit(d);
     if(!copying)try{await listCopies()}catch(e){$("copyStatus").textContent=e.message}
   }
-  await queue();
+  if(role!=="executive")await queue();
 }
 async function login(body){
   const response=await fetch("/identity/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});

@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS sessions(
  digest TEXT PRIMARY KEY,handle TEXT UNIQUE,name TEXT,expires INTEGER,seen INTEGER,bootstrap TEXT);
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,at INTEGER,actor TEXT,action TEXT);
 """
+HUMANS=("admin","analyst","viewer","executive","auditor")
 mutex=Lock()
 attempts={}
 
@@ -70,7 +71,7 @@ def static_user(token):
 
 
 def viewer(token):
-    if len(token)>256:
+    if not 40<=len(token)<=256:
         return None
     with registry() as db:
         row=db.execute("SELECT name FROM members WHERE credential=? AND role='viewer' AND disabled=0 AND expires>?",
@@ -119,7 +120,7 @@ def manage(body,actor):
         existing=db.execute("SELECT * FROM members WHERE name=?",(name,)).fetchone()
         result={}
         if action=="create":
-            if role not in ("viewer","analyst","admin","agent") or existing:
+            if role not in (*HUMANS,"agent") or existing:
                 raise HTTPException(409,"Invalid role or alias in use")
             subject=body.get("subject") or None
             if subject and (not isinstance(subject,str) or len(subject)>255 or role=="agent" or not oidc()):
@@ -143,7 +144,7 @@ def manage(body,actor):
             result["key"]=key
             db.execute("UPDATE members SET disabled=0,credential=?,expires=? WHERE name=?",
                        (digest(key),int(time.time())+90*86400,name))
-        elif action=="role" and role in ("admin","viewer","analyst") and existing["role"]!="agent":
+        elif action=="role" and role in HUMANS and existing["role"]!="agent":
             db.execute("UPDATE members SET role=? WHERE name=?",(role,name))
         elif action=="renew" and existing["subject"]:
             db.execute("UPDATE members SET disabled=0,expires=? WHERE name=?",(int(time.time())+90*86400,name))
@@ -234,7 +235,7 @@ def login(body,peer):
                 user=[member["role"],member["name"]]
                 expiry=min(expiry,member["expires"])
                 db.execute("UPDATE members SET seen=? WHERE name=?",(now,user[1]))
-        if not user or user[0] not in ("admin","analyst","viewer"):
+        if not user or user[0] not in HUMANS:
             log(db,"anonymous","Denied console sign-in")
             db.commit()
             raise HTTPException(403,"Sign in failed")

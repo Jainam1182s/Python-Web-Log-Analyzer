@@ -101,7 +101,9 @@ def read_summary(path):
         last=db.execute("SELECT * FROM monitor").fetchone()
         if not last:
             return None
-        state=last["status"] if time.time()-last["checked"]<120 else "No recent heartbeat"
+        state=last["status"]
+        if not state.startswith("Stopped") and time.time()-last["checked"]>=120:
+            state="No recent heartbeat"
         sources=[dict(r) for r in db.execute("SELECT name,status FROM sources ORDER BY name")]
         if state=="Running" and all(r["status"] in ("Disabled","Unavailable") for r in sources):
             state="No readable sources"
@@ -112,6 +114,7 @@ def read_summary(path):
 
 
 def tray():
+    import pywintypes
     import win32api
     import win32con as c
     import win32gui as gui
@@ -158,8 +161,19 @@ def tray():
     atom=gui.RegisterClass(wc)
     hwnd=gui.CreateWindow(atom,wc.lpszClassName,0,0,0,0,0,0,0,wc.hInstance,None)
     icon=gui.LoadIcon(0,c.IDI_INFORMATION)
-    gui.Shell_NotifyIcon(gui.NIM_ADD,(hwnd,0,gui.NIF_ICON|gui.NIF_MESSAGE|gui.NIF_TIP,
-                                      callback,icon,"Web Log Analyzer · Local monitoring"))
+    # Explorer can still be starting at sign-in. Never collect without a tray icon.
+    for attempt in range(6):
+        try:
+            gui.Shell_NotifyIcon(gui.NIM_ADD,(hwnd,0,gui.NIF_ICON|gui.NIF_MESSAGE|gui.NIF_TIP,
+                                              callback,icon,"Web Log Analyzer · Local monitoring"))
+            break
+        except pywintypes.error as exc:
+            if attempt==5:
+                with closing(connect(ROOT)) as db, db:
+                    db.execute("INSERT OR REPLACE INTO monitor VALUES(1,?,?)",
+                               (int(time.time()),"Stopped · tray unavailable ("+str(exc.winerror)+")"))
+                return
+            time.sleep(2)
 
     def run():
         with closing(connect(ROOT)) as db:

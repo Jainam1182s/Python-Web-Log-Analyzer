@@ -9,6 +9,8 @@ python tools/windows_monitor.py enable
 python tools/windows_monitor.py check
 ```
 
+New Windows evaluation packages also include **Enable local monitoring.cmd** and **Disable local monitoring.cmd**. Enable only one copy. Disable startup before moving or uninstalling the application.
+
 This installs a per-user Startup shortcut and copies the local collector into the user's AppData/Local/WebLogAnalyzer/Endpoint directory. It uses the active Python environment's pythonw.exe. Keep that environment installed. Repeat enable after updating the source code. It requires no administrator rights. Windows can restrict startup applications or blocked PowerShell commands.
 
 Sign in to Windows to start monitoring. Use the notification area icon to see source status, pause, resume or stop until next login. To start manually in a terminal, run **python ops_endpoint.py tray**. Do not run duplicate instances. To disable future starts, run **python tools/windows_monitor.py remove** and stop the running tray monitor. Removal preserves data. Delete the private Endpoint directory only after stopping and only if you intend to discard the history.
@@ -34,6 +36,8 @@ Start the private console as described in [TEAM.md](TEAM.md). Sign in with the i
 | Role | Allowed operations |
 |---|---|
 | Viewer | Summary and restricted queue. A managed viewer key also works directly on the mobile summary endpoint. |
+| Executive | Aggregate summary and scheduled counts only. No alert queue, notes or evidence. |
+| Auditor | Restricted queue and recent operations audit history without raw evidence or edits. |
 | Analyst | Viewer capabilities plus verified evidence, review and report export |
 | Admin | Analyst capabilities plus policy, backups, device and user management |
 | Agent | Event intake and coarse device status only. No user sign-in. |

@@ -16,7 +16,7 @@
 <button id="recover" disabled>Restore to new copy</button></div>
 <p id="copyStatus" role="status" aria-live="polite"></p>
 <small>Copies are stored as unencrypted SQLite files. Protect this storage and keep the original evidence key separately. Saved copies stay until removed by the server administrator.</small></details>
-<section><h2>Incident queue</h2>
+<section id="queuePanel"><h2>Incident queue</h2>
 <p id="targets"></p>
 <nav aria-label="Incident filters">
 <select id="level" aria-label="Filter priority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
@@ -40,7 +40,7 @@
 <p>One organization per installation. Grant the least access required. Managed access expires after 90 days.</p>
 <form id="enroll">
 <label>Alias <input id="alias" required maxlength="48" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,47}"></label>
-<label>Role <select id="grant"><option>viewer</option><option>analyst</option><option>admin</option><option>agent</option></select></label>
+<label>Role <select id="grant"><option>viewer</option><option>executive</option><option>auditor</option><option>analyst</option><option>admin</option><option>agent</option></select></label>
 <label id="subjectLabel" hidden>SSO subject (optional) <input id="subject" maxlength="255"></label>
 <button>Create access</button></form>
 <p id="issued" hidden>Copy this key now and share it privately. It will not be shown again.
@@ -53,5 +53,5 @@
 <label>Public IPs and domains, one per line<textarea id="indicators"></textarea></label>
 <label>Sigma selection · YAML<textarea rows="6" id="sigma"></textarea></label>
 <button id="preview">Test policy</button><button id="apply">Save policy</button><pre id="result"></pre></details>
-<details><summary>Recent audit history</summary><div id="audit"></div></details></div>
+</div><details id="auditPanel" hidden><summary>Recent audit history</summary><div id="audit"></div></details>
 </main><script src="console.js"></script></html>

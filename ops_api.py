@@ -48,7 +48,7 @@ def allow(*roles, mobile=False):
     return Depends(guard)
 
 
-read = allow("admin","analyst","viewer")
+read = allow("admin","analyst","viewer","auditor")
 write = allow("admin","analyst")
 admin = allow("admin")
 
@@ -76,7 +76,7 @@ def sign_in(body:dict,request:Request):
 
 
 @app.post("/identity/logout")
-def sign_out(request:Request,user=read):
+def sign_out(request:Request,user=allow(*ops_access.HUMANS)):
     with ops_access.registry() as db:
         db.execute("DELETE FROM sessions WHERE digest=?",(ops_access.digest(request.headers["authorization"][7:]),))
         ops_access.log(db,user[1],"Signed out")
@@ -115,7 +115,7 @@ def health_report(body:dict,user=allow("agent")):
 
 
 @app.get("/summary")
-def summary(user=allow("admin","analyst","viewer",mobile=True)):
+def summary(user=allow(*ops_access.HUMANS,mobile=True)):
     with database() as db:
         result = dict(role=user[0],actor=user[1],worker=get(db,"heartbeat",0),error=get(db,"error",""),
             gap=get(db,"source_gap",0),overflow=get(db,"context_overflow",0),pending=db.execute("SELECT count(*) FROM events WHERE id>?",(get(db,"cursor",0),)).fetchone()[0],
@@ -133,6 +133,10 @@ def summary(user=allow("admin","analyst","viewer",mobile=True)):
             (level, now-minutes*60)).fetchone()[0] for level, minutes in limits.items())
         result["cloud_skips"] = get(db,"cloud_skips",0)
         result["rejected_batches"] = get(db,"rejected_batches",0)
+        if user[0]=="executive":
+            result["error"]=bool(result["error"])
+        if user[0]=="auditor":
+            result["audit"]=[dict(r) for r in db.execute("SELECT at,actor,action FROM audit ORDER BY id DESC LIMIT 50")]
         if user[0]=="admin":
             path = db.execute("PRAGMA database_list").fetchone()[2]
             result["free_mb"] = shutil.disk_usage(Path(path).parent).free//1048576
@@ -203,7 +207,7 @@ def alerts(before: int=2**63-1, status: str="", priority: str="", late: bool=Fal
     with database() as db:
         sql = ("SELECT alerts.*,coalesce((SELECT max(id) FROM reviews WHERE alert=alerts.id),0) "
                "AS revision FROM alerts WHERE id<?")
-        if user[0]=="viewer":
+        if user[0] in ("viewer","auditor"):
             sql = "SELECT id,created,rule,priority,status,owner FROM alerts WHERE id<?"
         args = [before]
         if status:

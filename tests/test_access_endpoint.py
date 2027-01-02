@@ -91,6 +91,17 @@ class IdentityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     access.exchange(dict(code="test",verifier="v",nonce="n"))
 
+    def test_read_only_roles(self):
+        for role in ("executive","auditor"):
+            secret=self.member(role,role)
+            session=self.login(secret).json()["token"]
+            result=self.call("/summary",session).json()
+            self.assertEqual("audit" in result,role=="auditor")
+            self.assertEqual(self.call("/alerts",session).status_code,200 if role=="auditor" else 403)
+            for url in ("/identity/directory","/incident/1/timeline","/backups"):
+                self.assertEqual(self.call(url,session).status_code,403)
+            self.assertEqual(self.call("/identity/logout",session,{}).status_code,200)
+
     def test_rate_limit(self):
         for _ in range(20):
             self.assertEqual(self.login("bad").status_code,403)
@@ -111,6 +122,18 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(ep.poll(db,lambda _:{}),0)
         self.assertEqual(db.execute("SELECT cursor FROM sources WHERE name='Security'").fetchone()[0],5)
         self.assertEqual(ep.poll(db,lambda _:{"Security":dict(status="Ready",events=[[6,now,1102]],cursor=6)}),1)
+
+    @unittest.skipUnless(os.name=="nt","Windows tray")
+    def test_missing_tray_stops_collection(self):
+        import pywintypes
+        root=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.object(ep,"ROOT",root), patch("win32event.CreateMutex"), patch("win32api.GetLastError",return_value=0), \
+                patch("win32gui.RegisterClass",return_value=1),patch("win32gui.CreateWindow",return_value=1), \
+                patch("win32gui.Shell_NotifyIcon",side_effect=pywintypes.error(5,"Shell_NotifyIcon","Denied")), \
+                patch("time.sleep"),patch.object(ep,"poll") as poll:
+            ep.tray()
+            poll.assert_not_called()
+        self.assertIn("tray unavailable",ep.summary(root)[0])
 
     def test_retention_and_false_positives(self):
         root=Path(self.enterContext(tempfile.TemporaryDirectory()))
