@@ -119,7 +119,27 @@ async function records(older=false){
   recordCursor=rows.at(-1)?.id;
   $("more").hidden=rows.length<50;
 }
+$("analytics").onsubmit=action(async()=>{
+  const fields=$("analytics").elements;
+  if(fields.lookback.valueAsNumber<fields.frequency.valueAsNumber)throw Error("Increase the lookback to cover the interval.");
+  const body={};
+  for(const f of fields)if(f.name)body[f.name]=f.type==="checkbox"?f.checked:f.type==="number"?f.valueAsNumber:f.value.trim();
+  await api("analytics",body);
+  $("analyticsStatus").textContent="Saved. Changes apply on the next worker cycle.";
+});
+$("analytics").oninput=()=>{$("analyticsStatus").textContent=""};
+$("spikes").ontoggle=action(async()=>{
+  if(!$("spikes").open)return;
+  const signals=await api("analytics/signals");
+  $("signals").replaceChildren(...signals.map(s=>node("p",[s.mode,s.stamp,s.origin,s.ip,"Record "+s.event,s.reason].join(" · "))));
+  if(!signals.length)$("signals").textContent="No request spikes recorded.";
+});
 function configure(data){
+  for(const [key,value] of Object.entries(data.analytics)){
+    const field=$("analytics").elements.namedItem(key);
+    if(field.type==="checkbox")field.checked=value;
+    else field.value=value;
+  }
   const p=data.policy;
   $("indicators").value=p.indicators.join("\n");
   $("sigma").value=p.sigma;

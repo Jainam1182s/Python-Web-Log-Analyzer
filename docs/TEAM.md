@@ -108,7 +108,7 @@ Use whole minutes from 1 to 10080. Restart services after changing settings. Bac
 - Run **one separate instance per tenant** with unique storage, keys, network, source databases and hostname. Never share a WLA_HOME or import a shared feed across tenants. The default is data/operations. This design does not provide shared-host tenant administration.
 - Give each server its own agent alias and key. POST an array of 1–100 supported JSON events to /ingest with Authorization Bearer and a stable event_id per event. The body limit is 512 KiB. Retry unchanged IDs. The origin is assigned by the server. Do not send raw secrets.
 - The worker and policy preview count distinct accepted agent and cloud events even if they share a timestamp and identical normalized fields. A retry using the same ID and source counts once while the original is retained. Cloud events without IDs fall back to a content fingerprint. Identical collector or website imports without stable IDs can still merge. Preview examines the latest 50 evidence rows, so it can differ from the worker on larger windows.
-- The following limited Sigma selection accepts one normalized mapping with case-insensitive scalar matching. Wildcards, modifiers and complex conditions are rejected.
+- The following limited Sigma selection accepts one normalized mapping with case-insensitive scalar matching. See [web detection policy](DETECTION.md) for supported list values, modifiers and filters.
 
 ```yaml
 title: Privilege review

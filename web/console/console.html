@@ -23,7 +23,10 @@
 <label><input type="checkbox" id="late"> Overdue only</label>
 <select id="filter" aria-label="Filter status"><option value="">All states</option><option>Open</option><option>Investigating</option><option>Escalated</option><option>Resolved</option><option>False positive</option></select></nav>
 <div id="alerts"></div><button id="older">Older incidents</button></section>
-<section id="investigate"><h2>Evidence search</h2>
+<section id="investigate">
+<details id="spikes"><summary>Request anomalies</summary>
+<p>Latest 50 signals. Flighting is for testing. Production signals can contribute to correlated incidents.</p>
+<div id="signals"></div></details><h2>Evidence search</h2>
 <p>Combine exact matches. Dates include the full UTC day.</p>
 <form id="search">
 <label>IP address<br><input name="ip"></label>
@@ -47,11 +50,39 @@
 <code id="secret"></code> <button id="conceal">Hide key</button></p>
 <h3>Accounts and collectors</h3><div id="members"></div>
 <h3>Console sessions</h3><div id="sessions"></div>
-<h3>Access history</h3><div id="history"></div></details><details><summary>Detection policy</summary>
+<h3>Access history</h3><div id="history"></div></details><details id="advancedRules"><summary>Web analytics rules</summary>
+<p>Optional checks for the background worker. Existing detection policies continue to run.</p>
+<form id="analytics">
+<fieldset><legend>Scheduled search</legend>
+<label>Match<select name="scheduled"><option>Off</option><option>Failed sign-ins</option><option>HTTP denials</option><option>WAF matches</option><option>Invalid tokens</option></select></label>
+<label>Group by<select name="group"><option>ip</option><option>account</option><option>asset</option></select></label>
+<label>Every (min)<input name="frequency" type="number" min="5" max="20160" required></label>
+<label>Look back (min)<input name="lookback" type="number" min="5" max="20160" required></label>
+<label>Minimum matches<input name="minimum" type="number" min="1" max="50000" required></label>
+<label>Suppress (min)<input name="suppress" type="number" min="0" max="20160" required></label>
+<label><input type="checkbox" name="individual"> Separate alerts per event</label>
+<small>Each source is evaluated separately. Searches end five minutes behind UTC. Lookback must cover the interval.</small></fieldset>
+<fieldset><legend>Near-real-time detection</legend>
+<label><input type="checkbox" name="nrt"> Flag privileged sign-ins, role changes and critical API exports</label>
+<small>One minute of arrivals per run, with a two-minute delay.</small></fieldset>
+<fieldset><legend>Request anomalies</legend>
+<label>Mode<select name="anomaly"><option>Off</option><option>Flighting</option><option>Production</option></select></label>
+<label>Deviation multiplier<input name="multiplier" type="number" min="2" max="20" required></label>
+<small>Compares request counts to recent active minutes by source and IP. Higher values reduce sensitivity.</small></fieldset>
+<fieldset><legend>External web alerts</legend>
+<label>Approved collector alias<input name="sender" maxlength="48" placeholder="Blank disables forwarding"></label>
+<label>Minimum severity<select name="severity"><option>Informational</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></label>
+<label>Title contains<input name="contains" maxlength="80"></label>
+<small>An approved sender maps web findings to /ingest/security. Only send alert summaries. External rules run in the source tool.</small></fieldset>
+<fieldset><legend>Fusion</legend><label><input type="checkbox" name="fusion"> Correlate a scheduled match or production spike with a later sensitive action</label>
+<small>Requires near-real-time detection and an earlier signal on the same feed and IP within 30 minutes.</small></fieldset>
+<button>Save web analytics</button><span id="analyticsStatus" role="status"></span></form></details>
+<details><summary>Detection policy</summary>
 <p>Enable checks and adjust core thresholds. Preview uses the latest 50 records. Changes apply to future batches.</p>
 <div id="rules"></div>
-<label>Public IPs and domains, one per line<textarea id="indicators"></textarea></label>
-<label>Sigma selection · YAML<textarea rows="6" id="sigma"></textarea></label>
+<label>Public IP, domain or sha256: followed by 64 lowercase hex digits, one per line<textarea id="indicators"></textarea></label>
+<label>Sigma subset · WLA YAML<textarea rows="6" id="sigma"></textarea></label>
+<small>HTTP response checks use a rolling 60 seconds per feed, site and IP. Sigma supports literal lists, contains, startswith, endswith and an optional exclusion filter.</small>
 <button id="preview">Test policy</button><button id="apply">Save policy</button><pre id="result"></pre></details>
 </div><details id="auditPanel" hidden><summary>Recent audit history</summary><div id="audit"></div></details>
 </main><script src="console.js"></script></html>

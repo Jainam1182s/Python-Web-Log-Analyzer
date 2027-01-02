@@ -123,6 +123,10 @@ function intake(el, original, cases, load) {
       started=true;
     }
     perspective(hash==="summary");
+    if(hash==="http"){
+      el("exercise").value="HTTP response patterns";
+      el("exercise").onchange();
+    }
     if(hash==="identity")el("walk").click();
     if(hash==="summary")el("headline").scrollIntoView();
   }

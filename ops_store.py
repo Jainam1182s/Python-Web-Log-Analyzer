@@ -12,6 +12,12 @@ import storage
 
 ROOT = Path(os.getenv("WLA_HOME", storage.DATA / "operations"))
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS signals(id INTEGER PRIMARY KEY AUTOINCREMENT,event INTEGER,origin TEXT,
+ ip TEXT,stamp TEXT,kind TEXT,mode TEXT,reason TEXT,UNIQUE(event,kind,mode));
+CREATE INDEX IF NOT EXISTS signal_link ON signals(origin,ip,kind,stamp);
+CREATE TABLE IF NOT EXISTS traffic(origin TEXT,ip TEXT,minute INTEGER,amount INTEGER,PRIMARY KEY(origin,ip,minute));
+CREATE TABLE IF NOT EXISTS suppression(rule TEXT,origin TEXT,entity TEXT,last INTEGER,until_time INTEGER,
+ PRIMARY KEY(rule,origin,entity));
 CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY,v TEXT);
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE,
  received INTEGER, stamp TEXT, origin TEXT, ip TEXT, account TEXT, device TEXT,

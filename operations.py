@@ -1,5 +1,6 @@
 """Background operations worker and offline recovery tools."""
 import argparse
+import ops_analytics
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -12,6 +13,16 @@ from ops_rules import DEFAULT, correlation_row, evaluate
 CHANNELS = ("SLACK","TEAMS","WEBHOOK","SMTP")
 
 
+def publish(db,f,signature,now):
+    result = db.execute("""INSERT INTO alerts(fingerprint,created,rule,priority,entity,detail)
+        VALUES (?,?,?,?,?,?) ON CONFLICT(fingerprint) DO NOTHING""",
+        (signature,now,f["rule"],f["priority"],f["entity"],json.dumps(f)))
+    if result.rowcount and f["priority"] in ("High","Critical"):
+        for ch in CHANNELS:
+            if os.getenv("WLA_"+ch):
+                db.execute("INSERT INTO outbox(alert,channel) VALUES(?,?)",(result.lastrowid,ch))
+
+
 def process(db):
     cursor = get(db,"cursor",0)
     batch = db.execute("SELECT * FROM events WHERE id>? ORDER BY id LIMIT 1000",(cursor,)).fetchall()
@@ -22,13 +33,15 @@ def process(db):
     now = int(time.time())
     groups = {}
     for row in batch:
+        if row["source"]=="security":
+            continue
         stamp = datetime.fromisoformat(row["stamp"])
         bucket = stamp.replace(minute=stamp.minute//5*5,second=0,microsecond=0)
         groups.setdefault(bucket.isoformat()[:16],[]).append(row)
     for minute,new in groups.items():
         base = datetime.fromisoformat(minute).replace(tzinfo=timezone.utc)
         lower,upper = [(base+timedelta(minutes=n)).isoformat(timespec="milliseconds") for n in (-30,15)]
-        context = db.execute("SELECT * FROM events WHERE stamp>=? AND stamp<? AND id<=? ORDER BY stamp DESC LIMIT 10001",
+        context = db.execute("SELECT * FROM events WHERE source!='security' AND stamp>=? AND stamp<? AND id<=? ORDER BY stamp DESC LIMIT 10001",
                              (lower,upper,end_id)).fetchall()
         if len(context)>10000:
             put(db,"context_overflow",now)
@@ -42,13 +55,9 @@ def process(db):
             if f["end"][:16]<minute:
                 continue
             signature = json.dumps([f["rule"],f["entity"],f["end"][:16]])
-            result = db.execute("""INSERT INTO alerts(fingerprint,created,rule,priority,entity,detail)
-                VALUES (?,?,?,?,?,?) ON CONFLICT(fingerprint) DO NOTHING""",
-                (signature,now,f["rule"],f["priority"],f["entity"],json.dumps(f)))
-            if result.rowcount and f["priority"] in ("High","Critical"):
-                for ch in CHANNELS:
-                    if os.getenv("WLA_"+ch):
-                        db.execute("INSERT INTO outbox(alert,channel) VALUES(?,?)",(result.lastrowid,ch))
+            if "asset" in f and "origin" in f:
+                signature=json.dumps([signature,f["origin"],f["asset"]])
+            publish(db,f,signature,now)
     put(db,"cursor",end_id)
     return len(batch)==1000
 
@@ -70,6 +79,9 @@ def maintain(db,now):
         raise ValueError("Invalid retention")
     cutoff = int(now.timestamp())-86400*days
     db.execute("DELETE FROM events WHERE received<? AND id<=?",(cutoff,get(db,"cursor",0)))
+    db.execute("DELETE FROM signals WHERE event NOT IN (SELECT id FROM events)")
+    db.execute("DELETE FROM suppression WHERE until_time<?",(cutoff,))
+    db.execute("DELETE FROM traffic WHERE minute<?",(int(now.timestamp())-3600,))
     db.execute("DELETE FROM alerts WHERE created<? AND status IN ('Resolved','False positive') AND id NOT IN (SELECT alert FROM outbox)",(cutoff,))
     db.execute("DELETE FROM reviews WHERE NOT EXISTS (SELECT 1 FROM alerts WHERE alerts.id=reviews.alert)")
     db.execute("DELETE FROM reports WHERE created<?",(cutoff,))
@@ -124,6 +136,10 @@ def tick(db):
             more |= pull(db,table)
     db.commit()
     more |= process(db)
+    now = int(time.time())
+    for f in ops_analytics.run(db,now):
+        signature = json.dumps([f["rule"],f["origin"],f["entity"],f["evidence_ids"][-1],f["end"]])
+        publish(db,f,signature,now)
     maintain(db,datetime.now(timezone.utc))
     put(db,"heartbeat",int(time.time()))
     put(db,"error","")

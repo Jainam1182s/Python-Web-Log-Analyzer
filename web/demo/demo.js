@@ -89,7 +89,7 @@ function chainPreview(rows, threshold) {
     at(operation)>at(login) && at(operation)-at(login)<=300000;
 }
 
-function start({events, rules, cases, attack, policy, targets}) {
+function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
   const el = id => document.getElementById(id);
   const node = (tag,text) => {
     const item = document.createElement(tag);
@@ -168,8 +168,18 @@ function start({events, rules, cases, attack, policy, targets}) {
     for(const a of findings)a.technique=attack[a.rule]||"";
     if(origin==="Synthetic · Identity to export")
       findings.push(...identityPreview(visible,policy,minutes));
+    if(origin==="Synthetic · HTTP response patterns"){
+      el("chain").hidden=false;
+      el("chain").textContent="Operations Console preview · Three 60-second checks supplement the core rules. The two rate-limit findings cover the same requests. Inspect the 405 responses before the successful POST.";
+      for(const alert of httpAlerts){
+        const hits=alert.evidence_ids.map(i=>visible[i]);
+        if(!hits.every(Boolean))continue;
+        findings.push({...alert,hits,start:hits[0].timestamp,end:hits.at(-1).timestamp,
+          score:alert.threshold,risk:40,advice:alert.reason,technique:""});
+      }
+    }
     const preview=()=>{
-      const names=[...rules,...Object.values(policy)].map(r=>r[0]);
+      const names=[...rules,...Object.values(policy)].map(r=>r[0]).concat(httpAlerts.map(a=>a.rule));
       const counts={high:0,medium:0,low:0,categories:[]};
       for(const f of findings) counts[f.priority.toLowerCase()]++;
       if(el("shareRules").checked)

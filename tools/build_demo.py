@@ -1,6 +1,8 @@
 """Build the synthetic investigation."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from events import normalize
+from ops_rules import DEFAULT, correlation_row, http_sequences, method_changes
 from pathlib import Path
 import pandas as pd
 
@@ -18,6 +20,18 @@ def sample():
                      ignore_index=True).sort_values("timestamp", kind="stable")
 
 
+def http_exercise(stamp):
+    # Compute the evidence links with the same rules as the private worker.
+    steps = [("GET",405),("PATCH",405),("POST",201)] + [("GET",400)]*3 + [("GET",429)]*5
+    rows = [normalize(json.dumps(dict(timestamp=(stamp+timedelta(seconds=i*4)).isoformat(),
+                                      source="access",ip="192.0.2.24",asset="shop",url="/orders",
+                                      method=method,status=status,protocol="HTTP/1.1")))
+            for i,(method,status) in enumerate(steps)]
+    records = [correlation_row(row,"agent/demo",i) for i,row in enumerate(rows)]
+    findings = list(method_changes(records,DEFAULT))+list(http_sequences(records,DEFAULT))
+    return rows,findings
+
+
 def build_pages(folder):
     folder.mkdir(parents=True, exist_ok=True)
     render(folder)
@@ -25,7 +39,8 @@ def build_pages(folder):
     cases = {name: json.loads(generate(name, now=stamp, ref="sample").to_json(orient="records", date_format="iso"))
              for name in CASES}
     cases["Identity to export"] = json.loads(identity_case().to_json(orient="records",date_format="iso"))
-    payload = json.dumps(dict(targets=DEFAULT_TARGETS, policy=POLICY, attack=ATTACK, rules=RULES, cases=cases, events=json.loads(sample().to_json(
+    cases["HTTP response patterns"], httpAlerts = http_exercise(stamp)
+    payload = json.dumps(dict(httpAlerts=httpAlerts, targets=DEFAULT_TARGETS, policy=POLICY, attack=ATTACK, rules=RULES, cases=cases, events=json.loads(sample().to_json(
         orient="records", date_format="iso"))), ensure_ascii=True).replace("<", r"\u003c")
     html = Path("web/demo/demo.html").read_text(encoding="utf8")
     mast = Path("web/shared/mast.html").read_text(encoding="utf8").replace("<em>MODE</em>", "")

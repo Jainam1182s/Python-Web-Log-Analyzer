@@ -8,6 +8,7 @@ import time
 import sqlite3
 import shutil
 import ops_access
+import ops_analytics
 import ops_reports
 import ops_backup
 from response_policy import targets, overdue
@@ -17,7 +18,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 
 from events import normalize
-from ops_rules import DEFAULT, LIMITS, NAMES, correlation_row, evaluate, validate
+from ops_rules import HTTP_LIMITS, DEFAULT, LIMITS, NAMES, correlation_row, evaluate, validate
 from ops_store import audit, database, get, ingest, put, search, matching
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -138,7 +139,9 @@ def summary(user=allow(*ops_access.HUMANS,mobile=True)):
             result["quiet_count"] = db.execute(
                 "SELECT count(*) FROM state WHERE k GLOB 'last_input/*' AND CAST(v AS INTEGER)<=?",
                 (int(time.time())-quiet*60,)).fetchone()[0]
-            result.update(policy=get(db,"policy",DEFAULT),names=NAMES,limits=LIMITS,
+            result["analytics"]=ops_analytics.Settings(**get(db,"analytics",{})).model_dump()
+            result["last_scan"]=get(db,"analytics_minute")
+            result.update(policy=get(db,"policy",DEFAULT),names=NAMES+list(HTTP_LIMITS),limits=LIMITS | HTTP_LIMITS,
                           audit=[dict(r) for r in db.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")])
         return result
 
@@ -305,6 +308,58 @@ def filtered(filters:dict[str,str], before:int=2**63-1, user=write):
         return rows
 
 
+@app.post("/analytics")
+def analytics(body:ops_analytics.Settings,user=admin):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        cfg=body.model_dump()
+        old=ops_analytics.Settings(**get(db,"analytics",{}))
+        if old!=body:
+            if (old.scheduled,old.group,old.minimum,old.lookback,old.frequency,old.suppress)!=(
+                    body.scheduled,body.group,body.minimum,body.lookback,body.frequency,body.suppress):
+                db.execute("DELETE FROM suppression")
+                put(db,"scheduled_due",0)
+            if not (old.nrt or old.anomaly!="Off" or old.scheduled!="Off"):
+                put(db,"analytics_minute",int(time.time())//60*60-180)
+            put(db,"analytics",cfg)
+            audit(db,user[1],"Updated web analytics "+sha256(json.dumps(cfg).encode()).hexdigest()[:16])
+    return cfg
+
+
+@app.get("/analytics/signals")
+def anomalies(user=write):
+    with database() as db:
+        return [dict(r) for r in db.execute("""SELECT stamp,origin,ip,reason,mode,event FROM signals
+            WHERE kind='Request spike' ORDER BY id DESC LIMIT 50""")]
+
+
+@app.post("/ingest/security")
+def security_alert(body:dict,user=allow("agent")):
+    from operations import publish
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        settings=ops_analytics.Settings(**get(db,"analytics",{}))
+        try:
+            event=ops_analytics.forward(body,settings,user[1])
+        except PermissionError:
+            raise HTTPException(403,"Collector not approved") from None
+        except (KeyError,TypeError,ValueError,AttributeError,OverflowError):
+            raise HTTPException(422,"Check alert ID, title, severity, timestamp and IP") from None
+        if event is None:
+            return {"filtered":True}
+        origin="security/"+user[1]
+        if event["engine"]!="Microsoft":
+            origin+="/"+event["engine"]
+        if not ingest(db,origin,[(event["event_id"],event)]):
+            return {"duplicate":True}
+        row=db.execute("SELECT * FROM events WHERE ref=?",(origin+":"+event["event_id"],)).fetchone()
+        detail=ops_analytics.incident(event["engine"]+" / Forwarded web alert",[ops_analytics.decoded(row)],
+                                     event["title"],"Low" if event["severity"]=="Informational" else event["severity"])
+        detail.update(severity=event["severity"],external_id=event["event_id"])
+        publish(db,detail,json.dumps([origin,event["event_id"]]),int(time.time()))
+        return {"accepted":1}
+
+
 @app.post("/policy")
 def policy(body:dict, preview:bool=True,user=admin):
     try:
@@ -314,6 +369,7 @@ def policy(body:dict, preview:bool=True,user=admin):
     with database() as db:
         if preview:
             rows = list(search(db,"ip",""))
+            rows = [r for r in rows if r["event"]["source"]!="security"]
             if not rows or not all(r["valid"] for r in rows):
                 raise HTTPException(409,"Need verified evidence to preview")
             events = [correlation_row(r["event"], r["origin"], r["id"]) for r in rows]

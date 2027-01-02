@@ -6,6 +6,8 @@
 
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-275D89?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-B63A46?logo=streamlit&logoColor=white) [![Shared storage: PostgreSQL](https://img.shields.io/badge/Shared%20storage-PostgreSQL-336791?logo=postgresql&logoColor=white)](docs/OPERATIONS.md) ![Local default: SQLite](https://img.shields.io/badge/Local%20default-SQLite-096D71?logo=sqlite&logoColor=white)
 
+[Try the synthetic HTTP investigation](https://jainam1182s.github.io/Python-Web-Log-Analyzer/demo.html#http) · [Detection policy and alert integrations](docs/DETECTION.md)
+
 [Team access and web log collection](docs/ACCESS.md) · [Background web log monitoring](docs/TEAM.md) · [Project updates](CHANGELOG.md) · [Cloud log setup](docs/OPERATIONS.md#cloud-audit-exports) · [Benchmark results](docs/validation.md)
 
 [Product homepage](https://jainam1182s.github.io/Python-Web-Log-Analyzer/) · [Downloads](https://jainam1182s.github.io/Python-Web-Log-Analyzer/download.html) · [Desktop and mobile guide](docs/DISTRIBUTION.md)

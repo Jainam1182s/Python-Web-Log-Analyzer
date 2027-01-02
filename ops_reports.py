@@ -41,7 +41,11 @@ def evidence(db, case):
     entity = case["entity"]
     sql = "SELECT * FROM events WHERE stamp BETWEEN ? AND ?"
     args = [lo, hi]
-    if watch:
+    if detail.get("evidence_ids"):
+        sql = "SELECT * FROM events WHERE id IN (SELECT value FROM json_each(?))"
+        args = [json.dumps(detail["evidence_ids"])]
+        lo,hi = detail["start"],detail["end"]
+    elif watch:
         sql += " AND (ip=? OR lower(rtrim(json_extract(payload,'$.resource'),'.'))=?)"
         args.extend([entity, entity])
     elif group in ("ip", "account", "device"):
@@ -59,6 +63,8 @@ def evidence(db, case):
                          source=r["source"], ip=r["ip"], account=r["account"],
                          **{k:e.get(k,"") for k in ("session_id","device","asset","action",
                                                    "resource","method","url","status","records")}))
+    if detail.get("evidence_ids") and len(rows)!=len(detail["evidence_ids"]):
+        raise ValueError("Some linked evidence has expired")
     return rows, lo, hi
 
 
