@@ -104,3 +104,50 @@ def create(source_id=None):
         stage.rename(root / identifier)
     return dict(id=identifier, created=int(identifier[:10]), size=size, counts=counts, recent=recent,
                 location=f"{root.name}/{identifier}/journal.db")
+
+
+def scheduled(hours):
+    """Single worker. Keep seven automatically created, sealed snapshots."""
+    if not hours:
+        return
+    now=int(time.time())
+    with store.database() as db:
+        status=store.get(db,"automatic_backup",{})
+    last=status.get("last",0)
+    if (last and now-last<hours*3600) or now<status.get("retry",0):
+        return
+    try:
+        item=create()
+        identifier=item["id"]
+        folder=backup_dir(identifier)
+        (folder/"automatic.sig").write_text(store.sign("auto",identifier),"ascii")
+        managed=[]
+        for entry in catalog():
+            path=backup_dir(entry["id"])
+            marker=path/"automatic.sig"
+            if regular(marker) and hmac.compare_digest(marker.read_bytes(),store.sign("auto",path.name).encode()):
+                managed.append(path)
+        for path in managed[7:]:
+            if path==folder:
+                continue
+            for name in ("automatic.sig","journal.sig","journal.db"):
+                (path/name).unlink()
+            path.rmdir()
+        status={"last":now,"id":identifier}
+        message="Automatic backup verified / "+identifier
+    except (OSError,ValueError,KeyError,RuntimeError,sqlite3.Error,StorageFull) as exc:
+        status=dict(status,retry=now+900,error=type(exc).__name__)
+        message="Automatic backup failed / "+type(exc).__name__
+    with store.database() as db:
+        store.put(db,"automatic_backup",status)
+        store.audit(db,"worker",message)
+
+
+def run_schedule(hours):
+    while True:
+        try:
+            scheduled(hours)
+        except (OSError,sqlite3.Error,ValueError):
+            import logging
+            logging.error("Cannot access automatic backup state")
+        time.sleep(60)

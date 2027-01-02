@@ -21,6 +21,16 @@ Team Compose requires human WLA_USERS keys to obtain a session through POST /ide
 
 The access.db registry is separate from journal.db. Event recovery does not roll permissions back. Secure the registry as private operational state. It contains credential digests, aliases, session metadata, optional provider subject bindings and up to 10,000 access records. Protect any independent registry backup. Expired sessions are purged during login and directory access.
 
+## Browser and API security
+
+The Operations Console uses an HttpOnly, Secure, SameSite=Strict host cookie. The browser sends a same-origin console header. State changes also require the configured origin. Use a dedicated HTTPS hostname for the console. Team Compose derives WLA_PUBLIC_ORIGIN from SITE_HOST. For another trusted TLS proxy set WLA_PUBLIC_ORIGIN to the exact public HTTPS origin without a trailing slash. Keep the upstream port private. The loopback Chrome workflow uses the same secure cookie. If the browser rejects it, use HTTPS.
+
+The sign-in key is cleared on submission. The console never stores a session bearer token in JavaScript. Admins still see a new credential once for private handoff. Prefer organizational sign-in to avoid issuing personal keys. Non-browser API clients can still request bearer sessions without browser headers. Keep bearer credentials and server environment secrets out of frontend bundles and logs.
+
+Managed personal keys use Argon2id with a random salt, 64 MiB of memory, three iterations and one lane. A public lookup prefix selects the verifier. Older personal keys migrate after successful console login. Rotate mobile-only keys to migrate them. Random collector keys, session handles and bootstrap API keys use digest lookup. The application does not maintain user-chosen passwords. Organization passwords remain with the identity provider.
+
+Login allows 20 attempts per peer per minute. The private API defaults to 600 requests per identity per minute per process. Rejected calls and mobile authentication attempts have separate peer budgets. Shared proxies can group users. Enforce limits at the trusted edge for distributed deployments. Sign-out remains available if the identity budget runs out.
+
 ## Optional organization sign-in
 
 Use a dedicated Keycloak realm and public authorization-code client. Enable PKCE S256, require HTTPS, disable direct password grants and use an exact redirect origin with a trailing slash. Register and verify users in the provider. Enforce a real MFA or passkey authentication flow and configure the matching assurance level in its ID token. Configure password recovery, email verification and recovery codes in the provider. Do not issue personal key alternatives to staff who must use SSO.

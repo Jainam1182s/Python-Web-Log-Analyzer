@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let token, role, last, cursor, recordCursor, query, registration;
+let role, last, cursor, recordCursor, query, registration;
 const stamp = t => t ? new Date(t*1000).toISOString().slice(0,19).replace("T"," ")+" UTC" : "never";
 const node = (tag,text) => {
   const n=document.createElement(tag);
@@ -16,7 +16,7 @@ function action(fn){
   };
 }
 async function api(path, body, poll=false){
-  const result=await fetch("/"+path,{headers:{...(poll?{"X-WLA-Poll":"1"}:{}),Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  const result=await fetch("/"+path,{headers:{...(poll?{"X-WLA-Poll":"1"}:{}),"X-WLA-Console":"1","Content-Type":"application/json"},
     method:body?"POST":"GET",body:JSON.stringify(body),cache:"no-store"});
   if(result.status===403 && role) location.replace("/");
   if(result.status===429) throw Error("Too many requests. Wait a minute before retrying.");
@@ -83,7 +83,7 @@ function incident(row){
       button.disabled=true;
       try{
         const response=await fetch("/incident/"+row.id+"/report/"+kind+"?revision="+row.revision,{
-          headers:{Authorization:"Bearer "+token},cache:"no-store"});
+          headers:{"X-WLA-Console":"1"},cache:"no-store"});
         if(response.status===403){location.reload();return}
         if(!response.ok) throw Error((await response.json()).detail||"Export failed");
         const link=node("a","");
@@ -271,6 +271,9 @@ async function refresh(reset=true){
   }));
   $("reports").replaceChildren(...d.reports.map(r=>node("p",r.period+" / "+(Object.entries(JSON.parse(r.summary)).map(([k,v])=>k+" "+v).join(", ")||"No alerts recorded"))));
   if(role==="admin"){
+    const copy=d.automatic_backup;
+    $("automatic").textContent="Last automatic journal backup · "+stamp(copy.last)+
+      (copy.error?" · Failed ("+copy.error+"). Check storage and the evidence key. Retry after "+stamp(copy.retry):"");
     if(reset) configure(d);
     if($("access").open)await directory();
     showAudit(d);
@@ -279,10 +282,9 @@ async function refresh(reset=true){
   if(role!=="executive")await queue();
 }
 async function login(body){
-  const response=await fetch("/identity/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const response=await fetch("/identity/login",{method:"POST",headers:{"X-WLA-Console":"1","Content-Type":"application/json"},body:JSON.stringify(body)});
   if(!response.ok)throw Error(response.status===429?"Wait a minute and retry.":"Sign-in failed. Check your access with the administrator.");
   const session=await response.json();
-  token=session.token;
   setTimeout(()=>location.replace("/"),Math.max(0,session.expires*1000-Date.now()));
   await refresh();
 }

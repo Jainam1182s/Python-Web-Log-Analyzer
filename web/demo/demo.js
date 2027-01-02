@@ -366,22 +366,53 @@ function start({events, rules, cases, httpAlerts, attack, policy, targets}) {
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
   // This page has only generated events. Nothing in the snapshot leaves this tab.
-  let demoBackup;
+  let manual,day=0;
+  const automatic=[];
+  const admin=()=>el("backupRole").value==="Administrator";
+  function permissions(){
+    const locked=!admin();
+    el("saveLab").disabled=el("recoveryPoint").disabled=el("restoreLab").disabled=locked;
+    el("recoveryPoint").disabled=el("restoreLab").disabled=locked||(!manual&&!automatic.length);
+    el("roleHint").textContent=locked?"Viewers can observe the schedule. Only an administrator can create or restore a copy.":
+      "Administrator preview · Restore a snapshot to review the saved exercise. This simulation does not enforce real access controls.";
+  }
+  el("backupRole").onchange=permissions;
   const reviewCount=()=>reviews.size+" review"+(reviews.size===1?"":"s");
   const settings=()=>Array.from(document.querySelectorAll("#settings input"));
-  el("saveLab").onclick=()=>{
+  function snapshot(){
     stop();
-    demoBackup=JSON.stringify({events,origin,minutes,limits,selected,reviews:[...reviews],
+    return JSON.stringify({events,origin,minutes,limits,selected,reviews:[...reviews],
       exercise:el("exercise").value,position:cursor.value,inputs:settings().map(x=>x.value),
       query:el("query").value,priority:el("priority").value,
       checks:["dedup","varied","all"].map(k=>el(k).checked)});
-    el("restoreLab").disabled=false;
-    el("backupResult").textContent="Saved "+el("exercise").value+" · "+events.length+" synthetic events · "+reviewCount()+". Try a different exercise, then restore.";
+  }
+  function listCopies(selected){
+    const options=automatic.map(item=>new Option("Day "+item.day+" · "+item.label,String(item.day)));
+    if(manual)options.unshift(new Option("Manual · "+manual.label,"manual"));
+    el("recoveryPoint").replaceChildren(...options);
+    el("recoveryPoint").value=selected;
+    el("scheduleStatus").textContent="Day "+day+" · "+automatic.length+" of 7 automatic copies"+
+      (day>7?" · Day "+(day-7)+" rotated out":"");
+    permissions();
+  }
+  el("advanceBackup").onclick=()=>{
+    automatic.unshift({day:++day,label:el("exercise").value,data:snapshot()});
+    if(automatic.length>7)automatic.pop();
+    listCopies(String(day));
+    el("backupResult").textContent="Automatic copy saved with "+events.length+" synthetic events and "+reviewCount()+".";
+  };
+  el("saveLab").onclick=()=>{
+    if(!admin())return;
+    manual={label:el("exercise").value,data:snapshot()};
+    listCopies("manual");
+    el("backupResult").textContent="Saved "+manual.label+" · "+events.length+" synthetic events · "+reviewCount()+". Try a different exercise, then restore.";
   };
   el("restoreLab").onclick=()=>{
-    if(!demoBackup)return;
+    const choice=el("recoveryPoint").value;
+    const point=choice==="manual"?manual:automatic.find(item=>String(item.day)===choice);
+    if(!admin()||!point)return;
     stop();
-    const saved=JSON.parse(demoBackup);
+    const saved=JSON.parse(point.data);
     el("exercise").value=saved.exercise;
     el("exercise").onchange();
     ({events,origin,minutes,limits,selected}=saved);

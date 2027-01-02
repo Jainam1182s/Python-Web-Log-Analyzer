@@ -1,5 +1,11 @@
 # Web Log Analyzer
 
+## Console security and scheduled backups
+
+- Enabled standalone request budgets, protected browser sessions with HttpOnly cookies and kept bearer sessions for programmatic clients.
+- Added Argon2id verification for personal keys and restricted dynamic SQL identifiers.
+- Added scheduled worker snapshots, bounded automatic retention, retry status and restore tests.
+
 ## Web investigations and pilot safeguards
 
 - Added HTTP method and response checks, scoped Sigma filters, digest indicators, scheduled analytics and mapped external web alerts.

@@ -48,6 +48,12 @@ The console denies data access without a registered bearer key. WLA_USERS maps S
 
 Use a fresh private destination. Stop writers for recovery, point WLA_HOME to an empty private directory, then run `python operations.py restore D:\PrivateBackup\soc-backup.db` with the original evidence key. Validate the restored instance before switching. Preserve the old copy. Quarantine any partial destination after a failed check. This backs up the operations journal only. Back up upstream databases, exports, keys and settings separately.
 
+### Automatic journal backups
+
+The continuous operations worker checks once a minute and takes the first verified snapshot on startup when due. Set WLA_BACKUP_HOURS to an integer from 1 through 8760, default 24. Set 0 to disable. Restart the worker after changes. The one-shot command and personal desktop do not run this scheduler. Run one continuous worker per journal.
+
+The worker keeps seven automatically marked snapshots and leaves manual copies alone. It records the last successful copy and any failure in the admin console. Failed attempts retry after 15 minutes. Use **Database backup and recovery** to restore to a separate directory and verify counts. The journal and backups share local storage. Encrypt the volume, monitor free space, keep an independent off-host copy and protect the evidence key separately. Use [offline recovery](READINESS.md) for access records and separate configuration recovery.
+
 ### One-click journal backup and recovery
 
 Sign in as an **admin** and expand **Database backup and recovery** above the incident queue. Use **Create backup** while the worker runs. The console saves an SQLite snapshot, checks database integrity and event signatures, and seals the complete file with the evidence key. Wait for the confirmation with the event, incident and review counts. The operation may take time for large journals.

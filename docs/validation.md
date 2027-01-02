@@ -13,7 +13,7 @@ Run commands from the repository root with the Python 3.11 project environment a
 
 Two integration tests require disposable PostgreSQL databases. Run [dashboard storage](OPERATIONS.md#validation) and [portal isolation](PRIVACY.md#verification-and-deployment-limits) separately. The latter uses generated identity claims. Neither exercises a production identity provider. Never point the tests at live data.
 
-Use the test count printed by discovery for the current checkout. This pilot passed 100 default tests plus both opt-in tests on disposable PostgreSQL databases. The default discovery command lists the two opt-in tests as skipped when those databases are absent.
+Use the test count printed by discovery for the current checkout. This pilot passed 104 default tests plus both opt-in tests on disposable PostgreSQL databases. The default discovery command lists the two opt-in tests as skipped when those databases are absent.
 
 GitHub Actions runs the release check with Python warnings treated as errors. The verification job runs the portal test on disposable PostgreSQL. The security job checks dashboard storage and persistence with the scanned Compose images. The proxy job checks HTTPS, redirects and protected routes.
 

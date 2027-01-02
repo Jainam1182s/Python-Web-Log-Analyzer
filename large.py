@@ -138,6 +138,8 @@ def index_events(db, dedup):
 
 
 def predicate(rule):
+    if rule not in RULE_MAP.values():
+        raise ValueError("Unknown scan rule")
     _, source, values, key, *_ = rule
     where = f"{CANDIDATE} AND active=1 AND {key}<>''"
     if source == "*":

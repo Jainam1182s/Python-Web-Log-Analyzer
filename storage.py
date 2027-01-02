@@ -95,6 +95,8 @@ def open_scan(path):
 @contextmanager
 def operational(table):
     """Mutable live events and an append-only review log, independent of immutable scans."""
+    if table not in ("reviews","training_reviews","live_events","site_batches"):
+        raise ValueError("Unsupported operational table")
     serial = "BIGSERIAL PRIMARY KEY" if remote() else "INTEGER PRIMARY KEY"
     if remote():
         db = postgres()

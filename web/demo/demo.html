@@ -102,9 +102,13 @@ button:disabled{opacity:.45;cursor:default}input[type=file]{width:min(100%,340px
 <button id="reset">Reset</button></div>
 </section>
 <details id="advanced"><summary>Analysis settings and tools</summary><div id="extras"><details id="backupLab"><summary>Backup and recovery · synthetic exercise</summary>
-<p>Save this simulation in memory, change the exercise, then restore it. This tab keeps one snapshot until you reload. Only use fictional notes.</p>
-<div class="row"><button id="saveLab">Create demo backup</button>
-<button id="restoreLab" disabled>Restore demo backup</button></div>
+<p>Simulate one backup every 24 hours. After seven automatic copies, the oldest rotates out. A separate manual copy stays available. Reloading clears this tab. Use fictional notes only.</p>
+<label>Preview backup permissions <select id="backupRole"><option>Administrator</option><option>Viewer</option></select></label>
+<p id="roleHint">Only administrators can create or restore copies in the private console.</p>
+<div class="row"><button id="advanceBackup">Simulate next day</button><button id="saveLab">Create demo backup</button></div>
+<p id="scheduleStatus" role="status">Day 0 · 0 of 7 automatic copies</p>
+<label>Recovery point <select id="recoveryPoint" disabled><option>No copies yet</option></select></label>
+<button id="restoreLab" disabled>Restore demo backup</button>
 <p id="backupResult" role="status">No demo backup yet. No database or server connection.</p></details>
 </div>
 <p id="quality"></p>

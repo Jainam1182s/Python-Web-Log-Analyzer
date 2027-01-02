@@ -8,13 +8,44 @@ import re
 import secrets
 import sqlite3
 import time
-from threading import Lock
+from threading import Lock, BoundedSemaphore
 
 from fastapi import HTTPException
 import httpx
 import jwt
 
 import ops_store
+from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+from cryptography.exceptions import InvalidKey
+
+_hash_slots=BoundedSemaphore(2)
+
+
+def personal_hash(token):
+    with _hash_slots:
+        verifier=Argon2id(salt=secrets.token_bytes(16),length=32,iterations=3,lanes=1,memory_cost=65536)
+        return token[:23]+":"+verifier.derive_phc_encoded(token.encode())
+
+
+def stored_key(key):
+    return personal_hash(key) if key.startswith("person.") else digest(key)
+
+
+def lookup(db,token):
+    if not re.fullmatch(r"person\.[A-Za-z0-9_-]{48}",token):
+        return None
+    prefix=token[:23]+":"
+    row=db.execute("SELECT credential FROM members WHERE substr(credential,1,?)=? AND disabled=0",
+                   (len(prefix),prefix)).fetchone()
+    if not row:
+        return digest(token)  # Previously issued high-entropy keys.
+    try:
+        with _hash_slots:
+            Argon2id.verify_phc_encoded(token.encode(),row[0][len(prefix):])
+        return row[0]
+    except (InvalidKey,ValueError):
+        return None
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS members(
@@ -75,7 +106,7 @@ def viewer(token):
         return None
     with registry() as db:
         row=db.execute("SELECT name FROM members WHERE credential=? AND role='viewer' AND disabled=0 AND expires>?",
-                       (digest(token),int(time.time()))).fetchone()
+                       (lookup(db,token),int(time.time()))).fetchone()
         return ["viewer",row["name"]] if row else None
 
 
@@ -134,7 +165,7 @@ def manage(body,actor):
                 result["key"]=key
             try:
                 db.execute("INSERT INTO members(name,role,credential,subject,expires) VALUES(?,?,?,?,?)",
-                           (name,role,digest(key) if key else None,subject,int(time.time())+90*86400))
+                           (name,role,stored_key(key) if key else None,subject,int(time.time())+90*86400))
             except sqlite3.IntegrityError:
                 raise HTTPException(409,"Identity already assigned") from None
         elif not existing:
@@ -145,7 +176,7 @@ def manage(body,actor):
             key=("collector." if existing["role"]=="agent" else "person.")+secrets.token_urlsafe(36)
             result["key"]=key
             db.execute("UPDATE members SET disabled=0,credential=?,expires=? WHERE name=?",
-                       (digest(key),int(time.time())+90*86400,name))
+                       (stored_key(key),int(time.time())+90*86400,name))
         elif action=="role" and role in HUMANS and existing["role"]!="agent":
             db.execute("UPDATE members SET role=? WHERE name=?",(role,name))
         elif action=="renew" and existing["subject"]:
@@ -227,6 +258,7 @@ def login(body,peer):
         except (ValueError,TypeError,KeyError,httpx.HTTPError,jwt.PyJWTError,AttributeError):
             raise HTTPException(403,"SSO verification failed") from None
     with registry() as db:
+        match=lookup(db,token) if not subject and not user else None
         db.execute("BEGIN IMMEDIATE")
         db.execute("DELETE FROM sessions WHERE expires<=? OR seen<=?",(now,now-900))
         source=None
@@ -234,8 +266,10 @@ def login(body,peer):
             source=hashed
         else:
             member=db.execute("""SELECT * FROM members WHERE disabled=0 AND expires>?
-                AND (subject=? OR credential=?)""",(now,subject,hashed if token.startswith("person.") and not subject else None)).fetchone()
+                AND (subject=? OR credential=?)""",(now,subject,match)).fetchone()
             if member:
+                if match and match==hashed:
+                    db.execute("UPDATE members SET credential=? WHERE name=?",(personal_hash(token),member["name"]))
                 user=[member["role"],member["name"]]
                 expiry=min(expiry,member["expires"])
         if not user or user[0] not in HUMANS:

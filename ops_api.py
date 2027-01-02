@@ -39,6 +39,33 @@ async def protect(request: Request, call_next):
 
 
 principal = ops_access.static_user
+COOKIE = "__Host-wla"
+BROWSER = "X-WLA-Console"
+
+
+def browser_request(request):
+    if request.headers.get(BROWSER)!="1":
+        raise HTTPException(403,"Console header required")
+    origin=request.headers.get("origin")
+    expected=os.getenv("WLA_PUBLIC_ORIGIN") or str(request.base_url).rstrip("/")
+    if request.method!="GET" and not origin:
+        raise HTTPException(403,"Origin required")
+    if (request.headers.get("sec-fetch-site","same-origin")!="same-origin"
+            or (origin and origin!=expected)):
+        raise HTTPException(403,"Origin mismatch")
+    if not expected.startswith("https://") and request.url.hostname not in ("localhost","127.0.0.1","::1"):
+        raise HTTPException(403,"HTTPS required")
+
+
+def credential(request):
+    header=request.headers.get("authorization")
+    if header is not None:
+        return header[7:] if header.startswith("Bearer ") else ""
+    session=request.cookies.get(COOKIE,"")
+    if session:
+        browser_request(request)
+    return session if session.startswith("session.") else ""
+
 
 # Bound requests independently per authenticated identity and process.
 _usage = {}
@@ -46,7 +73,7 @@ _usage_lock = Lock()
 
 
 def budget(user):
-    maximum = int(os.getenv("WLA_REQUESTS_PER_MINUTE","0"))
+    maximum = int(os.getenv("WLA_REQUESTS_PER_MINUTE","600"))
     if maximum <= 0:
         if os.getenv("WLA_SESSION_ONLY")=="1":
             maximum=600
@@ -58,18 +85,20 @@ def budget(user):
             _usage.clear()
             _usage["minute"] = minute
         name = tuple(user)
-        if _usage.get(name,0) >= maximum:
+        if (name not in _usage and len(_usage)>=10000) or _usage.get(name,0) >= maximum:
             raise HTTPException(429,"Request budget exhausted",headers={"Retry-After":"60"})
         _usage[name] = _usage.get(name,0)+1
 
 
 def allow(*roles, mobile=False):
     def guard(request: Request):
-        auth = request.headers.get("authorization","")
-        user = ops_access.principal(auth[7:],refresh=request.headers.get("X-WLA-Poll")!="1") if auth.startswith("Bearer ") else None
-        if mobile and auth.startswith("Bearer person."):
-            user=ops_access.viewer(auth[7:])
+        token = credential(request)
+        user = ops_access.principal(token,refresh=request.headers.get("X-WLA-Poll")!="1")
+        if mobile and token.startswith("person."):
+            budget(("viewer-auth",request.client.host if request.client else "local"))
+            user=ops_access.viewer(token)
         if not user or user[0] not in roles or not re.fullmatch(r"[\w.-]{1,48}",user[1]):
+            budget(("denied",request.client.host if request.client else "local"))
             raise HTTPException(403,"Access denied")
         if request.url.path!="/identity/logout":
             budget(user)
@@ -101,14 +130,24 @@ def identity_config():
 
 @app.post("/identity/login")
 def sign_in(body:dict,request:Request):
-    return ops_access.login(body,request.client.host if request.client else "local")
+    browser = BROWSER in request.headers or "sec-fetch-site" in request.headers or "origin" in request.headers
+    if browser:
+        browser_request(request)
+    session=ops_access.login(body,request.client.host if request.client else "local")
+    if not browser:
+        return session
+    from fastapi.responses import JSONResponse
+    response=JSONResponse({"expires":session["expires"]})
+    response.set_cookie(COOKIE,session["token"],httponly=True,secure=True,samesite="strict",path="/")
+    return response
 
 
 @app.post("/identity/logout")
-def sign_out(request:Request,user=allow(*ops_access.HUMANS)):
+def sign_out(request:Request,response:Response,user=allow(*ops_access.HUMANS)):
     with ops_access.registry() as db:
-        db.execute("DELETE FROM sessions WHERE digest=?",(ops_access.digest(request.headers["authorization"][7:]),))
+        db.execute("DELETE FROM sessions WHERE digest=?",(ops_access.digest(credential(request)),))
         ops_access.log(db,user[1],"Signed out")
+    response.delete_cookie(COOKIE,path="/",secure=True,httponly=True,samesite="strict")
     return {"ok":True}
 
 
@@ -157,6 +196,7 @@ def summary(user=allow(*ops_access.HUMANS,mobile=True)):
             result["audit"]=[dict(r) for r in db.execute("SELECT at,actor,action FROM audit ORDER BY id DESC LIMIT 50")]
         if user[0]=="admin":
             path = db.execute("PRAGMA database_list").fetchone()[2]
+            result["automatic_backup"]=get(db,"automatic_backup",{})
             result["free_mb"] = shutil.disk_usage(Path(path).parent).free//1048576
             result["inputs"] = {r[0][11:]:int(r[1]) for r in db.execute(
                 "SELECT k,v FROM state WHERE k GLOB 'last_input/*' ORDER BY CAST(v AS INTEGER) LIMIT 20")}

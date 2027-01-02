@@ -166,6 +166,16 @@ def main():
         return
     from ops_store import sign
     sign("startup")
+    if args.command=="run":
+        import threading
+        import ops_backup
+        hours=int(os.getenv("WLA_BACKUP_HOURS","24"))
+        if not 0<=hours<=8760:
+            cli.error("WLA_BACKUP_HOURS must be 0 to 8760")
+        if hours:
+            with database():
+                pass
+            threading.Thread(target=ops_backup.run_schedule,args=(hours,),daemon=True).start()
     with database() as db:
         while True:
             try:

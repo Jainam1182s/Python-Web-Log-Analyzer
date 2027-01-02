@@ -35,6 +35,14 @@ def check(base, engine):
         page.click("#backupBtn")
         page.click("#saveLab")
         page.select_option("#exercise",label="Normal browsing")
+        for _ in range(8):
+            page.click("#advanceBackup")
+        assert page.locator("#recoveryPoint option").count()==8
+        assert "Day 1 rotated out" in page.inner_text("#scheduleStatus")
+        page.select_option("#backupRole",label="Viewer")
+        assert page.is_disabled("#restoreLab") and page.is_disabled("#saveLab")
+        page.select_option("#backupRole",label="Administrator")
+        page.select_option("#recoveryPoint",value="manual")
         page.click("#restoreLab")
         assert page.input_value("#state")=="Escalated"
         page.click("#reportsBtn")
