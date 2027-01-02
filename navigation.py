@@ -88,6 +88,21 @@ def overview(demo, section):
             with col:
                 st.button(label, icon=f":material/{icon}:", on_click=go, args=(target,), width="stretch")
                 st.caption(hint)
+    if not demo and st.get_option("server.address") in ("127.0.0.1", "::1"):
+        import sys
+        if sys.platform in ("win32","linux","darwin"):
+            import ops_endpoint
+            info = ops_endpoint.summary()
+            if info:
+                state, sources, rows = info
+                with st.expander("This device · " + state):
+                    st.caption("Local device metadata · No messages or credentials · Last 100 records · UTC")
+                    st.dataframe(sources,hide_index=True,width="stretch")
+                    if rows:
+                        st.dataframe(rows,hide_index=True,width="stretch")
+                    else:
+                        st.info("No matching events collected yet. Check source permissions and monitoring status.")
+                    st.button("Refresh local activity")
     if not demo and hosts:
         st.subheader("Website health")
         for host in hosts:

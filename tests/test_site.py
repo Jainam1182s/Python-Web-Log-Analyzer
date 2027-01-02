@@ -43,6 +43,7 @@ class Website(unittest.TestCase):
                     self.assertTrue((folder/target).is_file(), (name, target))
                     if link.fragment:
                         self.assertIn(link.fragment, pages[target].ids)
+            self.assertTrue({"store.html","journal.html","pen.html","cart.html"}.isdisjoint(pages))
             self.assertNotIn("exercise", pages["index.html"].ids)
             self.assertNotIn("batchBtn", pages["demo.html"].ids)
             self.assertIn("exercise", pages["demo.html"].ids)

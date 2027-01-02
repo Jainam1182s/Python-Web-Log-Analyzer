@@ -4,6 +4,8 @@ The local Streamlit app opens **Operational**. GitHub Pages opens the product ho
 
 This optional deployment is a single-host pilot. Keep the existing analyst desktop on loopback. The separate team console handles incoming data and persistent reviews. The existing summary-sharing portal still uses its own OIDC and PostgreSQL setup. Neither the desktop's saved reviews nor its one-off file scans are silently copied to the team console.
 
+See [managed users, optional Keycloak sign-in, device enrollment and session revocation](ACCESS.md).
+
 ## Start privately in VS Code
 
 Use PowerShell in the repository root with the project virtual environment active. Activate `.\.venv\Scripts\Activate.ps1` for a fresh checkout or `.\venv\Scripts\Activate.ps1` for an existing venv. Confirm that `python` points to that environment. Run the key tool once in a private terminal. Store the four new personal keys separately in a password manager. Never share a key between people. The final two lines are server settings. Back up the evidence key separately before ingesting anything.

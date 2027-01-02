@@ -16,6 +16,10 @@ services:
     build: .
     command: ["python","-m","uvicorn","ops_api:app","--host","0.0.0.0","--port","8080","--no-access-log"]
     environment:
+      WLA_ISSUER: ${WLA_ISSUER:-}
+      WLA_CLIENT: ${WLA_CLIENT:-}
+      WLA_REDIRECT: ${WLA_REDIRECT:-}
+      WLA_MFA_ACR: ${WLA_MFA_ACR:-}
       WLA_USERS: ${WLA_USERS:?Required}
       WLA_REVIEW_CRITICAL: ${WLA_REVIEW_CRITICAL:-15}
       WLA_REVIEW_HIGH: ${WLA_REVIEW_HIGH:-60}

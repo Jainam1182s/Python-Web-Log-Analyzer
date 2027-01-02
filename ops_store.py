@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS received ON events(received);
 CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, fingerprint TEXT UNIQUE,
  created INTEGER, rule TEXT, priority TEXT, entity TEXT, detail TEXT,
  status TEXT DEFAULT 'Open', owner TEXT DEFAULT '', note TEXT DEFAULT '');
-CREATE INDEX IF NOT EXISTS lifecycle ON alerts(status,id);
+DROP INDEX IF EXISTS lifecycle;
 CREATE INDEX IF NOT EXISTS by_status ON alerts(status,id);
 CREATE INDEX IF NOT EXISTS by_review_due ON alerts(status,priority,created);
 CREATE INDEX IF NOT EXISTS by_creation ON alerts(created);

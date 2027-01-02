@@ -7,6 +7,7 @@ import re
 import time
 import sqlite3
 import shutil
+import ops_access
 import ops_reports
 import ops_backup
 from response_policy import targets, overdue
@@ -32,17 +33,15 @@ async def protect(request: Request, call_next):
     return response
 
 
-def principal(token):
-    if len(token)<40:
-        return None
-    digest = sha256(token.encode()).hexdigest()
-    return json.loads(os.environ.get("WLA_USERS","{}")).get(digest)
+principal = ops_access.static_user
 
 
-def allow(*roles):
+def allow(*roles, mobile=False):
     def guard(request: Request):
         auth = request.headers.get("authorization","")
-        user = principal(auth[7:]) if auth.startswith("Bearer ") else None
+        user = ops_access.principal(auth[7:]) if auth.startswith("Bearer ") else None
+        if mobile and auth.startswith("Bearer person."):
+            user=ops_access.viewer(auth[7:])
         if not user or user[0] not in roles or not re.fullmatch(r"[\w.-]{1,48}",user[1]):
             raise HTTPException(403,"Access denied")
         return user
@@ -66,8 +65,57 @@ def health():
         return Response(status_code=204 if ok else 503)
 
 
+@app.get("/identity/config")
+def identity_config():
+    return ops_access.oidc()
+
+
+@app.post("/identity/login")
+def sign_in(body:dict,request:Request):
+    return ops_access.login(body,request.client.host if request.client else "local")
+
+
+@app.post("/identity/logout")
+def sign_out(request:Request,user=read):
+    with ops_access.registry() as db:
+        db.execute("DELETE FROM sessions WHERE digest=?",(ops_access.digest(request.headers["authorization"][7:]),))
+        ops_access.log(db,user[1],"Signed out")
+    return {"ok":True}
+
+
+@app.get("/identity/directory")
+def directory(user=admin):
+    return ops_access.directory()
+
+
+@app.post("/identity/manage")
+def manage(body:dict,user=admin):
+    return ops_access.manage(body,user[1])
+
+
+@app.post("/identity/revoke")
+def revoke(body:dict,user=admin):
+    with ops_access.registry() as db:
+        removed=db.execute("DELETE FROM sessions WHERE handle=?",(str(body.get("handle","")),)).rowcount
+        if not removed:
+            raise HTTPException(404,"Session no longer active")
+        ops_access.log(db,user[1],"Revoked session "+body["handle"])
+    return {"ok":True}
+
+
+@app.post("/device/health")
+def health_report(body:dict,user=allow("agent")):
+    state=body.get("status")
+    if state not in ("ready","partial","unavailable","paused"):
+        raise HTTPException(422,"Invalid health status")
+    with ops_access.registry() as db:
+        db.execute("UPDATE members SET seen=?,health=? WHERE name=? AND role='agent' AND disabled=0",
+                   (int(time.time()),state,user[1]))
+    return {"ok":True}
+
+
 @app.get("/summary")
-def summary(user=read):
+def summary(user=allow("admin","analyst","viewer",mobile=True)):
     with database() as db:
         result = dict(role=user[0],actor=user[1],worker=get(db,"heartbeat",0),error=get(db,"error",""),
             gap=get(db,"source_gap",0),overflow=get(db,"context_overflow",0),pending=db.execute("SELECT count(*) FROM events WHERE id>?",(get(db,"cursor",0),)).fetchone()[0],

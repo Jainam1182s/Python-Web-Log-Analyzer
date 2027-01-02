@@ -18,7 +18,7 @@ function action(fn){
 async function api(path, body){
   const result=await fetch("/"+path,{headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
     method:body?"POST":"GET",body:JSON.stringify(body),cache:"no-store"});
-  if(result.status===403 && role) location.reload();
+  if(result.status===403 && role) location.replace("/");
   if(!result.ok) throw Error((await result.json()).detail || "Request failed");
   return result.json();
 }
@@ -226,13 +226,22 @@ async function refresh(reset=true){
   $("reports").replaceChildren(...d.reports.map(r=>node("p",r.period+" / "+(Object.entries(JSON.parse(r.summary)).map(([k,v])=>k+" "+v).join(", ")||"No alerts recorded"))));
   if(role==="admin"){
     if(reset) configure(d);
+    if($("access").open)await directory();
     showAudit(d);
     if(!copying)try{await listCopies()}catch(e){$("copyStatus").textContent=e.message}
   }
   await queue();
 }
-$("login").onsubmit=action(async()=>{token=$("key").value;$("key").value="";await refresh()});
-$("logout").onclick=()=>location.reload();
+async function login(body){
+  const response=await fetch("/identity/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!response.ok)throw Error(response.status===429?"Wait a minute and retry.":"Sign-in failed. Check your access with the administrator.");
+  const session=await response.json();
+  token=session.token;
+  setTimeout(()=>location.replace("/"),Math.max(0,session.expires*1000-Date.now()));
+  await refresh();
+}
+$("login").onsubmit=action(async()=>{const key=$("key").value;$("key").value="";await login({key})});
+$("logout").onclick=action(async()=>{try{await api("identity/logout",{})}finally{location.replace("/")}});
 $("refresh").onclick=action(()=>refresh());
 $("filter").onchange=$("level").onchange=action(()=>queue());
 $("late").onchange=action(()=>{
@@ -263,3 +272,96 @@ setInterval(async()=>{
     last=rows[0]?.id||last;
   }catch{$("message").textContent="Notification connection interrupted."}
 },30000);
+
+// OIDC public client. Only the one-use verifier lives across the redirect.
+const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
+async function identity(){
+  const query=new URLSearchParams(location.search);
+  if(query.has("code") || query.has("error"))history.replaceState(null,"","/");
+  const config=await api("identity/config");
+  if(!config.issuer || config.redirect!==location.origin+"/")return;
+  $("subjectLabel").hidden=$("sso").hidden=false;
+  $("sso").onclick=action(async()=>{
+    const fresh=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
+    const verifier=fresh(),state=fresh(),nonce=fresh();
+    const challenge=encode(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
+    sessionStorage.setItem("wla.login",JSON.stringify({verifier,state,nonce}));
+    const params=new URLSearchParams({client_id:config.client,response_type:"code",scope:"openid",state,nonce,
+      redirect_uri:config.redirect,code_challenge:challenge,code_challenge_method:"S256"});
+    location.assign(config.issuer+"/protocol/openid-connect/auth?"+params);
+  });
+  if(query.has("code")||query.has("error")){
+    const pending=JSON.parse(sessionStorage.getItem("wla.login")||"null");
+    sessionStorage.removeItem("wla.login");
+    if(!pending || query.get("state")!==pending.state || !query.has("code"))throw Error("Sign-in interrupted. Start again.");
+    await login({...pending,code:query.get("code")});
+  }
+}
+identity().catch(()=>{$("message").textContent="Organization login unavailable or expired."});
+let concealTimer;
+function conceal(){
+  $("secret").textContent="";
+  $("issued").hidden=true;
+}
+$("conceal").onclick=conceal;
+async function change(body){
+  conceal();
+  const result=await api("identity/manage",body);
+  if(result.key){
+    $("secret").textContent=result.key;
+    $("issued").hidden=false;
+    clearTimeout(concealTimer);
+    concealTimer=setTimeout(conceal,60000);
+  }
+  await directory();
+}
+$("enroll").onsubmit=action(async()=>{
+  await change({action:"create",name:$("alias").value,role:$("grant").value,subject:$("subject").value.trim()});
+  $("enroll").reset();
+});
+function control(label,fn){
+  const button=node("button",label);
+  button.onclick=action(fn);
+  return button;
+}
+async function directory(){
+  const data=await api("identity/directory");
+  $("members").replaceChildren(...data.members.map(m=>{
+    const row=node("div","");
+    row.className="member";
+    const device=m.role==="agent"?" · "+(m.seen && Date.now()/1000-m.seen>180?"Heartbeat stale":m.health||"No heartbeat")+" · Last seen "+stamp(m.seen):"";
+    row.append(node("span",m.name+" / "+m.role+" · "+(m.disabled?"Disabled":"Expires "+stamp(m.expires))+device));
+    const update=(op,role)=>change({action:op,name:m.name,role});
+    if(m.role!=="agent" && !m.disabled){
+      const roles=$("grant").cloneNode(true);
+      roles.removeAttribute("id");
+      roles.lastElementChild.remove();
+      roles.value=m.role;
+      roles.setAttribute("aria-label","Role for "+m.name);
+      row.append(roles,control("Change role",async()=>{
+        if(confirm("Change "+m.name+" to "+roles.value+" and end all sessions?"))await update("role",roles.value);
+      }));
+    }
+    row.append(control(m.sso?"Renew":"Replace key",async()=>{
+      if(confirm("Renew access and invalidate previous sessions for "+m.name+"?"))await update(m.sso?"renew":"rotate");
+    }));
+    if(!m.disabled)row.append(control("Disable",async()=>{
+      if(confirm("Disable "+m.name+" and revoke access?"))await update("disable");
+    }));
+    return row;
+  }));
+  $("sessions").replaceChildren(...data.sessions.map(s=>{
+    const row=node("div","");
+    row.className="member";
+    row.append(node("span",s.name+" · Last active "+stamp(s.seen)),control("Revoke",async()=>{
+      await api("identity/revoke",{handle:s.handle});
+      await directory();
+    }));
+    return row;
+  }));
+  $("history").replaceChildren(...data.history.map(r=>node("p",stamp(r.at)+" · "+r.actor+" · "+r.action)));
+}
+$("access").ontoggle=action(async()=>{
+  if($("access").open)await directory();
+  else conceal();
+});

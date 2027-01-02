@@ -5,7 +5,6 @@ from pathlib import Path
 import pandas as pd
 
 from tools.website import render
-from shop import PAGES, page
 from scenarios import CASES, generate, identity_case
 from behavior import POLICY
 from analyzer import RULES
@@ -26,12 +25,6 @@ def build_pages(folder):
     cases = {name: json.loads(generate(name, now=stamp, ref="sample").to_json(orient="records", date_format="iso"))
              for name in CASES}
     cases["Identity to export"] = json.loads(identity_case().to_json(orient="records",date_format="iso"))
-    for route in PAGES:
-        target = "store.html" if route == "/" else route[1:]
-        html = page(route).decode().replace('href="./"', 'href="store.html"')
-        html = html.replace('<a href="retired.html">Retired item</a>', '<a href="demo.html">SOC lab</a>')
-        html = html.replace("Each page visit makes a real HTTP request. Check the monitoring dashboard for its status.", "Training storefront. Use the SOC lab to measure HTTP responses.")
-        (folder / target).write_text(html, encoding="utf8")
     payload = json.dumps(dict(targets=DEFAULT_TARGETS, policy=POLICY, attack=ATTACK, rules=RULES, cases=cases, events=json.loads(sample().to_json(
         orient="records", date_format="iso"))), ensure_ascii=True).replace("<", r"\u003c")
     html = Path("web/demo/demo.html").read_text(encoding="utf8")

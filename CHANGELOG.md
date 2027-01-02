@@ -1,5 +1,12 @@
 # Web Log Analyzer
 
+## Managed console access and personal monitoring
+
+- Added managed users, role changes, session revocation, device status and optional Keycloak login.
+- Added opt-in Windows tray monitoring and experimental Linux and macOS metadata readers.
+- Retired four obsolete public storefront pages while retaining the local training shop. Removed a duplicate alert index.
+
+
 ## Product site and cross-platform evaluation
 
 - Added a standalone homepage, source downloads, onboarding and security information. The interactive exercise now lives at demo.html.

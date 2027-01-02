@@ -78,3 +78,10 @@ form label{min-width:0;max-width:100%}
  #metrics span{padding:10px}
  #metrics span:last-child:nth-child(odd){grid-column:1/-1}
 }
+
+#access .member{border-top:1px solid var(--line);padding:12px 0;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#access .member span{margin-right:auto;min-width:0}
+#issued{border:1px solid var(--line);padding:14px}
+#secret{display:block;user-select:all;overflow-wrap:anywhere}
+#enroll label input,#enroll label select{display:block;margin-top:6px;width:100%}
+#enroll{align-items:flex-end}

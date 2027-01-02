@@ -4,7 +4,7 @@
 <link rel="icon" href="shield.svg" type="image/svg+xml"><link rel="stylesheet" href="console.css"><link rel="manifest" href="app.webmanifest">
 <header><strong><img src="shield.svg" width="34" height="34" alt="">Web Log Analyzer</strong> <small>OPERATIONAL</small></header>
 <h1>Operations center</h1>
-<form id="login"><h2>Sign in to your workspace</h2><p>Use the key issued by your administrator to access the incident queue.</p><label>Personal access key <input type="password" id="key" autocomplete="off" required></label><button>Sign in</button></form>
+<form id="login"><h2>Sign in to your workspace</h2><p>Use the key issued by your administrator to access the incident queue.</p><label>Personal access key <input type="password" id="key" autocomplete="off" required></label><button>Sign in</button><button id="sso" type="button" hidden>Sign in through your organization</button></form>
 <p role="alert" id="message"></p>
 <main hidden>
 <nav><button id="refresh">Refresh</button><button id="notify">Enable mobile alerts</button><button id="logout">Sign out</button></nav>
@@ -36,7 +36,18 @@
 <button>Search</button><button type="reset">Clear filters</button></form>
 <div id="records"></div><button id="more" hidden>Older records</button></section>
 <details><summary>Scheduled reports · UTC</summary><div id="reports"></div></details>
-<div id="manage"><details><summary>Detection policy</summary>
+<div id="manage"><details id="access"><summary>People, sessions and devices</summary>
+<p>One organization per installation. Grant the least access required. Managed access expires after 90 days.</p>
+<form id="enroll">
+<label>Alias <input id="alias" required maxlength="48" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,47}"></label>
+<label>Role <select id="grant"><option>viewer</option><option>analyst</option><option>admin</option><option>agent</option></select></label>
+<label id="subjectLabel" hidden>SSO subject (optional) <input id="subject" maxlength="255"></label>
+<button>Create access</button></form>
+<p id="issued" hidden>Copy this key now and share it privately. It will not be shown again.
+<code id="secret"></code> <button id="conceal">Hide key</button></p>
+<h3>Managed accounts and devices</h3><div id="members"></div>
+<h3>Console sessions</h3><div id="sessions"></div>
+<h3>Access history</h3><div id="history"></div></details><details><summary>Detection policy</summary>
 <p>Enable checks and adjust core thresholds. Preview uses the latest 50 records. Changes apply to future batches.</p>
 <div id="rules"></div>
 <label>Public IPs and domains, one per line<textarea id="indicators"></textarea></label>

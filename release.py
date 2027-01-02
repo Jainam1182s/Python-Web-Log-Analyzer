@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 PAGES = ("index.html", "demo.html", "docs.html", "about.html", "security.html", "download.html",
-         "404.html", "site.css", "shield.svg", "robots.txt", "sitemap.xml", "store.html", "journal.html", "pen.html", "cart.html")
+         "404.html", "site.css", "shield.svg", "robots.txt", "sitemap.xml")
 FIXTURES = {
     "samples/sample.log": "b703c04e11cae9b00756bc47a91d74719f151ae3",
     "samples/sample.jsonl": "af933f94cd0b273bebf4f3d42b7ad79b7d207f73",
