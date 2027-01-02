@@ -19,7 +19,7 @@ import ops_store
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS members(
  name TEXT PRIMARY KEY,role TEXT NOT NULL,credential TEXT UNIQUE,subject TEXT UNIQUE,
- expires INTEGER,disabled INTEGER DEFAULT 0,seen INTEGER,health TEXT);
+ expires INTEGER,disabled INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sessions(
  digest TEXT PRIMARY KEY,handle TEXT UNIQUE,name TEXT,expires INTEGER,seen INTEGER,bootstrap TEXT);
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,at INTEGER,actor TEXT,action TEXT);
@@ -99,7 +99,7 @@ def principal(token):
                 user=bootstrap().get(item["bootstrap"])
                 return user if user and user[1]==item["name"] else None
             row=db.execute("SELECT * FROM members WHERE name=?",(item["name"],)).fetchone()
-        elif token.startswith("device."):
+        elif token.startswith(("collector.", "device.")):  # Accept existing collector keys until rotation.
             row=db.execute("SELECT * FROM members WHERE credential=? AND role='agent'",(hashed,)).fetchone()
         else:
             return None
@@ -127,7 +127,7 @@ def manage(body,actor):
                 raise HTTPException(422,"SSO is unavailable or subject invalid")
             if subject:
                 subject=oidc()["issuer"]+"|"+subject
-            key=None if subject else ("device." if role=="agent" else "person.")+secrets.token_urlsafe(36)
+            key=None if subject else ("collector." if role=="agent" else "person.")+secrets.token_urlsafe(36)
             if key:
                 result["key"]=key
             try:
@@ -140,7 +140,7 @@ def manage(body,actor):
         elif action=="disable":
             db.execute("UPDATE members SET disabled=1,credential=NULL WHERE name=?",(name,))
         elif action=="rotate" and not existing["subject"]:
-            key=("device." if existing["role"]=="agent" else "person.")+secrets.token_urlsafe(36)
+            key=("collector." if existing["role"]=="agent" else "person.")+secrets.token_urlsafe(36)
             result["key"]=key
             db.execute("UPDATE members SET disabled=0,credential=?,expires=? WHERE name=?",
                        (digest(key),int(time.time())+90*86400,name))
@@ -160,7 +160,7 @@ def directory():
     with registry() as db:
         db.execute("DELETE FROM sessions WHERE expires<=? OR seen<=?",(now,now-900))
         return dict(members=[dict(r) for r in db.execute(
-            "SELECT name,role,expires,disabled,seen,health,subject IS NOT NULL AS sso FROM members ORDER BY name")],
+            "SELECT name,role,expires,disabled,subject IS NOT NULL AS sso FROM members ORDER BY name")],
             sessions=[dict(r) for r in db.execute("SELECT handle,name,seen,expires FROM sessions ORDER BY seen DESC")],
             history=[dict(r) for r in db.execute("SELECT at,actor,action FROM history ORDER BY id DESC LIMIT 40")])
 
@@ -234,7 +234,6 @@ def login(body,peer):
             if member:
                 user=[member["role"],member["name"]]
                 expiry=min(expiry,member["expires"])
-                db.execute("UPDATE members SET seen=? WHERE name=?",(now,user[1]))
         if not user or user[0] not in HUMANS:
             log(db,"anonymous","Denied console sign-in")
             db.commit()

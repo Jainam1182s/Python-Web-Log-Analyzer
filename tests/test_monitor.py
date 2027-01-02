@@ -70,3 +70,29 @@ class WebsiteTests(unittest.TestCase):
             self.assertEqual(backend.recent(host).iloc[-1].url,"/cart")
             monitor.disconnect(host)
             self.assertEqual(client.get(url+"/status",headers=headers).status_code,403)
+
+    def test_live_rotation_gap_and_partial_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"access.log"
+            state = Path(tmp)/"cursor.json"
+            line = json.dumps(dict(source="access",timestamp="2026-01-01T12:15:00Z",
+                                   ip="192.0.2.8",url="/cart",status=200)).encode()
+            path.write_bytes((line+b"\n")*3)
+            agent.start_at_end(path,"shop.example",state)
+            path.rename(path.with_suffix(".old"))
+
+            def rotate(seconds):
+                if path.exists():
+                    raise StopIteration
+                path.write_bytes(line)
+
+            with patch("agent.time.sleep",side_effect=rotate), self.assertRaises(StopIteration):
+                agent.forward(path,"shop.example",None,None,state)
+            self.assertEqual(json.loads(state.read_text())["offset"],0)
+            with path.open("ab") as stream:
+                stream.write(b"\n")
+            received = []
+            for _ in range(2):
+                agent.forward(path,"shop.example",None,None,state,
+                              deliver=lambda _,batch: received.extend(batch))
+            self.assertEqual([r["url"] for r in received],["/cart"])

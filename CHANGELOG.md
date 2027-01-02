@@ -1,9 +1,9 @@
 # Web Log Analyzer
 
-## Managed console access and personal monitoring
+## Managed console access and web log collection
 
-- Added managed users, role changes, session revocation, device status and optional Keycloak login.
-- Added opt-in Windows tray monitoring and experimental Linux and macOS metadata readers.
+- Added managed users, role changes, session revocation, intake-only web log collector keys and optional Keycloak login.
+- Removed operating system telemetry, startup tools and device status reporting. The website forwarder now waits through short log rotation gaps.
 - Retired four obsolete public storefront pages while retaining the local training shop. Removed a duplicate alert index.
 
 

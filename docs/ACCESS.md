@@ -1,37 +1,8 @@
-# Access and device monitoring
-
-## Personal Windows monitoring
-
-This opt-in monitor is independent of the team console and synthetic demo. From a source checkout with the project environment active, use:
-
-```powershell
-python tools/windows_monitor.py enable
-python tools/windows_monitor.py check
-```
-
-New Windows evaluation packages also include **Enable local monitoring.cmd** and **Disable local monitoring.cmd**. Enable only one copy. Disable startup before moving or uninstalling the application.
-
-This installs a per-user Startup shortcut and copies the local collector into the user's AppData/Local/WebLogAnalyzer/Endpoint directory. It uses the active Python environment's pythonw.exe. Keep that environment installed. Repeat enable after updating the source code. It requires no administrator rights. Windows can restrict startup applications or blocked PowerShell commands.
-
-Sign in to Windows to start monitoring. Use the notification area icon to see source status, pause, resume or stop until next login. To start manually in a terminal, run **python ops_endpoint.py tray**. Do not run duplicate instances. To disable future starts, run **python tools/windows_monitor.py remove** and stop the running tray monitor. Removal preserves data. Delete the private Endpoint directory only after stopping and only if you intend to discard the history.
-
-Open **Operational → Dashboard → This device** on loopback for status and recent activity. Refresh the panel to see changes. You can also run **python ops_endpoint.py status** locally. Never post that output publicly. The first successful read starts at the newest record. Pause intentionally discards collection coverage and resets the baseline. The monitor polls approximately every 15 seconds while signed in, including when the dashboard is closed. It cannot collect during shutdown. Retained events can be picked up on restart unless logs roll over. A reset cursor can indicate a gap. Do not infer safety from silence.
-
-The collector asks the Windows event reader for allowed IDs and projects record number, channel, event ID and time only. Counts, labels and severity are derived locally. It does not request formatted event messages, passwords, user names, command lines or network addresses. No network sender, hosted account or log forwarding is enabled by the installer. Access depends on existing user permissions and audit policy. Disabled and unreadable sources are shown separately where Windows permits discovery.
-
-| Source | Selected IDs |
-|---|---|
-| System | 6008, 7045 |
-| Application | 1000, 1001 |
-| Security | 4624, 4625, 1102, 4720, 4732 |
-| Defender Operational | 1116, 1117, 5001 |
-| Task Scheduler Operational | 106, 140 |
-
-Five failed logons across the device in five minutes trigger review. Audit clearing, Defender detection and disabled real-time protection get high priority. These are event-ID heuristics. Confirm the provider and surrounding context in Event Viewer. The personal collector does not feed the separate team journal. Local SQLite is unencrypted. Protect the user profile and disk. Automatic pruning at successful polls keeps at most seven days and 50,000 metadata records. The panel displays the latest 100. Old data may remain while monitoring is stopped.
+# Web log access management
 
 ## Operations Console
 
-Start the private console as described in [TEAM.md](TEAM.md). Sign in with the initial administrator key. Expand **People, sessions and devices**. Use a unique alias with no personal details. Select a role, then create access. Deliver any one-time display of a key privately. Do not paste it in issues, screenshots or public pages.
+Start the private console as described in [TEAM.md](TEAM.md). Sign in with the initial administrator key. Expand **People and web log collectors**. Use a unique alias with no personal details. Select a role, then create access. Deliver any one-time display of a key privately. Do not paste it in issues, screenshots or public pages.
 
 | Role | Allowed operations |
 |---|---|
@@ -39,8 +10,8 @@ Start the private console as described in [TEAM.md](TEAM.md). Sign in with the i
 | Executive | Aggregate summary and scheduled counts only. No alert queue, notes or evidence. |
 | Auditor | Restricted queue and recent operations audit history without raw evidence or edits. |
 | Analyst | Viewer capabilities plus verified evidence, review and report export |
-| Admin | Analyst capabilities plus policy, backups, device and user management |
-| Agent | Event intake and coarse device status only. No user sign-in. |
+| Admin | Analyst capabilities plus policy, backups, collector and user management |
+| Web log collector (agent) | Submit normalized events to POST /ingest only. No console sign-in or evidence access. |
 
 One deployment, journal and identity registry per organization. Separate volumes, evidence keys, identity clients and operator keys are essential. Roles apply across that organization. There is no per-department or per-source partition within a deployment. The personal Streamlit dashboard is single-operator, not an alternative team interface.
 
@@ -58,10 +29,15 @@ Set WLA_ISSUER to the realm URL such as https://identity.example/realms/team, WL
 
 Verify login, denied users, MFA, account removal, recovery and sign-out in a staging realm before production. The local login throttle applies per client host per process. A shared proxy address can group clients. Apply trusted proxy rate limiting at the edge for hosted deployments.
 
-## Optional device enrollment
+## Choose the right source
 
-Create a unique agent identity and transfer its key privately. The existing /ingest API accepts authorized normalized events. For status only, separately run **python tools/device_health.py https://console.example --once** and enter the device key when prompted. Omit --once for periodic status. The tool sends only ready, partial, unavailable or paused. The server also sees the device alias, request metadata and arrival time. The console flags stale heartbeats after three minutes. No remote command execution or collection policy push is provided. Disable the device in the console to block future requests.
+| Goal | Setup |
+|---|---|
+| Analyze an existing access log | Open **Operational → Log Analysis** and select an authorized file. |
+| Watch new web requests privately | Run **python private_agent.py setup** and then **python private_agent.py run**. Select the private agent in Live monitoring. Sharing is optional. |
+| Monitor a verified site | Use **Data sources** and the website wizard. A URL can show availability. Request analysis requires an authorized log feed and the site's own receiver key. |
+| Send events directly to the team console | Create a separate **Web log collector** for each sender. Use its bearer key with the [team API](TEAM.md). Replace the key before expiry and disable unused senders. |
 
-## Other platforms
+Keep these credentials separate. The website receiver and private summary portal use their own authentication. Existing team collector keys remain valid until rotated, disabled or expired. The console shows source inactivity based on received events. Check traffic and collector connectivity before concluding why a source is quiet.
 
-On Linux, **python ops_platform.py --once** reads permitted error-level journal metadata. On macOS it checks the current user's diagnostic report directory for new reports without reading their contents. Run without --once for continuous polling. These experimental adapters use ~/.local/share/webloganalyzer/endpoint. They do not cover every operating system event and have not been validated on physical Linux or macOS endpoints. The mobile summary prototypes support managed viewer keys. The HTTPS web console remains the investigation interface. Browser notifications require an open console.
+Continuous collection needs a running host and process. The website forwarder checks file identity and size at each batch. It retries a missing file for up to 30 seconds during rotation after the first checkpoint. A prolonged gap requires a restart. Unread lines left in the renamed file and fast truncate-and-refill cycles may need manual reconciliation.

@@ -103,17 +103,6 @@ def revoke(body:dict,user=admin):
     return {"ok":True}
 
 
-@app.post("/device/health")
-def health_report(body:dict,user=allow("agent")):
-    state=body.get("status")
-    if state not in ("ready","partial","unavailable","paused"):
-        raise HTTPException(422,"Invalid health status")
-    with ops_access.registry() as db:
-        db.execute("UPDATE members SET seen=?,health=? WHERE name=? AND role='agent' AND disabled=0",
-                   (int(time.time()),state,user[1]))
-    return {"ok":True}
-
-
 @app.get("/summary")
 def summary(user=allow(*ops_access.HUMANS,mobile=True)):
     with database() as db:

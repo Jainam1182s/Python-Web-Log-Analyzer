@@ -283,7 +283,13 @@ async function identity(){
   if(query.has("code") || query.has("error"))history.replaceState(null,"","/");
   const config=await api("identity/config");
   if(!config.issuer || config.redirect!==location.origin+"/")return;
-  $("subjectLabel").hidden=$("sso").hidden=false;
+  $("sso").hidden=false;
+  $("grant").onchange=()=>{
+    const collector=$("grant").value==="agent";
+    $("subjectLabel").hidden=collector;
+    if(collector)$("subject").value="";
+  };
+  $("grant").onchange();
   $("sso").onclick=action(async()=>{
     const fresh=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
     const verifier=fresh(),state=fresh(),nonce=fresh();
@@ -321,6 +327,7 @@ async function change(body){
 $("enroll").onsubmit=action(async()=>{
   await change({action:"create",name:$("alias").value,role:$("grant").value,subject:$("subject").value.trim()});
   $("enroll").reset();
+  $("grant").onchange?.();
 });
 function control(label,fn){
   const button=node("button",label);
@@ -332,13 +339,13 @@ async function directory(){
   $("members").replaceChildren(...data.members.map(m=>{
     const row=node("div","");
     row.className="member";
-    const device=m.role==="agent"?" · "+(m.seen && Date.now()/1000-m.seen>180?"Heartbeat stale":m.health||"No heartbeat")+" · Last seen "+stamp(m.seen):"";
-    row.append(node("span",m.name+" / "+m.role+" · "+(m.disabled?"Disabled":"Expires "+stamp(m.expires))+device));
+    const role=m.role==="agent"?"Web log collector":m.role;
+    row.append(node("span",m.name+" / "+role+" · "+(m.disabled?"Disabled":"Expires "+stamp(m.expires))));
     const update=(op,role)=>change({action:op,name:m.name,role});
     if(m.role!=="agent" && !m.disabled){
       const roles=$("grant").cloneNode(true);
       roles.removeAttribute("id");
-      roles.lastElementChild.remove();
+      roles.querySelector('option[value="agent"]').remove();
       roles.value=m.role;
       roles.setAttribute("aria-label","Role for "+m.name);
       row.append(roles,control("Change role",async()=>{

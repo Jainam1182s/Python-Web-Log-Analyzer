@@ -25,15 +25,12 @@ def assemble(runtime, deps, output):
             dest = target/src.relative_to(ROOT)
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
-    for name in ["dashboard.py", ".streamlit/config.toml", "SECURITY.md", "docs/ACCESS.md", "tools/windows_monitor.py"]:
+    for name in ["dashboard.py", ".streamlit/config.toml", "SECURITY.md"]:
         (target/name).parent.mkdir(exist_ok=True)
         shutil.copyfile(ROOT/name,target/name)
     shutil.copyfile(ROOT/"tools/desktop.py",target/"start.py")
     if os.name=="nt":
         (target/"Start.cmd").write_text('@echo off\ncd /d "%~dp0"\n"python\\python.exe" -I -B start.py\nif errorlevel 1 pause\n')
-        for label,command in (("Enable","enable"),("Disable","remove")):
-            (target/(label+" local monitoring.cmd")).write_text(
-                '@echo off\ncd /d "%~dp0"\n"python\\python.exe" -I -B start.py --startup '+command+'\npause\n')
         python = target/"python/python.exe"
     else:
         launcher = target/"Start.command"

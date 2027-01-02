@@ -36,16 +36,16 @@
 <button>Search</button><button type="reset">Clear filters</button></form>
 <div id="records"></div><button id="more" hidden>Older records</button></section>
 <details><summary>Scheduled reports · UTC</summary><div id="reports"></div></details>
-<div id="manage"><details id="access"><summary>People, sessions and devices</summary>
-<p>One organization per installation. Grant the least access required. Managed access expires after 90 days.</p>
+<div id="manage"><details id="access"><summary>People and web log collectors</summary>
+<p>One organization per installation. Grant the least access required. Managed access expires after 90 days. A web log collector can only submit events to /ingest.</p>
 <form id="enroll">
 <label>Alias <input id="alias" required maxlength="48" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,47}"></label>
-<label>Role <select id="grant"><option>viewer</option><option>executive</option><option>auditor</option><option>analyst</option><option>admin</option><option>agent</option></select></label>
+<label>Role <select id="grant"><option>viewer</option><option>executive</option><option>auditor</option><option>analyst</option><option>admin</option><option value="agent">Web log collector</option></select></label>
 <label id="subjectLabel" hidden>SSO subject (optional) <input id="subject" maxlength="255"></label>
 <button>Create access</button></form>
 <p id="issued" hidden>Copy this key now and share it privately. It will not be shown again.
 <code id="secret"></code> <button id="conceal">Hide key</button></p>
-<h3>Managed accounts and devices</h3><div id="members"></div>
+<h3>Accounts and collectors</h3><div id="members"></div>
 <h3>Console sessions</h3><div id="sessions"></div>
 <h3>Access history</h3><div id="history"></div></details><details><summary>Detection policy</summary>
 <p>Enable checks and adjust core thresholds. Preview uses the latest 50 records. Changes apply to future batches.</p>

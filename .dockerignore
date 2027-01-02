@@ -27,7 +27,6 @@
 !cloud_events.py
 !signals.py
 !ops_*.py
-!endpoint_reader.ps1
 !operations.py
 !response_policy.py
 

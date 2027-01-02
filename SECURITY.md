@@ -28,6 +28,6 @@ Build from reviewed source on main. Run the Python and Node tests. Publish only 
 
 Use a dedicated database, restrict network access and keep credentials out of Git. Compose publishes only a loopback dashboard port. Review history is an application log, not a tamper-proof audit system. The desktop is single-operator. Authentication is off by default. A configured WLA_USERS setting requires an administrator key on the desktop. See [deployment guidance](docs/OPERATIONS.md).
 
-## Access registry and device metadata
+## Web log collector access
 
-Read [deployment and retention limits](docs/ACCESS.md) before enabling either component. Keep access.db, activity.db and their sidecars private. The local Windows collector is an opt-in sign-in task with current-user permissions. The public demonstration cannot access it. Keep API keys separate from identity provider credentials and invalidate compromised sessions promptly.
+Keep access.db and its sidecars private. Issue each team sender an individual intake key. Keep keys out of logs, URLs and screenshots. Disable retired senders and revoke compromised user sessions. See [access and retention](docs/ACCESS.md). The public demo uses synthetic events only.

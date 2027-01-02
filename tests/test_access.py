@@ -10,7 +10,6 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 import ops_access as access
 import ops_api
-import ops_endpoint as ep
 import ops_store
 
 
@@ -65,17 +64,35 @@ class IdentityTests(unittest.TestCase):
             self.assertEqual(self.call("/summary",session).status_code,403)
         self.assertEqual(self.call("/identity/manage",self.key,dict(action="disable",name="owner")).status_code,409)
 
-    def test_device_is_not_a_person(self):
-        key=self.member("desk","agent")
+    def test_collector_can_only_submit(self):
+        key=self.member("shop","agent")
         self.assertEqual(self.login(key).status_code,403)
         self.assertEqual(self.call("/summary",key).status_code,403)
-        self.assertEqual(self.call("/device/health",key,{"status":"ready"}).status_code,200)
-        self.assertEqual(self.call("/identity/directory",self.key).json()["members"][0]["health"],"ready")
+        self.assertTrue(key.startswith("collector."))
+        self.assertEqual(self.call("/alerts",key).status_code,403)
+        self.assertEqual(self.call("/identity/directory",key).status_code,403)
         event=dict(timestamp="2026-05-01T00:00:00Z",source="app",ip="127.0.0.1",action="ok",event_id="a")
         self.assertEqual(self.call("/ingest",key,[event]).json()["accepted"],1)
         self.assertEqual(self.call("/ingest",key,[event]).json()["duplicates"],1)
-        self.call("/identity/manage",self.key,dict(action="rotate",name="desk"))
+        new=self.call("/identity/manage",self.key,dict(action="rotate",name="shop")).json()["key"]
         self.assertEqual(self.call("/ingest",key,[event]).status_code,403)
+
+        self.assertEqual(self.call("/ingest",new,[event]).status_code,200)
+        self.call("/identity/manage",self.key,dict(action="disable",name="shop"))
+        self.assertEqual(self.call("/ingest",new,[event]).status_code,403)
+
+    def test_existing_collector_key(self):
+        key="device."+secrets.token_urlsafe(36)
+        with access.registry() as db:
+            db.execute("ALTER TABLE members ADD COLUMN seen INTEGER")
+            db.execute("ALTER TABLE members ADD COLUMN health TEXT")
+            db.execute("INSERT INTO members(name,role,credential,expires) VALUES(?,?,?,?)",
+                       ("shop","agent",access.digest(key),int(time.time())+3600))
+        self.assertEqual(access.principal(key),["agent","shop"])
+        self.assertEqual(self.login(key).status_code,403)
+        self.assertNotIn("health",access.directory()["members"][0])
+        self.call("/identity/manage",self.key,dict(action="disable",name="shop"))
+        self.assertIsNone(access.principal(key))
 
     def test_issuer_binding_and_mfa(self):
         with patch.dict(os.environ,WLA_ISSUER="https://example.org/realms/team",WLA_CLIENT="test",
@@ -106,39 +123,3 @@ class IdentityTests(unittest.TestCase):
         for _ in range(20):
             self.assertEqual(self.login("bad").status_code,403)
         self.assertEqual(self.login("bad").status_code,429)
-
-
-class EndpointTests(unittest.TestCase):
-    def test_resume_and_deduplication(self):
-        root=Path(self.enterContext(tempfile.TemporaryDirectory()))
-        db=ep.connect(root)
-        self.addCleanup(db.close)
-        now=int(time.time())
-        rows=[[n,now+n-6,4625] for n in range(1,6)]
-        source=lambda _:{"Security":dict(status="Ready",events=rows,cursor=5)}
-        self.assertEqual(ep.poll(db,source),1)
-        self.assertEqual(ep.poll(db,source),0)
-        self.assertEqual(len(ep.summary(root)[2]),5)
-        self.assertEqual(ep.poll(db,lambda _:{}),0)
-        self.assertEqual(db.execute("SELECT cursor FROM sources WHERE name='Security'").fetchone()[0],5)
-        self.assertEqual(ep.poll(db,lambda _:{"Security":dict(status="Ready",events=[[6,now,1102]],cursor=6)}),1)
-
-    @unittest.skipUnless(os.name=="nt","Windows tray")
-    def test_missing_tray_stops_collection(self):
-        import pywintypes
-        root=Path(self.enterContext(tempfile.TemporaryDirectory()))
-        with patch.object(ep,"ROOT",root), patch("win32event.CreateMutex"), patch("win32api.GetLastError",return_value=0), \
-                patch("win32gui.RegisterClass",return_value=1),patch("win32gui.CreateWindow",return_value=1), \
-                patch("win32gui.Shell_NotifyIcon",side_effect=pywintypes.error(5,"Shell_NotifyIcon","Denied")), \
-                patch("time.sleep"),patch.object(ep,"poll") as poll:
-            ep.tray()
-            poll.assert_not_called()
-        self.assertIn("tray unavailable",ep.summary(root)[0])
-
-    def test_retention_and_false_positives(self):
-        root=Path(self.enterContext(tempfile.TemporaryDirectory()))
-        db=ep.connect(root)
-        self.addCleanup(db.close)
-        rows=[[1,1,1102],[2,int(time.time()),4624]]
-        ep.poll(db,lambda _:{"Security":dict(status="Ready",events=rows,cursor=2)})
-        self.assertEqual([r["priority"] for r in ep.summary(root)[2]],["Info"])

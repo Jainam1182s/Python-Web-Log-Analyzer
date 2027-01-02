@@ -32,8 +32,19 @@ def forward(path, host, key, client, state, *, once=False, from_start=False, del
     cursor = json.loads(state.read_text()) if state.exists() else {}
     if cursor and cursor["source"] != source:
         raise ValueError("Use a separate checkpoint for each website and file")
+    missing = 0
     while True:
-        with path.open("rb") as stream:
+        try:
+            stream = path.open("rb")
+        except FileNotFoundError:
+            # A rotating server can briefly move the old file before creating its replacement.
+            if once or deliver is not None or not cursor or missing >= 30:
+                raise
+            missing += 1
+            time.sleep(1)
+            continue
+        missing = 0
+        with stream:
             info = os.fstat(stream.fileno())
             identity = str((info.st_dev,info.st_ino))
             offset = cursor.get("offset",0 if from_start else info.st_size)
